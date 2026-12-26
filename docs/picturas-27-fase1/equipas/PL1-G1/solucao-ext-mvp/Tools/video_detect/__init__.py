@@ -1,1 +1,0 @@
-"""Video detection worker package."""

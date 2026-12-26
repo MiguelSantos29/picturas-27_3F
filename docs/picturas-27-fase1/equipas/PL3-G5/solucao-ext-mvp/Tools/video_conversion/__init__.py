@@ -1,1 +1,0 @@
-"""Video conversion RabbitMQ tool."""
