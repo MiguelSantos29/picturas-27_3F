@@ -1,6 +1,6 @@
 # Registo de IA — Documentos da fase 3
 
-Ferramenta: Claude Code (Claude Opus 5.6). Data: 27 de dezembro de 2026. Só foram escritos documentos em `docs/`, em oito voltas; a sexta foi só de leitura. O código e os testes não foram alterados. No fim da segunda, da quinta, da sétima e da oitava volta foram feitos commits locais.
+Ferramenta: Claude Code (Claude Opus 5.6). Data: 27 de dezembro de 2026. Só foram escritos documentos em `docs/`, em nove voltas; a sexta foi só de leitura. O código e os testes não foram alterados. No fim da segunda, da quinta, da sétima, da oitava e da nona volta foram feitos commits locais.
 
 ## Primeiro prompt
 
@@ -370,6 +370,30 @@ Antes deste pedido, as 5 dúvidas da sétima volta foram aceites sem mudar os do
 No fim: atualiza todos os sítios onde cada ponto aparece, corre a tua verificação dos documentos, acrescenta este pedido ao registo de IA e faz um só commit local em main. Não faças outra varredura geral. Devolve um resumo curto por ponto e só dúvidas novas.
 ````
 
+## Nono prompt
+
+````markdown
+Respostas às 2 dúvidas. Só docs/, sem código e sem push. Continuam a ser 139 requisitos.
+
+1. Aceito a mudança no gateway, mas a falha é maior. Em apiGateway/auth/auth.js, qualquer ?share=, mesmo inventado, dispensa a comparação entre o utilizador da sessão e o do endereço, em todas as rotas que usam checkToken. Confirma no código:
+   - GET /projects/A?share=x chega ao projects sem o share e devolve os projetos de A;
+   - PUT /users/A?share=x chega ao users, que não volta a verificar a sessão, e permite mudar os dados e a password de A.
+   Regra a escrever:
+   - o utilizador da sessão tem de ser o do endereço e, se vier ?owner=, também o do owner; se não for, 401 e o pedido não sai do gateway;
+   - a única exceção são as rotas de um projeto concreto que passam o share ao projects, que o valida;
+   - em todas as outras rotas, incluindo as de users e a lista e a criação de projetos, o share não dispensa nada.
+   A partilha legítima (?owner=...&share=...) continua a funcionar como hoje.
+   Atualiza os contratos, a tabela de impacto da arquitetura, a lista "O que muda no comportamento da base", o REQ-F3-AUDIO-026 e o TST-AUDIO-26. Neste teste, com a sessão de B: ?owner=A sem share, lista de projetos de A com share inventado e alteração da conta de A com share inventado dão 401 e não mudam nada; partilhas válidas, de leitura e de edição, continuam a funcionar. O teste corre só com contas de teste.
+
+2. Vou gravar 6 vídeos meus de telemóvel, com cerca de 1 minuto, 1080p, 30 fps e sem HDR. Ficam fora do Git; nos documentos fica só a descrição e a forma de os preparar, incluindo retirar os metadados de localização.
+   - Calibração: 2 desses vídeos, 2 excertos de 25 s de cada.
+   - Teste: os outros 4 vídeos, 2 excertos de 25 s de cada, mais 1 do Mandela e 1 sintético: 10 no total.
+   - Critério: erro até 30% em pelo menos 8 dos 10 e em pelo menos 7 dos 8 reais. O relatório mostra os 10 valores.
+   Atualiza a D19, o TST-CONVERT-26, a secção das medições, o REQ-F3-CONVERT-026 e a secção 1.2 dos contratos, para dizerem todos o mesmo.
+
+No fim: corre a tua verificação dos documentos, atualiza o registo de IA e faz um só commit local em main. Devolve um resumo curto e só dúvidas novas.
+````
+
 ## O que foi feito
 
 | Ficheiro | Resumo |
@@ -405,7 +429,8 @@ No fim: atualiza todos os sítios onde cada ponto aparece, corre a tua verifica�
 | O pedido da última execução usava um caminho que a base já usa para o ZIP | Passou para `GET .../process/run` |
 | A leitura final encontrou contradições criadas pelas correções | Corrigidas: devolução da junção em T7, T13 e T15, exemplo da estimativa, limites da velocidade e dos fotogramas, mudanças face à base |
 | Os documentos diziam que quem não tem partilha recebia PERMISSION_DENIED | Recebe o 401 da base; PERMISSION_DENIED é só para partilha de leitura |
-| Na base, `owner` sem `share` passa pela verificação do gateway | Passa a dar 401 (REQ-F3-AUDIO-026) |
+| Na base, `owner` sem `share`, ou um `share` inventado, passa pela verificação do gateway | O gateway compara sempre a sessão com o endereço e com o `owner`; só as rotas de um projeto aceitam `share` (REQ-F3-AUDIO-026) |
+| A estimativa do tamanho era testada quase só com vídeos sintéticos | Passa a usar vídeos de telemóvel, separados entre calibração e teste |
 | Um conjunto antigo podia trazer o recorte de um vídeo de outro projeto | É ignorado ao aplicar, com aviso (RC3) |
 
 A verificação final foi feita com um script temporário, fora do repositório. As dúvidas da primeira volta foram decididas no segundo prompt.

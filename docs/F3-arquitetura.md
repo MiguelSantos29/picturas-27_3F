@@ -29,6 +29,7 @@ Probabilidade e impacto são estimativas minhas: A alta, M média, B baixa. A or
 | R1 | Um de três vídeos falha e o utilizador perde os outros resultados ou as operações | A | A | Modelo de domínio e de estados | DA-02 | REQ-F3-COM-010, REQ-F3-COM-014 |
 | R2 | Uma ferramenta não responde e o projeto fica bloqueado para sempre | A | A | Modelo de estados; teste de fiabilidade | DA-02, DA-08 | REQ-F3-COM-036, REQ-F3-COM-042 |
 | R12 | Um vídeo de telemóvel gravado ao alto, com a rotação guardada no ficheiro, sai com a imagem baralhada | A | A | Leitura do código e protótipo; teste TST-COM-51 | DA-01 | REQ-F3-COM-051 |
+| R11 | Um utilizador sem acesso obtém o áudio ou outros dados de outra pessoa | A | A | Análise de segurança; leitura do código | DA-09 | REQ-F3-AUDIO-026 |
 | R3 | O cancelamento coincide com o fim e o utilizador fica com o resultado e com a quota | M | A | Modelo de estados | DA-02 | REQ-F3-COM-008, REQ-F3-COM-038 |
 | R4 | Ao juntar vídeos com fps ou som diferentes, o som e a imagem ficam com mais de 100 ms de diferença | M | A | Protótipo, medido com clarão e apito | DA-03, DA-04 | REQ-F3-MERGE-027, REQ-F3-MERGE-029 |
 | R5 | Juntar 30 vídeos passa de 2 GB de memória e derruba o worker | M | A | Teste até ao ponto de rutura; protótipo | DA-03 | REQ-F3-MERGE-025 |
@@ -37,7 +38,6 @@ Probabilidade e impacto são estimativas minhas: A alta, M média, B baixa. A or
 | R8 | Um vídeo de 60 s demora mais de 6 min a converter para WebM | M | M | Cálculo de carga; protótipo | DA-01, DA-04 | REQ-F3-CONVERT-023 |
 | R9 | Um vídeo cancelado continua a ocupar o worker e atrasa os seguintes | A | M | Protótipo | DA-07 | REQ-F3-COM-012, REQ-F3-COM-026 |
 | R10 | Uma ferramenta nova altera o resultado de um projeto que não a usa | M | A | Testes de regressão (não vem no slide) | DA-01, DA-04 | REQ-F3-COM-030 |
-| R11 | Um utilizador sem acesso obtém o áudio de outro | B | A | Análise de segurança | DA-09 | REQ-F3-AUDIO-026 |
 
 **R12.** Confirmado na base. O ffmpeg roda a imagem ao ler o vídeo, mas `Tools/video/video_processor.py` usa a largura e a altura sem rotação. Foi reproduzido uma vez, fora do repositório, com um vídeo de 2 s 1920×1080 com rotação de 90° e brilho: o resultado saiu em 1920×1080, com a imagem baralhada. O `projects` tem a mesma falha ao ler a resolução em `projects/utils/video.js`. Subiu na lista porque acontece sempre com estes vídeos e estraga o resultado.
 
@@ -229,7 +229,7 @@ O slide 9, p. 6 refere também táticas de modificabilidade, segurança, testabi
 - **Alternativas.** Tratar o áudio como mais um ficheiro do projeto: rejeitada, apareceria na lista e no lote. Apagar ao fim de um prazo os ficheiros nunca usados: rejeitada, exige uma tarefa periódica para um caso raro.
 - **Boas consequências.** O lote e a lista de ficheiros não mudam.
 - **Más consequências.** Mais regras para apagar no momento certo. Um ficheiro nunca usado ocupa espaço até o projeto ser apagado.
-- **Riscos.** R11. Na base, o parâmetro `owner` sem partilha dá acesso ao projeto de outra pessoa; o `api_gateway` passa a recusá-lo.
+- **Riscos.** R11. Na base, o parâmetro `owner`, ou um `share` inventado, dá acesso a dados de outra pessoa; o `api_gateway` passa a recusá-lo (`F3-contratos.md`, secção 2).
 - **Requisitos.** REQ-F3-AUDIO-009 a REQ-F3-AUDIO-011, REQ-F3-AUDIO-020, REQ-F3-AUDIO-026, REQ-F3-AUDIO-028, REQ-F3-AUDIO-029.
 
 ### DA-10 — Regras num só sítio e erros com código
@@ -248,7 +248,7 @@ O slide 9, p. 6 refere também táticas de modificabilidade, segurança, testabi
 | --- | --- | --- |
 | `frontend` | Três ecrãs, confirmação com operações, progresso com a junção, fim da execução por evento, estado lido ao abrir a página, leitor de som, textos dos erros num só ficheiro | Edição atual, exportação em PDF, partilha |
 | `nginx` | Nada. O limite de 1100 MB por pedido chega para o áudio | Tudo |
-| `api_gateway` | Três rotas novas: carregar o áudio, estimativa e última execução. Ao eliminar um ficheiro ou uma ferramenta, passa a entregar o corpo da resposta (`removedTools`). Recusa `owner` de outra pessoa sem `share` (401) | O resto da autenticação e as outras rotas |
+| `api_gateway` | Três rotas novas: carregar o áudio, estimativa e última execução. Ao eliminar um ficheiro ou uma ferramenta, passa a entregar o corpo da resposta (`removedTools`). Compara sempre a sessão com o utilizador do endereço e com o `owner` (401); só as rotas de um projeto concreto aceitam `share`, que o `projects` valida | O resto da autenticação e as outras rotas |
 | `ws_gateway` | Evento `process-finished`; etapa no progresso | Ligações e salas |
 | `projects` | Gestor de execuções, regras, carregamento do áudio, junção, nomes únicos, cópia para o leitor, resolução com a rotação, estimativa, consulta da última execução, sinal de atividade, tipo `audio` nos resultados, apagar o áudio e a pasta com o projeto | Limites no carregamento de imagens e vídeos, partilha, cadeia de imagens |
 | `users` | Débito e devolução sem repetições, com código de erro; limpeza dos conjuntos; código no limite de conjuntos | Contas, perfis, limite de 5 operações |
@@ -273,7 +273,7 @@ As execuções que estiverem a meio quando se instalar esta versão não têm re
 - executar outra vez com as mesmas ferramentas, mas com um ficheiro novo, passa a processar (REQ-F3-COM-041);
 - uma configuração com valores não aceites é rejeitada ao guardar (REQ-F3-COM-044);
 - aplicar um conjunto antigo com um recorte ou uma velocidade definidos para um vídeo ignora essas ferramentas, com aviso (REQ-F3-COM-034);
-- um pedido ao projeto de outra pessoa com `owner`, mas sem partilha, passa a dar 401 (REQ-F3-AUDIO-026).
+- um pedido em nome de outra pessoa passa a dar 401 no `api_gateway`, com `owner` sem partilha ou com um `share` numa rota que não o valida, como as de `users` e a lista de projetos (REQ-F3-AUDIO-026). A partilha legítima não muda.
 
 **Limitações conhecidas**
 

@@ -78,7 +78,7 @@ Um valor por formato e por nível (REQ-F3-CONVERT-003, REQ-F3-CONVERT-027). A m�
 
 ### 1.2 Tamanho estimado de uma conversão
 
-O tamanho é calculado pelo `projects`, no pedido de estimativa (secção 6.1). Todos os fatores são propostas (a confirmar por medição; REQ-F3-CONVERT-026). São calibrados com 5 vídeos de D19 e D22 (`F3-testes.md`, secção 2) antes de se medir o erro. O erro mede-se com os outros 10: a calibração e o teste nunca usam os mesmos excertos.
+O tamanho é calculado pelo `projects`, no pedido de estimativa (secção 6.1). Todos os fatores são propostas (a confirmar por medição; REQ-F3-CONVERT-026). Antes de se medir o erro, são calibrados com 4 excertos de 2 vídeos de telemóvel (D23, em `F3-testes.md`, secção 2). O erro mede-se com 10 vídeos que não entram na calibração: 8 excertos de outros 4 vídeos de telemóvel, 1 do Mandela (D22) e 1 sintético (D19).
 
 ```
 imagem  = taxa do original × fator × (píxeis por segundo da saída ÷ píxeis por segundo do original) × duração da saída ÷ 8
@@ -104,7 +104,11 @@ Exemplo: um MP4 de 60 s, 45 MiB e 1920×1080, para WebM média com som. Imagem: 
 - O pedido é o que a base já usa para acrescentar uma ferramenta: `POST /:user/:project/tool`, com `procedure` e `params`. Mudar uma ferramenta usa o `PUT` existente, com as mesmas validações.
 - Exige sessão válida, permissão de edição (PERMISSION_DENIED) e, para vídeo, perfil Free ou Premium (PROFILE_NOT_ALLOWED).
 - Sem sessão válida, ou num projeto de outra pessoa sem partilha, o `api_gateway` responde 401, como na base e sem código. PERMISSION_DENIED (403) vem do `projects` e é para quem tem acesso ao projeto, mas só de leitura.
-- Na base, o `api_gateway` aceita o parâmetro `owner` com o dono de outro projeto, mesmo sem `share`, e o pedido passa como se fosse do dono (lido no código, não experimentado). Na fase 3, `owner` de outra pessoa sem `share` passa a dar 401. Sem isto o REQ-F3-AUDIO-026 não se cumpre.
+- **Sessão e endereço (muda a base).** O utilizador da sessão tem de ser o do endereço e, se vier `?owner=`, também o do `owner`. Se não for, a resposta é 401 e o pedido não sai do `api_gateway`.
+  - A única exceção são as rotas de um projeto concreto que passam o `share` ao `projects`, que o valida. A partilha legítima (`?owner=...&share=...`) continua a funcionar como hoje.
+  - Em todas as outras rotas, incluindo as de `users` e a lista e a criação de projetos, o `share` não dispensa nada.
+  - `GET /share/:shareId/project` não tem utilizador no endereço: exige só sessão válida, porque o `projects` valida a ligação.
+  - Porquê: em `apiGateway/auth/auth.js`, qualquer `share`, mesmo inventado, dispensa hoje a comparação, e o `owner` nunca é comparado. Assim, `GET /projects/A?share=x` devolve os projetos de A, e `PUT /users/A?share=x` permite mudar os dados e a password de A. Foi lido no código, não experimentado. Sem esta regra, o REQ-F3-AUDIO-026 não se cumpre.
 - Um campo desconhecido, em falta ou com um valor não aceite dá INVALID_PARAMETERS. Uma combinação não permitida dá INVALID_CHAIN.
 - Na configuração verifica-se a forma dos valores. No recorte: números, início ≥ 0 e fim > início. Se o recorte cabe na duração do vídeo só se verifica na execução (INVALID_TRIM). Na velocidade verifica-se se é um número; o intervalo de 0,25 a 5 verifica-se na execução, como na base (INVALID_SPEED). O número de fotogramas é verificado nos dois momentos, como na base.
 - Se os fps variarem ao longo de um vídeo e ele for recodificado, usa-se a média, como na base, e a saída tem fps constantes.

@@ -23,7 +23,7 @@ O texto Dado/Quando/Então de cada teste está nos ficheiros de requisitos. Aqui
 
 ## 2. Dados de teste
 
-Todos os vídeos e sons são gerados com ffmpeg, sem material de terceiros, exceto D22. Os ficheiros ainda não estão no repositório. Todos os comandos foram experimentados uma vez fora dele, com as características reais, e confirmados com ffprobe (ffmpeg 9.0.2). "×2" quer dizer duas cópias com nomes diferentes, porque a base recusa nomes repetidos no mesmo projeto. Nos comandos, `V` e `S` abreviam `-c:v libx264 -pix_fmt yuv420p` e `-c:a aac -ac 2`.
+Todos os vídeos e sons são gerados com ffmpeg, sem material de terceiros. As exceções são D22, com licença livre, e D23, gravados por mim. Os ficheiros ainda não estão no repositório. Todos os comandos foram experimentados uma vez fora dele, com as características reais, e confirmados com ffprobe (ffmpeg 9.0.2). "×2" quer dizer duas cópias com nomes diferentes, porque a base recusa nomes repetidos no mesmo projeto. Nos comandos, `V` e `S` abreviam `-c:v libx264 -pix_fmt yuv420p` e `-c:a aac -ac 2`.
 
 | ID | Características | Como gerar |
 | --- | --- | --- |
@@ -45,8 +45,9 @@ Todos os vídeos e sons são gerados com ffmpeg, sem material de terceiros, exce
 | D16 | Como D02, 1920×1080 com rotação de 90° nos metadados; vê-se em 1080×1920 | `ffmpeg -display_rotation 90 -i d02.mp4 -c copy d16.mp4` |
 | D17 | 30 vídeos de 2 s 1920×1080 30 fps | como D02, com `-t 2`, em ciclo |
 | D18 | Como D01, 45,2 s | mudar `-t 45.2` |
-| D19 | 10 vídeos de 30 s 1920×1080 30 fps, sem som, com velocidades de movimento diferentes | `ffmpeg -f lavfi -i testsrc2=s=1920x1080:r=30 -t 30 -vf scroll=horizontal=0.00N V d19-N.mp4`, com N de 0 a 9. Confirmam que a estimativa aparece e reage ao movimento, mas não representam vídeos reais |
-| D22 | 5 excertos de 30 a 35 s de um vídeo real, WebM VP9/Opus 1920×1080 25 fps, sem partes em comum | `ffmpeg -ss T -i samples/video/speech_mandela_177s_1080p.webm -t 30 -c copy d22-N.webm`, com N de 0 a 4 e T = 35 × N. O corte começa no fotograma-chave anterior. Vídeo da simpleshow foundation, CC BY 3.0. É o único real em `samples/video`; os outros são sintéticos ou curtos. É uma animação desenhada, por isso não representa bem uma filmagem |
+| D19 | Vídeo sintético de 30 s 1920×1080 30 fps, sem som, com movimento | `ffmpeg -f lavfi -i testsrc2=s=1920x1080:r=30 -t 30 -vf scroll=horizontal=0.005 V d19.mp4`. Confirma que a estimativa aparece, mas não representa um vídeo real |
+| D22 | Excerto de 33 s do vídeo do Mandela, WebM VP9/Opus 1920×1080 25 fps | `ffmpeg -ss 70 -i samples/video/speech_mandela_177s_1080p.webm -t 30 -c copy d22.webm`. O corte começa no fotograma-chave anterior. Vídeo da simpleshow foundation, CC BY 3.0. É uma animação desenhada, por isso não representa bem uma filmagem |
+| D23 | 12 excertos de 25 s de 6 vídeos meus de telemóvel, com cerca de 1 min, 1080p, 30 fps, sem HDR: 2 de cada, sem partes em comum. Vídeos 1 e 2 para calibrar, 3 a 6 para testar | Por gravar. Ficam fora do Git, os vídeos e os excertos. `ffmpeg -ss T -i tel-N.mov -t 25 -map 0:v:0 -map 0:a:0 -c copy -map_metadata -1 -map_chapters -1 d23-N-M.mp4`, com T = 0 e 30. Retira a localização e os outros metadados e mantém a rotação. Confirmar com `ffprobe -show_format -show_streams` que não sobra nenhuma localização. Experimentado só com um vídeo sintético com localização e rotação |
 | D20 | D08 e D07 curto, sem som | `ffmpeg -i d08.mov -c copy -an d20.mov`, e igual para o WebM |
 | D21 | MP4 1280×720 com fps variáveis: 30 fps até aos 5 s e 15 fps depois; média de 22,7 | `ffmpeg -f lavfi -i testsrc2=s=1280x720:r=30 -t 10 -vf "select='lt(t,5)+not(mod(n,2))'" -fps_mode vfr V d21.mp4` |
 | A1, A2 | MP3 e M4A de 30 s, tom de 1000 Hz | `ffmpeg -f lavfi -i sine=f=1000:r=48000 -t 30 a1.mp3`, e igual para `a2.m4a` |
@@ -128,7 +129,7 @@ Um caso por TST. Tipo: letras da secção 1. Modo: A automático, M manual. A pr
 | TST-AUDIO-23 | REQ-F3-AUDIO-023 | U | A | 1 vídeo simulado | contar brilho, recorte e extrair | 2 | média |
 | TST-AUDIO-24 | REQ-F3-AUDIO-024 | N | A | D03 | 20 remoções seguidas | 19 em ≤ 30 s | média |
 | TST-AUDIO-25 | REQ-F3-AUDIO-025 | N | M | D03 com A1, D03 com A2, M4A | abrir no Chrome e no Firefox | reproduz tudo, com som | alta |
-| TST-AUDIO-26 | REQ-F3-AUDIO-026 | N | A | A1, utilizadores A e B, anónimo | carregar e usar o áudio no projeto de A: sem partilha (também com `owner`), com sessão expirada, e com partilha só de leitura; usar o `audioId` de A num projeto de B; ler o ficheiro no armazenamento sem ligação assinada | 401; 401; PERMISSION_DENIED; INVALID_PARAMETERS; recusado. 0 acessos | alta |
+| TST-AUDIO-26 | REQ-F3-AUDIO-026 | N | A | A1, utilizadores A e B, anónimo | (1) carregar e usar o áudio no projeto de A sem partilha e com sessão expirada; (2) com a sessão de B: `?owner=A` sem `share`, lista de projetos de A e alteração da conta de A com `share` inventado; (3) partilha só de leitura: abrir o projeto e carregar um áudio; (4) partilha de edição: carregar e usar um áudio; (5) `audioId` de A num projeto de B; (6) ler o ficheiro no armazenamento sem ligação assinada | (1) e (2) 401, e a conta e os projetos de A ficam iguais; (3) abre, PERMISSION_DENIED; (4) aceite; (5) INVALID_PARAMETERS; (6) recusado | alta |
 | TST-AUDIO-27 | REQ-F3-AUDIO-027 | N | A | D09, A9 | substituir e medir | ≤ 100 ms | alta |
 | TST-AUDIO-28 | REQ-F3-AUDIO-028 | I | A | A1, A2 | trocar, retirar; apagar um projeto com um áudio usado e outro nunca usado | 0 ficheiros no espaço `audio` | alta |
 | TST-AUDIO-29 | REQ-F3-AUDIO-029 | I | A | D03, A1, cópia lenta simulada | retirar a ferramenta durante a cópia; repetir depois da cópia | existe até a cópia terminar; na repetição, é apagado logo | alta |
@@ -164,7 +165,7 @@ Um caso por TST. Tipo: letras da secção 1. Modo: A automático, M manual. A pr
 | TST-CONVERT-23 | REQ-F3-CONVERT-023 | N | A | D03 | 20 conversões para WebM | 19 em ≤ 6 min | média |
 | TST-CONVERT-24 | REQ-F3-CONVERT-024 | N | M | D03 nos três formatos | abrir no Chrome e no Firefox | reproduz tudo, com som | alta |
 | TST-CONVERT-25 | REQ-F3-CONVERT-025 | N | A | D01, D08, D07 curto; sem som, D04 e D20 | 9 conversões com som, 9 sem som, e descodificar tudo | 0 erros | alta |
-| TST-CONVERT-26 | REQ-F3-CONVERT-026 | N | A | calibrar: D19 com N = 0, 3, 6 e D22 com N = 0, 3; testar: os outros 7 de D19 e 3 de D22 | acertar os fatores com os 5 primeiros; depois comparar o estimado com o real nos outros 10 | 8 com erro ≤ 30% | baixa |
+| TST-CONVERT-26 | REQ-F3-CONVERT-026 | N | A | calibrar: D23, vídeos 1 e 2 (4 excertos); testar: D23, vídeos 3 a 6 (8 excertos), D22 e D19 | acertar os fatores com os 4 primeiros; depois comparar o estimado com o real nos outros 10 | erro ≤ 30% em 8 dos 10 e em 7 dos 8 de telemóvel | baixa |
 | TST-CONVERT-27 | REQ-F3-CONVERT-027 | I | A | D02 com brilho, 30 s | processar sem converter e com MP4 média | diferença ≤ 1% | média |
 
 ### 3.4 Comuns
@@ -270,9 +271,9 @@ Antes de cada medição regista-se a máquina: modelo, processador, memória, si
 | TST-MERGE-27, TST-AUDIO-27 | Instante do clarão e do apito no ficheiro produzido | 6 pontos; no áudio, MP3 e M4A | Todos ≤ 100 ms |
 | TST-MERGE-26 | Área de trabalho com tamanho fixo; espaço máximo ocupado | 3 valores de espaço livre | Rejeita abaixo, aceita no valor e acima |
 | TST-AUDIO-25, TST-CONVERT-24 | Ver e ouvir do início ao fim, com as versões dos browsers registadas | 1 por ficheiro e por browser | Todos reproduzem |
-| TST-AUDIO-26 | Pedidos ao projeto de A, `audioId` noutro projeto e leitura direta no armazenamento | 6 casos: Free sem partilha, anónimo, sessão expirada, partilha só de leitura, `audioId` noutro projeto e leitura direta | 401 nos três primeiros, depois PERMISSION_DENIED, INVALID_PARAMETERS e recusado. 0 acessos |
+| TST-AUDIO-26 | Pedidos ao projeto e à conta de A, `audioId` noutro projeto e leitura direta no armazenamento. Só com contas de teste. Comparar a conta e os projetos de A antes e depois | 9 casos recusados: Free sem partilha, anónimo, sessão expirada, `?owner=A` sem `share`, lista de projetos e conta de A com `share` inventado, partilha só de leitura, `audioId` noutro projeto e leitura direta. 2 aceites: abrir com partilha de leitura e carregar um áudio com partilha de edição | 401 nos seis primeiros, depois PERMISSION_DENIED, INVALID_PARAMETERS e recusado. 0 acessos e 0 alterações. Os 2 aceites funcionam |
 | TST-CONVERT-25 | Descodificar tudo com ffmpeg e contar os erros | 9 conversões, mais 9 sem som | 0 erros |
-| TST-CONVERT-26 | Diferença entre o tamanho mostrado e o do ficheiro. Antes, os fatores são calibrados com outros 5 vídeos, convertidos com ffmpeg fora da aplicação | 10 vídeos: 7 sintéticos e 3 excertos reais, com os resultados registados em separado | 8 com erro ≤ 30% |
+| TST-CONVERT-26 | Diferença entre o tamanho mostrado e o do ficheiro. Antes, os fatores são calibrados com 4 excertos de outros 2 vídeos de telemóvel, convertidos com ffmpeg fora da aplicação | 10 vídeos: 8 excertos de 4 vídeos de telemóvel, 1 do Mandela e 1 sintético. O relatório mostra os 10 valores | Erro ≤ 30% em pelo menos 8 dos 10 e em pelo menos 7 dos 8 de telemóvel |
 | TST-MERGE-28 | Manual, sem rato | 2 browsers | Todas as posições se alcançam |
 | TST-COM-24 | Tempo do pedido à resposta, no browser | 20 pedidos, cada um depois de a execução anterior terminar | 19 em ≤ 2 s |
 | TST-COM-25 | Hora de chegada de cada atualização ao browser | 1 com 60 s; 1 com 600 s em Premium | Maior intervalo ≤ 5 s |
