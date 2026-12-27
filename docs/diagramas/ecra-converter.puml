@@ -14,6 +14,8 @@
     praia.mp4 | MP4 (H.264/AAC) | recodificação | 12 MB
     festa.mov | MOV (H.264/AAC) | recodificação | 18 MB
   }
+  praia.mp4: Este vídeo já está neste formato.
+  A conversão conta 1 operação.
   --
   <b>Imagens
   { Formato | ^Não converter^ }

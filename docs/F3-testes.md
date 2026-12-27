@@ -137,7 +137,7 @@ Um caso por TST. Tipo: letras da secção 1. Modo: A automático, M manual. A pr
 | TST-CONVERT-02 | REQ-F3-CONVERT-002 | E | A | D08 | abrir a ferramenta | "MOV (H.264/AAC)" | média |
 | TST-CONVERT-03 | REQ-F3-CONVERT-003 | I | A | D02 com brilho, 30 s | converter nos três níveis | tamanhos por ordem | alta |
 | TST-CONVERT-04 | REQ-F3-CONVERT-004 | E | A | D01 | escolher Web, Mobile e mudar o formato | campos preenchidos, WebM com baixa | média |
-| TST-CONVERT-05 | REQ-F3-CONVERT-005 | E | A | D01 | escolher MP4, MOV e WebM | três indicações diferentes | baixa |
+| TST-CONVERT-05 | REQ-F3-CONVERT-005 | E | A | D01; D01 com brilho | escolher MP4, MOV e WebM; com brilho, escolher MP4 alta | três indicações diferentes; com brilho, aviso de que conta 1 operação | baixa |
 | TST-CONVERT-06 | REQ-F3-CONVERT-006 | E | A | D03 | escolher WebM média | tamanho em MB visível | baixa |
 | TST-CONVERT-07 | REQ-F3-CONVERT-007 | I | A | D01, D04 | converter para WebM | VP9 e Opus; sem faixa em D04 | alta |
 | TST-CONVERT-08 | REQ-F3-CONVERT-008 | I | A | D07 a 720p e 25 fps; D14 | converter para MP4 | iguais; D14 ganha um píxel | alta |
@@ -215,7 +215,7 @@ Um caso por TST. Tipo: letras da secção 1. Modo: A automático, M manual. A pr
 | TST-COM-48 | REQ-F3-COM-048 | N | A | D03 ×4 | 3 medições com 1 e com 2 workers | ≤ 70% do tempo | média |
 | TST-COM-49 | REQ-F3-COM-049 | N | M | todos os erros do catálogo | rever ecrãs e textos | 0 textos novos em inglês | média |
 | TST-COM-50 | REQ-F3-COM-050 | N | A | worker em espera | suspender o processo 5 vezes | "unhealthy" em ≤ 60 s | média |
-| TST-COM-51 | REQ-F3-COM-051 | I | A | D16 | carregar em Free, aplicar brilho, comparar a resolução e um fotograma com o que o ffmpeg extrai já rodado | 1080×1920, imagem igual à de referência, só mais clara | alta |
+| TST-COM-51 | REQ-F3-COM-051 | I | A | D16 | carregar em Free e aplicar brilho; repetir só com remover áudio; extrair um fotograma de cada resultado com a rotação aplicada, como faz o leitor, e compará-lo com o do original | fotograma de 1080×1920 e imagem correta nos dois; não se usam a largura e a altura gravadas no ficheiro | alta |
 
 ## 4. Limites: abaixo, exato e acima
 

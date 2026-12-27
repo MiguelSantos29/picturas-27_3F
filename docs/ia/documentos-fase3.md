@@ -1,6 +1,6 @@
 # Registo de IA — Documentos da fase 3
 
-Ferramenta: Claude Code (Claude Opus 5.6). Data: 27 de dezembro de 2026. Só foram escritos documentos em `docs/`, em duas voltas. O código e os testes não foram alterados. Os commits foram feitos no fim da segunda volta, só locais.
+Ferramenta: Claude Code (Claude Opus 5.6). Data: 27 de dezembro de 2026. Só foram escritos documentos em `docs/`, em três voltas. O código e os testes não foram alterados. No fim da segunda volta foram feitos commits, só locais.
 
 ## Primeiro prompt
 
@@ -168,6 +168,16 @@ d. Faz um commit em main só com esses documentos. Confirma que git diff origin/
 Sem push. Se algum passo der conflito, para e mostra-me. Dúvidas no fim, numa lista numerada.
 ````
 
+## Terceiro prompt
+
+````markdown
+Dúvidas fechadas:
+
+Mantém 1 operação e acrescenta o aviso ao esboço do ecrã de converter e ao CONVERT-005: "Este vídeo já está neste formato. A conversão conta 1 operação." Não cries um requisito novo.
+Aceito. Confirma só que o TST-COM-51 mede a orientação tal como o utilizador a vê, e não a largura e a altura gravadas no ficheiro.
+Aceito.
+````
+
 ## O que foi feito
 
 | Ficheiro | Resumo |
@@ -190,6 +200,8 @@ Sem push. Se algum passo der conflito, para e mostra-me. Dúvidas no fim, numa l
 | O áudio nunca usado era apagado ao fim de 24 h | É apagado com o projeto (REQ-F3-AUDIO-028) |
 | A ferramenta de áudio sem alvo saía sem se dizer como | O utilizador é avisado (REQ-F3-AUDIO-030) |
 | Um vídeo com rotação nos metadados sai baralhado na base | Novo REQ-F3-COM-051. O problema foi reproduzido uma vez, fora do repositório |
+| Pagar a conversão de um vídeo já no formato escolhido podia surpreender | Aviso no ecrã de converter (REQ-F3-CONVERT-005) |
+| O TST-COM-51 não dizia como se mede a orientação | Mede-se num fotograma com a rotação aplicada, como o utilizador o vê |
 | Vários erros sem código | Todos têm código e texto no catálogo de `F3-contratos.md` |
 | O teste TST-MERGE-19 usava uma falha que dá outro código | Passou a usar uma falha simulada no worker |
 

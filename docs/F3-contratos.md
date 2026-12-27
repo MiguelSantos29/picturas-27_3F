@@ -437,7 +437,7 @@ Exceção: uma imagem com ferramentas de IA que falha não devolve operações (
 | `POST /:user/:project/process` | Os erros passam a ter código; a resposta aceite (201) passa a incluir `runId` |
 | `DELETE /:user/:project/process` | Devolve tudo a quem pagou; RUN_FINISHED se já terminou |
 | `POST /:user/:project/reorder` | Usado também para aplicar um conjunto: valida tudo antes de mudar |
-| `DELETE /:user/:project/img/:img` e `DELETE .../tool/:tool` | Se uma ferramenta de áudio ficar sem alvo, a resposta inclui `removedTools`, com o nome e o motivo, para o aviso |
+| `DELETE /:user/:project/img/:img` e `DELETE .../tool/:tool` | Se uma ferramenta de áudio ficar sem alvo, a resposta inclui `removedTools`, com o nome e o motivo, para o aviso. Só o vê quem fez a alteração |
 | `GET /:user/:project/process/url` | Cada MOV traz também `player_url`, a cópia para o leitor |
 | `POST` e `PATCH /users/:user/presets` | Tiram as referências a vídeos e substituir áudio; a resposta inclui `omitted` |
 
@@ -492,7 +492,7 @@ Esboços: mostram o conteúdo, não o aspeto final. As três ferramentas aparece
 
 ![Ecrã gerir áudio](diagramas/ecra-audio.svg)
 
-**Converter formato.** As predefinições só preenchem os campos. A tabela diz o que acontece a cada vídeo.
+**Converter formato.** As predefinições só preenchem os campos. A tabela diz o que acontece a cada vídeo. O aviso aparece em cada vídeo que já está no formato escolhido e cuja conversão conta 1 operação (REQ-F3-CONVERT-005).
 
 ![Ecrã converter](diagramas/ecra-converter.svg)
 
@@ -510,4 +510,5 @@ Esboços: mostram o conteúdo, não o aspeto final. As três ferramentas aparece
 | Alterar ferramentas durante uma execução | "Há uma execução em curso. Se continuares, é cancelada e as operações são devolvidas." |
 | O vídeo a que a ferramenta de áudio se aplicava foi eliminado | "Remover áudio foi retirada, porque o vídeo {nome} já não existe." |
 | Juntar foi retirada e havia uma ferramenta de áudio no vídeo final | "Substituir áudio foi retirada, porque o projeto já não tem vídeo final." |
+| Converter um vídeo que já está no formato escolhido, quando conta 1 operação | "Este vídeo já está neste formato. A conversão conta 1 operação." |
 | Execução cancelada | "Execução cancelada. As operações foram devolvidas." |
