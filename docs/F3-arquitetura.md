@@ -1,8 +1,22 @@
 # F3 — Arquitetura
 
-Como as três ferramentas da fase 3 se integram no PictuRAS. Descreve **o que se vai fazer** a partir do repositório oficial (`main`, commit `32d37e6`). Nada está implementado.
+Como as três ferramentas da fase 3 se integram no PictuRAS. Descreve **o que se vai fazer** a partir do repositório oficial (`main`, commit de partida `0523102`). Até ao commit `32d37e6`, o meu fork só acrescenta ficheiros em `docs/`: o código é igual ao oficial. Nada está implementado.
 
 Termos no glossário de [F3-modelos.md](F3-modelos.md); limites (L), erros e mensagens em [F3-contratos.md](F3-contratos.md). As referências a slides indicam o conjunto e a página, por exemplo "slide 8, p. 10". O que não tem slide é decisão ou leitura do código minha.
+
+## Escolha das funcionalidades
+
+As três vêm do PL2-G4, o meu grupo, e completam-se: preparar, tratar o som e entregar. O catálogo é o do Anexo A do enunciado.
+
+| Funcionalidade | Interesse para os stakeholders | Origem | No catálogo |
+| --- | --- | --- | --- |
+| Juntar vídeos | O utilizador obtém um só vídeo a partir de vários, sem sair do PictuRAS | PL2-G4/UC-VID-012 | 6 equipas |
+| Gerir áudio | O utilizador tira, troca ou aproveita o som, que a base não permite tratar | PL2-G4/UC-VID-002 (remover); substituir e extrair usam ideias do PL3-G5/UC-VID-007 | 3 equipas |
+| Converter formato | O utilizador recebe um ficheiro que funciona no destino, com o tamanho que escolheu. O administrador evita recodificações desnecessárias | PL2-G4/UC-VID-011. O catálogo junta-lhe o PL2-G4/UC-VID-009 (redimensionar), que a base já faz | 8 equipas |
+
+- **Porquê o PL2-G4.** Conheço os requisitos e as decisões. As ideias de outras equipas que foram aceites estão no fim de cada caso de uso.
+- **Articulação.** As três entram na lista de ferramentas, depois dos efeitos da base, e aplicam-se ao lote inteiro. Podem usar-se juntas: juntar, pôr uma música no vídeo final e convertê-lo.
+- **Tipos de ficheiro.** Juntar e gerir áudio são só para vídeo, porque uma imagem não tem duração nem som. Converter serve vídeos e imagens.
 
 ## 1. Riscos primeiro
 
@@ -37,7 +51,7 @@ A arquitetura documenta-se com vistas (slide 7, p. 29).
 
 ![Componentes](diagramas/componentes.svg)
 
-Os componentes novos vivem dentro de serviços existentes, exceto `convert_tool`. O `video_tool` tem um módulo por ferramenta (DA-01). O `projects` ganha dois módulos: o gestor de execuções (DA-02) e as regras das ferramentas (DA-10). O worker recebe cada tarefa da `video_queue` e chama os módulos de que ela precisa: efeitos, juntar, áudio e conversão. Os módulos não falam com a fila nem entre si.
+Os componentes novos vivem dentro de serviços existentes, exceto `convert_tool`. O `video_tool` tem um módulo por ferramenta (DA-01). O `projects` ganha dois módulos: o gestor de execuções (DA-02) e as regras das ferramentas (DA-10). O worker recebe cada tarefa da `video_queue` e chama os módulos de que ela precisa: efeitos, juntar, áudio e conversão. Os módulos não falam com a fila nem entre si. As respostas dos workers e o sinal de atividade voltam ao gestor de execuções pela `project_queue`.
 
 | Componente | Onde fica | Estado |
 | --- | --- | --- |
@@ -65,6 +79,8 @@ Os componentes novos vivem dentro de serviços existentes, exceto `convert_tool`
 - Continua a ser uma máquina com Docker Compose. O `VIDEO_WORKERS` define as réplicas do `video_tool`, com 1 por omissão.
 - As réplicas leem da mesma fila e cada uma trata um vídeo de cada vez.
 - Todas partilham o volume `image_data`. Por isso, réplicas em várias máquinas exigiriam um disco partilhado em rede. Fica fora do âmbito.
+- Para o desenho se ler, ficam de fora serviços da base sem alteração: `watermark_tool_ms`, `generative-mock` e `mongo-backup`.
+- As setas para o `rabbitmq` nos dois sentidos juntam o pedido e a resposta (`project_queue`).
 - Cada réplica gasta processador e memória e, com legendas, carrega o seu modelo de voz.
 
 ## 3. Estilos
@@ -109,17 +125,17 @@ Só entram padrões que resolvem um problema concreto.
 
 Uma tática é uma decisão de desenho que influencia um atributo de qualidade (slide 9, p. 5).
 
-| Tática | Atributo | Como se usa | Requisito não funcional | Slide |
+| Tática | Atributo | Como se usa | Requisito | Slide |
 | --- | --- | --- | --- | --- |
 | Exceptions | Disponibilidade | O worker transforma cada erro num código e responde sempre | REQ-F3-COM-028 | 9, p. 11 |
-| Heartbeat | Disponibilidade | Cada sinal de progresso renova o prazo da execução; sem sinais, expira | REQ-F3-COM-025 | 9, p. 11 |
+| Heartbeat | Disponibilidade | O worker envia ao `projects` um sinal no início de cada tentativa e, com o progresso, no máximo 1 por minuto. O sinal e as respostas das tarefas renovam o prazo; sem eles, a execução expira | REQ-F3-COM-036 | 9, p. 11 |
 | Ping/echo | Disponibilidade | O Docker verifica periodicamente se o worker responde | REQ-F3-COM-050 | 9, p. 11 |
 | Process monitor | Disponibilidade | O Docker reinicia um serviço que caiu e a tarefa volta à fila, até 2 vezes | REQ-F3-COM-027 | 9, p. 13 |
-| Transactions | Disponibilidade | O estado e a devolução mudam numa só atualização, que impede colisões entre pedidos simultâneos | REQ-F3-COM-047 | 9, p. 13 |
-| Rollback | Disponibilidade | Os resultados só são publicados no fim; um cancelamento deixa os anteriores | REQ-F3-COM-026 | 9, p. 14 |
+| Transactions | Disponibilidade | O estado e a devolução mudam numa só atualização, que impede colisões entre pedidos simultâneos | REQ-F3-COM-038 | 9, p. 13 |
+| Rollback | Disponibilidade | Os resultados só são publicados no fim; um cancelamento deixa os anteriores | REQ-F3-COM-013 | 9, p. 14 |
 | Introduce concurrency | Desempenho | Vários workers tratam vídeos diferentes | REQ-F3-COM-048 | 9, p. 22 |
 | Increase computational efficiency | Desempenho | Copiar sem recodificar quando é possível | REQ-F3-AUDIO-024 | 9, p. 19 |
-| Manage event rate | Desempenho | O progresso só é enviado quando sobe pelo menos 2%, como na base, ou ao fim de 5 s | REQ-F3-COM-025 | 9, p. 21 |
+| Manage event rate | Desempenho | O progresso só é enviado quando sobe pelo menos 2%, como na base, ou ao fim de 3 s, para chegar ao browser em menos de 5 s | REQ-F3-COM-025 | 9, p. 21 |
 
 O slide 9, p. 6 refere também táticas de modificabilidade, segurança, testabilidade e usabilidade, mas não as detalha. Nesses atributos as decisões são: configuração por variáveis (REQ-F3-COM-029), acesso verificado no serviço de projetos (REQ-F3-AUDIO-026) e módulos que se testam sem a aplicação toda (DA-05).
 
@@ -148,7 +164,7 @@ O slide 9, p. 6 refere também táticas de modificabilidade, segurança, testabi
 ### DA-03 — Junção em duas fases
 
 - **Contexto.** Cada vídeo tem os seus efeitos, mas a junção precisa de todos.
-- **Decisão.** Map-reduce: uma tarefa por vídeo com efeitos; quando todas terminam, uma só tarefa junta, trata o áudio final e converte. Essa tarefa acerta a resolução, os fps e o som, e lê um vídeo de cada vez, para a memória não crescer com o número de vídeos. Um vídeo sem efeitos passa diretamente à segunda fase.
+- **Decisão.** Map-reduce: uma tarefa por vídeo com efeitos; quando todas terminam, uma só tarefa junta, trata o áudio final e converte. Essa tarefa acerta a resolução, os fps e o som, e lê um vídeo de cada vez, para a memória não crescer com o número de vídeos. Um vídeo sem efeitos passa diretamente à segunda fase. Se um vídeo falhar na segunda fase, a resposta diz qual (`imgId`), para o utilizador ver o nome.
 - **Alternativas.** Uma só tarefa para tudo: mais simples, mas não aproveita as réplicas e uma falha no fim repete tudo.
 - **Boas consequências.** Os efeitos correm em paralelo. O registo da execução já sabe quando todos terminaram.
 - **Más consequências.** Ficheiros intermédios e mais um estado para cancelar e recuperar.
@@ -189,27 +205,27 @@ O slide 9, p. 6 refere também táticas de modificabilidade, segurança, testabi
 ### DA-07 — Cancelamento e tentativas pela pasta da execução
 
 - **Contexto.** Na base não há forma de avisar o worker. Enquanto processa, ele não lê mensagens. O RabbitMQ diz que uma tarefa foi reentregue, mas não quantas vezes.
-- **Decisão.** Cada execução tem uma pasta no volume `image_data`. O `projects` deixa lá um sinal de cancelamento. O worker procura-o antes de começar e pelo menos uma vez por segundo, e para o ffmpeg. Na mesma pasta fica o número de tentativas de cada tarefa (L12).
+- **Decisão.** Cada execução tem uma pasta no volume `image_data`. O `projects` deixa lá um sinal de cancelamento. O worker procura-o antes de começar e pelo menos uma vez por segundo, e para o ffmpeg. Na mesma pasta fica o número de tentativas de cada tarefa (L12). Uma execução expirada deixa o mesmo sinal.
 - **Alternativas.** Uma fila de controlo para todos os workers: funciona em várias máquinas, mas exige outra ligação e outra tarefa a correr no worker.
 - **Boas consequências.** Sem filas novas. As tarefas canceladas ainda na fila são descartadas.
 - **Más consequências.** Depende do volume partilhado, tal como a base. O reconhecimento de voz das legendas só para entre frases, por isso aí o prazo de 5 s pode não se cumprir (a confirmar por medição).
-- **Riscos.** R9. A pasta só pode ser apagada depois de o worker parar.
+- **Riscos.** R9. A pasta só pode ser apagada depois de o worker responder. Se ele morreu, é apagada no arranque seguinte do `projects`.
 - **Requisitos.** REQ-F3-COM-012, REQ-F3-COM-026, REQ-F3-COM-027.
 
 ### DA-08 — Prazos da tarefa e da execução
 
 - **Contexto.** O RabbitMQ volta a entregar uma tarefa sem confirmação ao fim de 30 min. As ferramentas de imagem podem não responder.
-- **Decisão.** Uma tarefa pode demorar até 3 h (L14). Uma execução sem atividade expira ao fim de 360 ou 30 min (L13). O prazo da execução é maior do que o da tarefa. Os erros das ferramentas de imagem são corrigidos na origem, em `Tools/utils/tool_msg.py`, comum às 15 ferramentas de imagem do repositório.
+- **Decisão.** Uma tarefa pode demorar até 3 h (L14). Uma execução sem atividade expira ao fim de 360 ou 30 min (L13), e o arranque tem um prazo de 10 min (L22). O progresso do ecrã vai do worker para o `ws_gateway` e não chega ao `projects`. Por isso o worker envia ao `projects`, pela `project_queue`, um sinal de atividade no início de cada tentativa e, com o progresso, no máximo 1 por minuto. Só esse sinal e as respostas das tarefas renovam o prazo. O prazo da execução é maior do que o da tarefa. Os erros das ferramentas de imagem são corrigidos na origem, em `Tools/utils/tool_msg.py`, comum às 15 ferramentas de imagem do repositório.
 - **Alternativas.** Confirmar a mensagem no início: rejeitada, se o worker caísse perdia-se o vídeo. Só a expiração, sem corrigir os erros: rejeitada, o utilizador esperava 30 min por um erro já conhecido.
-- **Boas consequências.** Vídeos longos terminam e os erros chegam logo.
-- **Más consequências.** Um worker parado sem cair só é notado ao fim de muito tempo. Com muita fila, uma execução pode expirar à espera.
+- **Boas consequências.** Vídeos longos terminam e os erros chegam logo. O último sinal também serve para mostrar o estado a quem recarrega a página.
+- **Más consequências.** Mais uma mensagem por minuto e por vídeo. Um worker parado sem cair só é notado ao fim de muito tempo. Com muita fila, uma execução pode expirar à espera.
 - **Riscos.** R2 e R7. A marca de água (`watermark_tool_ms`) vem de uma imagem externa e não se corrige: só a expiração a cobre.
 - **Requisitos.** REQ-F3-COM-025, REQ-F3-COM-036, REQ-F3-COM-042, REQ-F3-COM-046.
 
 ### DA-09 — Ciclo de vida do áudio de substituição
 
 - **Contexto.** A base só guarda e apaga imagens e vídeos. O áudio não é um ficheiro do projeto como os outros: só serve uma ferramenta.
-- **Decisão.** Fica num espaço próprio (`audio`) do armazenamento, ligado à ferramenta. É validado ao carregar. Cada execução copia-o para a sua pasta. É apagado quando deixa de ser usado e nenhuma execução precisa dele. Se nunca chegou a ser usado, é apagado com o projeto.
+- **Decisão.** Fica num espaço próprio (`audio`) do armazenamento, ligado à ferramenta. É validado ao carregar. Cada execução copia-o para a sua pasta no arranque. É apagado quando deixa de ser usado, logo que nenhuma execução o esteja a copiar. Se nunca chegou a ser usado, é apagado com o projeto.
 - **Alternativas.** Tratar o áudio como mais um ficheiro do projeto: rejeitada, apareceria na lista e no lote. Apagar ao fim de um prazo os ficheiros nunca usados: rejeitada, exige uma tarefa periódica para um caso raro.
 - **Boas consequências.** O lote e a lista de ficheiros não mudam.
 - **Más consequências.** Mais regras para apagar no momento certo. Um ficheiro nunca usado ocupa espaço até o projeto ser apagado.
@@ -219,7 +235,7 @@ O slide 9, p. 6 refere também táticas de modificabilidade, segurança, testabi
 ### DA-10 — Regras num só sítio e erros com código
 
 - **Contexto.** Na base, os erros são frases em inglês e o frontend compara o texto. As regras das ferramentas estão espalhadas.
-- **Decisão.** O `projects` valida combinações, limites e valores num só módulo, para o acrescentar, o reordenar, o aplicar um conjunto e a execução. O servidor envia códigos e o frontend tem todos os textos em português num só ficheiro. A causa técnica fica no registo, em inglês. O `users` limpa os conjuntos antes de os guardar.
+- **Decisão.** O `projects` valida combinações, limites e valores num só módulo, para o acrescentar, o reordenar, o aplicar um conjunto, a estimativa e a execução. Na configuração verifica-se a forma dos valores; um recorte fora da duração só falha na execução. O servidor envia códigos e o frontend tem todos os textos em português num só ficheiro. A causa técnica fica no registo, em inglês. O `users` limpa os conjuntos antes de os guardar, incluindo o recorte e a velocidade definidos para um vídeo.
 - **Alternativas.** Validar só no frontend: rejeitada, um pedido direto passava. Enviar o texto já em português: rejeitada, espalha traduções por vários serviços.
 - **Boas consequências.** A mesma regra vale em todas as rotas. Os testes não dependem do texto.
 - **Más consequências.** O `AGENTS.md` pede mensagens em inglês; tem de ser atualizado para esta regra.
@@ -230,22 +246,49 @@ O slide 9, p. 6 refere também táticas de modificabilidade, segurança, testabi
 
 | Serviço | O que muda | O que fica igual |
 | --- | --- | --- |
-| `frontend` | Três ecrãs, confirmação com operações, progresso com a junção, fim da execução por evento, textos dos erros num só ficheiro | Edição atual, exportação em PDF, partilha |
+| `frontend` | Três ecrãs, confirmação com operações, progresso com a junção, fim da execução por evento, estado lido ao abrir a página, leitor de som, textos dos erros num só ficheiro | Edição atual, exportação em PDF, partilha |
 | `nginx` | Nada. O limite de 1100 MB por pedido chega para o áudio | Tudo |
-| `api_gateway` | Uma rota nova, para carregar o áudio | Autenticação e outras rotas |
+| `api_gateway` | Três rotas novas: carregar o áudio, estimativa e última execução. Ao eliminar um ficheiro ou uma ferramenta, passa a entregar o corpo da resposta (`removedTools`) | Autenticação e outras rotas |
 | `ws_gateway` | Evento `process-finished`; etapa no progresso | Ligações e salas |
-| `projects` | Gestor de execuções, regras, carregamento do áudio, junção, nomes únicos, cópia para o leitor, resolução com a rotação | Limites no carregamento de imagens e vídeos, partilha, cadeia de imagens |
-| `users` | Débito e devolução sem repetições, com código de erro; limpeza dos conjuntos | Contas, perfis, limite de 5 operações |
+| `projects` | Gestor de execuções, regras, carregamento do áudio, junção, nomes únicos, cópia para o leitor, resolução com a rotação, estimativa, consulta da última execução, sinal de atividade, tipo `audio` nos resultados, apagar o áudio e a pasta com o projeto | Limites no carregamento de imagens e vídeos, partilha, cadeia de imagens |
+| `users` | Débito e devolução sem repetições, com código de erro; limpeza dos conjuntos; código no limite de conjuntos | Contas, perfis, limite de 5 operações |
 | `subscriptions` | Nada | Tudo |
 | `img_storage` | Aceita o espaço `audio` | Os espaços `src`, `out`, `preview` e `preview_cache` |
 | `rabbitmq` | `consumer_timeout` de 3 h e a fila `convert_queue` | Filas e exchange atuais |
-| `video_tool` | Módulos de juntar, áudio e conversão; cancelamento; tentativas; health check; réplicas; leitura do vídeo com a rotação | O resultado dos efeitos, legendas e fotogramas em vídeos sem rotação |
+| `video_tool` | Módulos de juntar, áudio e conversão; cancelamento; tentativas; sinal de atividade; health check; réplicas; leitura do vídeo com a rotação | O resultado dos efeitos, legendas e fotogramas em vídeos sem rotação |
 | Ferramentas de imagem | Corrige-se o envio de erros em `Tools/utils/tool_msg.py`; todas têm de ser reconstruídas | O processamento de cada uma |
 | `watermark_tool_ms` | Nada: vem de uma imagem externa | Tudo |
 | `convert_tool` | Serviço novo | — |
 | MongoDB | Coleção `runs` | Coleções atuais |
 
 As execuções que estiverem a meio quando se instalar esta versão não têm registo e são ignoradas. Convém instalar sem execuções em curso.
+
+**O que muda no comportamento da base.** Estas mudanças também se notam em projetos sem ferramentas F3. São exceções ao REQ-F3-COM-030, todas pedidas por um requisito:
+
+- falhas, cancelamentos e expirações devolvem as operações e deixam ver os outros resultados (REQ-F3-COM-008 a REQ-F3-COM-015, REQ-F3-COM-036 a REQ-F3-COM-039, REQ-F3-COM-042);
+- uma segunda execução é rejeitada, e mudar o projeto a meio cancela a que está em curso (REQ-F3-COM-021, REQ-F3-COM-040, REQ-F3-COM-041);
+- dois resultados com o mesmo nome passam a ter nomes diferentes (REQ-F3-COM-019);
+- a imagem de um vídeo com rotação sai correta (REQ-F3-COM-051);
+- um recorte ou uma velocidade definidos para um vídeo deixam de entrar nos conjuntos (REQ-F3-COM-032);
+- executar outra vez com as mesmas ferramentas, mas com um ficheiro novo, passa a processar (REQ-F3-COM-041);
+- uma configuração com valores não aceites é rejeitada ao guardar (REQ-F3-COM-044).
+
+**Limitações conhecidas**
+
+- Na base, apagar um projeto não apaga os originais nem os resultados do armazenamento. A fase 3 só apaga o que acrescenta: o áudio, a pasta da execução e os resultados que estiverem a ser guardados.
+- Duas junções ao mesmo tempo podem passar as duas a verificação do disco (L15). Se o disco acabar, a execução falha com INSUFFICIENT_STORAGE e devolve as operações.
+- Com muita fila, uma execução pode expirar à espera (L13).
+
+### Por fazer na implementação
+
+| O quê | Onde |
+| --- | --- |
+| Creditar o PL2-G4 e as equipas das ideias aceites | `AUTHORS.md` |
+| Explicar as três ferramentas ao utilizador | `README.md` |
+| Atualizar arquitetura, filas, limites e a regra da língua das mensagens | `AGENTS.md` |
+| Instruções para lançar a solução e correr os testes | `README.md` e anexo do relatório |
+| Registo do código reaproveitado, adaptado ou reescrito, por funcionalidade | Relatório |
+| Confirmar que nenhum segredo fica no código; variáveis novas em `.env.example` | Repositório |
 
 ## 8. Trabalho futuro
 
@@ -259,5 +302,5 @@ Ideias que ficam fora desta versão. Não são requisitos.
 | Transições entre vídeos | A junção usa corte seco |
 | Escolher a faixa ou um intervalo do áudio | Usa-se a primeira faixa e o áudio completo |
 | Um formato de saída por vídeo | Uma só escolha serve todo o lote |
-| Não contar o tempo de espera na fila para a expiração | Precisa de um sinal do worker quando começa cada tarefa |
+| Não contar o tempo de espera na fila para a expiração | O sinal de início já existe (DA-08), mas era preciso um prazo para a espera e outro para o processamento |
 | Corrigir os erros da marca de água | A imagem é externa ao repositório |

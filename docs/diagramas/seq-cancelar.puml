@@ -17,8 +17,8 @@ alt ainda em curso
   W -> W : ler o sinal, parar o ffmpeg\ne apagar os temporários
   W --> P : tarefa interrompida
   P -> P : apagar a pasta da execução
-else já terminada ou a finalizar
+else a finalizar ou já terminada
   P --> F : RUN_FINISHED
-  F --> U : a execução já terminou,\nos resultados ficam
+  F --> U : a execução já terminou\nou está a guardar os resultados
 end
 @enduml

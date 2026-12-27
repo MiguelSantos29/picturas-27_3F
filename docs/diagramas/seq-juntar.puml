@@ -17,15 +17,18 @@ P -> Q : efeitos de V1 e de V2
 P --> F : 201, execução aceite
 par um por worker livre
   Q -> W : efeitos de V1
+  W --> P : sinal de atividade
   W --> P : V1 pronto
 else
   Q -> W : efeitos de V2
+  W --> P : sinal de atividade
   W --> P : V2 pronto
 end
 W --> F : progresso (por ws_gateway)
 P -> P : todos prontos: passa a "A juntar"
 P -> Q : juntar V1, V2 e comprimir uma vez
 Q -> W : tarefa final
+W --> P : sinal de atividade (máx. 1 por minuto)
 W -> W : juntar e verificar
 W --> P : vídeo final pronto
 P -> A : guardar o resultado

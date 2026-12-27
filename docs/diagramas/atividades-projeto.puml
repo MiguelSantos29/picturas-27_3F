@@ -24,7 +24,8 @@ fork
     :Converter a imagem;
   endif
 fork again
-  :Aplicar os efeitos a cada vídeo;
+  :Aplicar os efeitos a cada vídeo
+  (ao extrair o áudio, só recorte e velocidade);
   if (Áudio de cada vídeo?) then (sim)
     :Remover, substituir ou extrair;
   endif

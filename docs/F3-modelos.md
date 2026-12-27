@@ -1,6 +1,6 @@
 # F3 — Modelos
 
-Vocabulário e diagramas das três ferramentas da fase 3. Os diagramas descrevem **o que se vai fazer** a partir do repositório oficial (`main`, commit `32d37e6`). Nada está implementado.
+Vocabulário e diagramas das três ferramentas da fase 3. Os diagramas descrevem **o que se vai fazer** a partir do repositório oficial (`main`, commit `0523102`). Nada está implementado.
 
 Os diagramas estão em `docs/diagramas/`: o ficheiro `.puml` é a fonte e o `.svg` é a imagem gerada. Cores: cinzento já existe, azul-claro é alterado, azul é novo.
 
@@ -43,16 +43,16 @@ Os diagramas estão em `docs/diagramas/`: o ficheiro `.puml` é a fonte e o `.sv
 - Os três casos novos são objetivos do utilizador. Os passos de cada um estão nos ficheiros `UC-F3-*`, porque um caso de uso não se decompõe em passos (slide 6, p. 31).
 - *Registado* junta Free e Premium. As ações são as mesmas; mudam os limites e a quota.
 - O anónimo só converte imagens (REQ-F3-COM-001, REQ-F3-CONVERT-019).
-- Quem recebe um projeto partilhado precisa de permissão de edição para o alterar ou executar (REQ-F3-COM-002).
+- Quem recebe um projeto partilhado precisa de permissão de edição para o alterar, executar ou cancelar (REQ-F3-COM-002). O aviso final vai só para quem iniciou a execução (RC11).
 
 | Caso da base | O que muda | Requisitos |
 | --- | --- | --- |
 | Executar as ferramentas do projeto | Uma execução de cada vez, falhas por ficheiro, expiração | REQ-F3-COM-014, REQ-F3-COM-021, REQ-F3-COM-036 |
 | Cancelar a execução | Para o processamento e devolve tudo a quem pagou | REQ-F3-COM-008, REQ-F3-COM-009, REQ-F3-COM-012 |
-| Alterar as ferramentas do projeto | Cancela a execução em curso | REQ-F3-COM-040 |
+| Alterar as ferramentas do projeto | Cancela a execução em curso, exceto se já estiver a finalizar | REQ-F3-COM-040 |
 | Pré-visualizar um ficheiro | Inclui o áudio do vídeo; não inclui juntar nem converter | REQ-F3-COM-020 |
 | Descarregar os resultados | Nomes únicos, M4A e sem a cópia para o leitor | REQ-F3-COM-019, REQ-F3-AUDIO-020, REQ-F3-CONVERT-011 |
-| Guardar um conjunto de ferramentas | Sem referências a vídeos e sem substituir áudio | REQ-F3-COM-031 a REQ-F3-COM-033 |
+| Guardar um conjunto de ferramentas | Sem referências a vídeos e sem as ferramentas que dependem de um ficheiro do projeto | REQ-F3-COM-031 a REQ-F3-COM-033 |
 | Aplicar um conjunto de ferramentas | Tudo ou nada, aplicado a todos os vídeos | REQ-F3-COM-034, REQ-F3-COM-035 |
 
 ## 3. Modelo de domínio
@@ -62,9 +62,9 @@ Os diagramas estão em `docs/diagramas/`: o ficheiro `.puml` é a fonte e o `.sv
 ![Modelo de domínio](diagramas/dominio.svg)
 
 - Uma *execução* pertence a um projeto e a quem a iniciou, que é quem paga (REQ-F3-COM-009).
-- Uma *falha* refere-se a um ficheiro, ou a nenhum quando falha a junção ou o arranque.
+- Uma *falha* refere-se a um ficheiro, ou a nenhum quando falha o arranque, ou uma junção sem vídeo culpado.
 - O *vídeo final* é um resultado que vem de dois ou mais vídeos. Os outros resultados vêm de um só ficheiro.
-- O *áudio de substituição* pertence à ferramenta que o usa. Se ela sai, ele é apagado. Um ficheiro carregado e nunca usado é apagado com o projeto (REQ-F3-AUDIO-028).
+- O *áudio de substituição* pertence à ferramenta que o usa. Se ela sai, ele é apagado, logo que nenhuma execução o esteja a copiar. Um ficheiro carregado e nunca usado é apagado com o projeto (REQ-F3-AUDIO-028).
 - *Gerir áudio* tem zero ou um ficheiro de áudio, porque só o modo substituir precisa dele.
 - O projeto tem no máximo uma ferramenta juntar e uma converter (REQ-F3-COM-045).
 
@@ -78,25 +78,27 @@ Os diagramas estão em `docs/diagramas/`: o ficheiro `.puml` é a fonte e o `.sv
 | --- | --- | --- | --- | --- |
 | T1 | início → A iniciar | Pedido válido e nenhuma execução em curso | — | REQ-F3-COM-021, DA-02 |
 | T2 | A iniciar → A processar | Operações debitadas e tarefas enviadas | Debita | REQ-F3-COM-005, REQ-F3-COM-007 |
-| T3 | A iniciar → Falhada | Um original não se consegue ler ou o arranque não termina | Devolve tudo | REQ-F3-COM-011 |
-| T4 | A iniciar → Cancelada | O utilizador cancela ou altera o projeto | Devolve tudo | REQ-F3-COM-008, REQ-F3-COM-040 |
+| T3 | A iniciar → Falhada | Um original não se consegue ler (SOURCE_UNAVAILABLE) ou o arranque passa de 10 min (PROCESSING_TIMEOUT) | Devolve o que foi debitado | REQ-F3-COM-011 |
+| T4 | A iniciar → Cancelada | O utilizador cancela, altera ou apaga o projeto | Devolve o que foi debitado; se ainda não houve débito, já não se debita | REQ-F3-COM-008, REQ-F3-COM-040 |
 | T5 | A processar → A juntar | Todos os vídeos da lista estão prontos | — | REQ-F3-MERGE-013, DA-03 |
 | T6 | A processar → A finalizar | Todos os ficheiros terminaram, sem junção por fazer, e há pelo menos um pronto | — | REQ-F3-COM-014 |
-| T7 | A processar → Falhada | Todos terminaram e nenhum está pronto | Devolve as operações dos vídeos | REQ-F3-COM-010 |
-| T8 | A processar → Cancelada | O utilizador cancela ou altera o projeto | Devolve tudo | REQ-F3-COM-008, REQ-F3-COM-040, REQ-F3-COM-041 |
+| T7 | A processar → Falhada | Todos terminaram e nenhum está pronto | Devolve as operações dos vídeos e, se havia junção, as do vídeo final | REQ-F3-COM-010 |
+| T8 | A processar → Cancelada | O utilizador cancela, altera ou apaga o projeto | Devolve tudo | REQ-F3-COM-008, REQ-F3-COM-040, REQ-F3-COM-041 |
 | T9 | A juntar → A finalizar | A junção terminou e há pelo menos um resultado pronto | — | REQ-F3-MERGE-017, REQ-F3-MERGE-018 |
-| T10 | A juntar → Falhada | A junção falhou e não há mais resultados | Devolve as operações dos vídeos | REQ-F3-MERGE-019, REQ-F3-MERGE-020 |
-| T11 | A juntar → Cancelada | O utilizador cancela ou altera o projeto | Devolve tudo | REQ-F3-COM-008, REQ-F3-COM-040, REQ-F3-COM-041 |
+| T10 | A juntar → Falhada | A junção falhou e não há mais resultados | Devolve as operações dos vídeos e do vídeo final | REQ-F3-MERGE-019, REQ-F3-MERGE-020 |
+| T11 | A juntar → Cancelada | O utilizador cancela, altera ou apaga o projeto | Devolve tudo | REQ-F3-COM-008, REQ-F3-COM-040, REQ-F3-COM-041 |
 | T12 | A finalizar → Concluída | Resultados publicados e nenhuma falha | Fica debitada | REQ-F3-COM-013, DA-02 |
-| T13 | A finalizar → Concluída com falhas | Resultados publicados e pelo menos uma falha (falha parcial) | Devolve as operações dos vídeos que falharam | REQ-F3-COM-010, REQ-F3-COM-014, REQ-F3-COM-039 |
-| T14 | A processar ou A juntar → A finalizar | A execução expira e há ficheiros prontos | Devolve as dos vídeos em falta | REQ-F3-COM-036, REQ-F3-COM-037 |
-| T15 | A processar ou A juntar → Falhada | A execução expira sem ficheiros prontos | Devolve as operações dos vídeos | REQ-F3-COM-036 |
+| T13 | A finalizar → Concluída com falhas | Resultados publicados e pelo menos uma falha (falha parcial) | Devolve as operações dos vídeos que falharam. Se a junção falhou, as de todos os vídeos da lista e as do vídeo final | REQ-F3-COM-010, REQ-F3-COM-014, REQ-F3-COM-039 |
+| T14 | A processar ou A juntar → A finalizar | A execução expira e há ficheiros prontos | Devolve as dos vídeos em falta e as do vídeo final que não chegou a existir | REQ-F3-COM-036, REQ-F3-COM-037 |
+| T15 | A processar ou A juntar → Falhada | A execução expira sem ficheiros prontos | Devolve as operações dos vídeos e, se havia junção, as do vídeo final | REQ-F3-COM-036 |
 | T16 | A iniciar → Falhada | O serviço de projetos reinicia durante o arranque. A execução não é retomada e dá PROCESSING_INTERRUPTED | Devolve tudo | REQ-F3-COM-011 |
 | T17 | A processar, A juntar ou A finalizar → o mesmo estado | O serviço de projetos reinicia e retoma a execução | — | REQ-F3-COM-047, DA-02 |
 
 - As transições T14 a T17 não estão no desenho, para ele se ler bem.
 - Só pode existir uma execução nos quatro primeiros estados por projeto. Outro pedido recebe `PROJECT_BUSY`.
 - Em *A finalizar* e nos estados finais, um cancelamento recebe `RUN_FINISHED` (REQ-F3-COM-038).
+- Em *A finalizar*, alterar ferramentas ou ficheiros é aceite e não cancela: a execução termina com o que tinha e a alteração conta para a seguinte (RC6). Se o projeto for apagado, os resultados que ela está a guardar também são apagados e a quota fica debitada.
+- Ao expirar (T14 e T15), as tarefas que restam são paradas e as respostas tardias são ignoradas. O prazo só é renovado pelas respostas das tarefas e pelo sinal de atividade do worker (DA-08).
 - Em *A juntar*, os vídeos retirados e as imagens podem ainda estar a ser processados.
 - As operações de IA das imagens são exceção: uma falha não as devolve (REQ-F3-COM-043).
 
@@ -120,7 +122,7 @@ Para simplificar, os diagramas não mostram o `nginx` nem o `api_gateway`, por o
 
 ![Juntar vídeos com sucesso](diagramas/seq-juntar.svg)
 
-Os efeitos de cada vídeo são tarefas independentes, que vários workers podem dividir. A junção só começa quando todas terminam, e só essa tarefa faz a compressão final.
+Os efeitos de cada vídeo são tarefas independentes, que vários workers podem dividir. A junção só começa quando todas terminam, e só essa tarefa faz a compressão final. O sinal de atividade, no máximo 1 por minuto, diz ao `projects` que a execução continua viva; o progresso do ecrã segue outro caminho.
 
 ### 6.2 Falha de um vídeo durante uma junção
 
@@ -136,7 +138,7 @@ V3 está fora da lista, por isso mantém o seu resultado e a sua operação. O u
 
 ![Substituir o áudio](diagramas/seq-substituir-audio.svg)
 
-O áudio é validado quando é carregado, antes de gastar quota. A execução trabalha com a sua própria cópia. O áudio entra depois da junção, por isso a música é contínua.
+O áudio é validado quando é carregado, antes de gastar quota. No arranque, a execução copia-o para a sua pasta e só trabalha com essa cópia; o ficheiro carregado só fica protegido até a cópia terminar. O áudio entra depois da junção, por isso a música é contínua.
 
 ### 6.4 Converter para MOV com cópia para o leitor
 
@@ -152,4 +154,4 @@ O leitor usa a cópia MP4, porque alguns browsers não reproduzem MOV. O descarr
 
 ![Cancelar](diagramas/seq-cancelar.svg)
 
-O utilizador não espera pelo worker. Se a execução já terminou, ou está a finalizar, nada muda.
+O utilizador não espera pelo worker. Se a execução já terminou, ou está a finalizar, nada muda. Num projeto partilhado, qualquer pessoa com permissão de edição pode cancelar, e a devolução vai para quem pagou.

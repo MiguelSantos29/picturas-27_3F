@@ -23,6 +23,8 @@ node "Servidor (Docker Compose, projeto picturas)" as H {
   database "seaweedfs" as S3 $EXISTE
   database "projects_mongoDB" as DP $EXISTE
   database "users_mongoDB" as DU $EXISTE
+  node "subscriptions" as SU $EXISTE
+  database "subscriptions_mongoDB" as DS $EXISTE
   storage "volume image_data" as V $EXISTE
   storage "volume whisper_models" as VM $EXISTE
 }
@@ -33,18 +35,20 @@ N --> WS
 N --> S3
 G --> P
 G --> U
+G --> SU
+SU --> DS
 P --> U
 P --> IS
 P --> DP
 U --> DU
 IS --> S3
-P --> Q
+P <--> Q
 Q --> WS
-Q --> W1
-Q --> W2
-Q --> W3
-Q --> IT
-Q --> CT
+Q <--> W1
+Q <--> W2
+Q <--> W3
+Q <--> IT
+Q <--> CT
 P --> V
 VW --> V
 VW --> VM

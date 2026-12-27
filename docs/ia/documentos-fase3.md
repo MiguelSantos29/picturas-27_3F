@@ -1,6 +1,6 @@
 # Registo de IA — Documentos da fase 3
 
-Ferramenta: Claude Code (Claude Opus 5.6). Data: 27 de dezembro de 2026. Só foram escritos documentos em `docs/`, em cinco voltas. O código e os testes não foram alterados. No fim da segunda e da quinta volta foram feitos commits, só locais.
+Ferramenta: Claude Code (Claude Opus 5.6). Data: 27 de dezembro de 2026. Só foram escritos documentos em `docs/`, em sete voltas; a sexta foi só de leitura. O código e os testes não foram alterados. No fim da segunda, da quinta e da sétima volta foram feitos commits locais.
 
 ## Primeiro prompt
 
@@ -215,6 +215,136 @@ Respostas às dúvidas. Só docs/, sem push.
 Continuam a ser 139 requisitos. No fim, um resumo curto e só dúvidas novas, se houver.
 ````
 
+## Sexto prompt
+
+Só leitura: não alterou nenhum ficheiro. Deu uma lista de 52 problemas.
+
+````markdown
+# Varredura geral aos documentos da fase 3: 4 iterações de 3 voltas, só leitura
+
+Procura erros, falhas, coisas incompletas, ambiguidades e contradições nos documentos da fase 3. Fazes 3 voltas completas e depois repetes esse conjunto mais 3 vezes, à procura do que escapou: 4 iterações, 12 leituras no total.
+
+Não corrijas nada: não alteres ficheiros do repositório, não faças commit nem push e não implementes código. Vai anotando num ficheiro temporário fora do repositório (/tmp/varredura-f3.md), com a iteração e a volta em que estás, para poderes continuar se fores interrompido. Não pares a meio para perguntar. Devolve tudo no fim.
+
+## Âmbito
+- docs/UC-F3-01, 02 e 03, docs/REQ-F3-COM-comuns.md, docs/F3-modelos.md, F3-contratos.md, F3-arquitetura.md, F3-testes.md e docs/diagramas/ (.puml e .svg).
+- Para confirmar, só leitura: o enunciado em docs/, os slides em docs/Teo/, AGENTS.md, docker-compose.yaml e o código da base em main.
+- Fora do âmbito: docs/fase1/ e o ramo f3/01-execucoes.
+
+## Regras
+- Em cada volta lê os ficheiros por inteiro. Não uses só pesquisas nem o que te lembras da volta anterior.
+- Cada problema precisa de prova: ficheiro, linha e a frase em causa. Numa contradição, cita os dois lados.
+- Antes de anotar, tenta provar que estás errado: procura se outro documento já responde. Se responder, não anotes.
+- Não inventes problemas para encher nem para justificar uma volta. "Nada novo nesta volta" é uma resposta válida, mas não é razão para parar mais cedo.
+- Os requisitos estão congelados. Ideias novas não são erros: põe-nas à parte, em "Trabalho futuro".
+- As decisões já tomadas (DA e questões "Decidido") não se rediscutem, exceto se causarem uma contradição ou forem impossíveis de cumprir.
+- Os valores "(a confirmar por medição)" não são erros.
+
+## As 3 voltas de cada iteração
+
+### Volta 1: cada documento por si
+- Requisitos: vagos, com duas exigências numa só, impossíveis de testar, sem origem, prioridade ou justificação que faça sentido.
+- Casos de uso: passos em falta, exceções sem tratamento, fluxos alternativos que não voltam a lado nenhum.
+- Contratos: inputs sem validação ou sem erro, outputs por definir, exemplos JSON que não respeitam a própria ficha.
+- Diagramas: vê cada SVG em imagem. Texto cortado, setas erradas, UML mal usada.
+- Português, termos fora do glossário e tabelas mal formatadas.
+
+### Volta 2: os documentos uns contra os outros e contra a base
+- Segue cada um dos 139 requisitos: caso de uso, regra, contrato, componente, decisão, teste e resultado esperado. Todos têm de dizer o mesmo.
+- Compara limites, unidades, códigos de erro, textos, contas de quota, estados e nomes em todos os sítios onde aparecem. Refaz as contas.
+- Compara os diagramas com o texto e com as tabelas de estados e de mensagens.
+- Confirma no código cada afirmação sobre "a base" ou "hoje".
+- Confirma se tudo o que o enunciado pede está coberto e indica onde.
+
+### Volta 3: tentar partir o que está escrito
+Segue cenários passo a passo nos documentos e anota onde a resposta falta, é dupla ou não é possível:
+- as três ferramentas juntas com efeitos, recorte, velocidade, legendas e imagens no mesmo projeto;
+- vídeos sem som, com várias faixas, com rotação, com dimensões ímpares, com fps variáveis, com durações e formatos diferentes, e o mesmo nome repetido;
+- falha, cancelamento, expiração e reinício em cada estado, e dois acontecimentos ao mesmo tempo;
+- passagem da meia-noite UTC a meio de uma execução, quota no limite e mudança de perfil;
+- projeto partilhado: quem paga, quem vê o aviso, quem pode cancelar e o que acontece se perder o acesso;
+- conjuntos de ferramentas aplicados a projetos diferentes, e vídeos ou áudio eliminados a meio;
+- vários workers, disco cheio e fila longa;
+- cada teste: é mesmo possível executá-lo com os dados, o perfil e os limites indicados? Falharia se o requisito não fosse cumprido?
+
+## As 4 iterações
+Cada iteração faz as 3 voltas completas, com uma forma de ler diferente, para não falhar sempre no mesmo sítio:
+- Iteração 1: ordem normal, do início ao fim.
+- Iteração 2: ordem inversa. Começa pelos testes e recua até aos requisitos e aos casos de uso. Dentro de cada ficheiro, começa pela última secção.
+- Iteração 3: como quem vai programar só com estes documentos. Para cada ferramenta e cada serviço, anota tudo o que terias de adivinhar ou perguntar.
+- Iteração 4: como o professor na defesa. Escolhe os pontos mais fracos, faz a pergunta difícil e vê se os documentos respondem.
+
+A partir da iteração 2:
+- Começa por listar as secções e os requisitos que tiveram menos atenção até aí, e dá-lhes prioridade.
+- Na volta 3, inventa cenários novos em vez de repetir os anteriores.
+- Só no fim da iteração comparas com a lista já anotada. Acrescenta apenas o que é novo e corrige o que estava mal anotado.
+
+No fim da iteração 4, revê a lista toda: confirma cada citação e cada linha, junta repetidos e retira falsos alarmes.
+
+## O que devolver no fim, na conversa
+1. Resumo: quantos problemas por gravidade, e quantos novos em cada iteração.
+2. Tabela com: número, iteração.volta (por exemplo 3.2), gravidade, tipo (erro, contradição, incompleto, ambíguo, forma), ficheiro e linha, problema com a citação, correção proposta.
+   - Crítica: contradição ou falha que levaria a implementar mal.
+   - Média: falta informação ou há duas leituras possíveis.
+   - Baixa: forma, português ou apresentação.
+3. Cobertura do enunciado: cada exigência e onde está respondida, ou "em falta".
+4. Falsos alarmes que investigaste e afastaste, uma linha cada.
+5. Trabalho futuro, no máximo 5 linhas.
+6. Todas as dúvidas para mim numa só lista numerada, com a tua sugestão.
+7. O que não conseguiste verificar e porquê.
+Mostra tudo na resposta, sem me mandares abrir o ficheiro temporário. No fim, corre git status e confirma que não mudou nada no repositório.
+````
+
+## Sétimo prompt
+
+````markdown
+Aplica as correções dos 52 problemas da varredura. Só docs/. Não alteres código nem configuração, não toques em docs/fase1/ e não faças push. Continuam a ser 139 requisitos: refina os existentes, não cries novos. Aceito a tua sugestão nas 9 dúvidas e a tua correção proposta em todos os problemas, exceto no que está abaixo.
+
+CRÍTICOS
+1. Em "A finalizar", alterar ferramentas ou ficheiros é aceite e a execução termina com o que tinha; as alterações contam para a execução seguinte. Se o projeto for apagado nesse estado, os resultados também são apagados. Texto de RUN_FINISHED: "A execução já terminou ou está a guardar os resultados."
+2. Como propuseste. Remover num WebM sem som: som igual, saída em MP4 pela regra geral, 0 operações do remover.
+3. O video_tool envia ao projects (project_queue) um sinal de atividade no início de cada tentativa e depois, com o progresso, no máximo 1 por minuto. Só isso e as respostas das tarefas renovam o prazo. O progresso para o ecrã continua a ir pelo ws_gateway. Atualiza a tabela de mensagens, a DA-08, a tática Heartbeat e os diagramas onde fizer falta.
+
+MÉDIOS, com correção diferente ou mais precisa
+5. Recorte e velocidade com imgId ficam fora do conjunto, com aviso. Junta-os à RC2 e aos REQ-F3-COM-032 e 033. Regista que isto muda o comportamento da base.
+8. Não há rota para ler o áudio. O TST-AUDIO-26 passa a verificar que quem não tem acesso não consegue: carregar ou usar o áudio no projeto de A; usar o identificador do áudio de A num projeto seu; ler o ficheiro diretamente do armazenamento sem ligação assinada.
+10. Na configuração valida-se a forma (números, início ≥ 0, fim > início). Um recorte fora da duração só se verifica na execução e dá INVALID_TRIM.
+11. O TST-COM-30 corre os testes da base e também casos novos de regressão para L1, L2, L3 e L18. L19: confirma primeiro o que test_frame_extraction.py já cobre e acrescenta só o que faltar. Todos entram na tabela de limites.
+14. Pedido de estimativa no projects, sem debitar nada: devolve as operações, o modo por vídeo e o tamanho estimado. Define a fórmula do tamanho por formato e qualidade (a confirmar por medição). O carregamento passa a guardar também a rotação e o formato de cor; para vídeos antigos, lê-se quando for preciso.
+15. Ao expirar: deixar o sinal de cancelamento, ignorar respostas tardias e apagar a pasta quando o worker responder ou, se ele morreu, no arranque seguinte do projects. T3: prazo novo de 10 min configurável (a confirmar por medição), com PROCESSING_TIMEOUT. Acrescenta-o à tabela de limites.
+21. Coluna HTTP no catálogo, só para erros de pedidos: 400 pedido inválido, 403 perfil, permissão ou quota, 409 conflito de estado, 413 tamanho, 415 tipo de ficheiro, 503 originais indisponíveis, 507 disco. Os erros de processamento chegam no evento final e não têm código HTTP.
+23. Apagar o projeto cancela a execução e apaga o áudio e a pasta da execução. Os originais e resultados que a base já deixa ficar são uma limitação conhecida da base: regista-a, sem a corrigir.
+24. O atalho só se aplica se as ferramentas e os ficheiros forem os mesmos. Nesse caso responde completed: true sem runId.
+26. Fórmula do L15: intermédios = soma de (duração × resolução × fps de cada vídeo depois dos efeitos); resultado = 0,5 × duração total × resolução e fps do primeiro vídeo; soma dos dois × 1 bit ÷ 8 + 100 MiB. Os exemplos atuais têm de continuar a dar 198,9 e 767,4 MiB. Junta um exemplo com resoluções diferentes.
+28. Usa 0523102 como commit de partida. Explica que o fork só acrescenta docs/ até 32d37e6.
+31. Fica como limitação assumida. Se o disco acabar a meio, a execução falha com INSUFFICIENT_STORAGE e devolve as operações.
+33. GET /:user/:project/process devolve a última execução: runId, estado, etapa, progresso e falhas. Liga-o aos REQ-F3-COM-015 e 039.
+
+BAIXOS, com correção mais precisa
+39. A execução copia o áudio no arranque. O original só fica protegido até a cópia terminar. Acerta a RN16, o REQ-F3-AUDIO-029 e o seu teste.
+46. MP3 real de bitrate alto, um pouco abaixo do tamanho pretendido, com o resto preenchido numa etiqueta ID3. Confirma com ffprobe.
+50. Atingir o máximo de 4 conjuntos já dá HTTP 409 na base: acrescenta o código PRESET_LIMIT. O código 2000 do worker traduz-se para PROCESSING_FAILED.
+
+ENUNCIADO
+- Na F3-arquitetura.md, secção curta "Escolha das funcionalidades": o interesse de cada uma para os stakeholders e a origem. As três vêm do PL2-G4, o meu grupo (UC-VID-012, UC-VID-002, UC-VID-009 e 011). No catálogo do Anexo A, juntar aparece em 6 equipas, áudio em 3 e converter em 8. Completam-se: preparar, tratar o som e entregar.
+- Tabela "Por fazer na implementação": AUTHORS.md, README, AGENTS.md, instruções de execução, registo do código reaproveitado, adaptado ou reescrito, e nenhum segredo no código.
+
+CORRIGIR E VERIFICAR
+- Cada mudança tem de ficar igual em todos os sítios: requisito, caso de uso, regra, contrato, erro, teste, quota, estados, rastreabilidade e diagrama.
+- Experimenta fora do repositório todos os comandos da tabela de dados de teste, com as características reais e não em versão reduzida. Confirma cada um com ffprobe e corrige os que não derem o indicado.
+- Gera os SVG alterados e vê-os em imagem.
+- Depois, uma leitura integral e nova dos 8 documentos, do início ao fim, só à procura de contradições criadas por estas correções. Corrige as evidentes e lista as outras.
+- Acrescenta este pedido ao registo de IA e faz um só commit local em main.
+
+No fim devolve: uma tabela com os 52 números, "feito" ou "diferente do pedido", e onde; os comandos de teste que falharam; o que a leitura final encontrou; as dúvidas novas numa só lista numerada.
+````
+
+A meio, o pedido teve um ajuste:
+
+````markdown
+Continua a tarefa de onde ficaste, com as mesmas instruções. Só muda isto: não uses rm. Cria uma pasta nova com D=$(mktemp -d) para os vídeos de teste, escreve sempre com o caminho completo ("$D/d01.mp4") e usa ffmpeg -y para substituir. Não precisas de limpar no fim.
+````
+
 ## O que foi feito
 
 | Ficheiro | Resumo |
@@ -244,5 +374,10 @@ Continuam a ser 139 requisitos. No fim, um resumo curto e só dúvidas novas, se
 | O TST-COM-47 contradizia a transição T16 | Só se retoma uma execução que já começou a processar; no arranque, falha com devolução (REQ-F3-COM-011 e 047) |
 | Vários erros sem código | Todos têm código e texto no catálogo de `F3-contratos.md` |
 | O teste TST-MERGE-19 usava uma falha que dá outro código | Passou a usar uma falha simulada no worker |
+| 52 problemas encontrados na varredura (sexto prompt) | Corrigidos em todos os documentos onde aparecem, sem requisitos novos |
+| O progresso só ia para o ecrã, por isso não podia renovar o prazo da execução | Sinal de atividade do worker para o `projects` (DA-08) |
+| Alguns comandos dos dados de teste não davam o indicado (D07, D14, A8) | Todos experimentados fora do repositório e confirmados com ffprobe |
+| O pedido da última execução usava um caminho que a base já usa para o ZIP | Passou para `GET .../process/run` |
+| A leitura final encontrou contradições criadas pelas correções | Corrigidas: devolução da junção em T7, T13 e T15, exemplo da estimativa, limites da velocidade e dos fotogramas, mudanças face à base |
 
 A verificação final foi feita com um script temporário, fora do repositório. As dúvidas da primeira volta foram decididas no segundo prompt.

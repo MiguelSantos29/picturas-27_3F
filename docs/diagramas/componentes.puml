@@ -4,7 +4,7 @@ title Vista de componentes: existentes, alterados e novos
 skinparam componentStyle rectangle
 component "frontend\necrãs, erros em português" as F $ALTERADO
 component "nginx" as N $EXISTE
-component "api_gateway\nrota do áudio" as G $ALTERADO
+component "api_gateway\ntrês rotas novas" as G $ALTERADO
 component "ws_gateway\nfim da execução" as WS $ALTERADO
 component "users\nquota, conjuntos" as US $ALTERADO
 component "subscriptions" as SU $EXISTE
@@ -40,17 +40,17 @@ RM --> US : débito e devolução
 RM --> DB
 US --> DB
 SU --> DB
-RM --> MQ
+RM <--> MQ : pedidos, respostas\ne sinal de atividade
 PR --> IS
 IS --> S3
 MQ --> WS : ws_queue
-MQ --> WK : video_queue
+MQ <--> WK : video_queue /\nproject_queue
 WK --> EF
 WK --> MG
 WK --> AU
 WK --> CV
-MQ --> IT : uma fila por ferramenta
-MQ --> CT : convert_queue
+MQ <--> IT : uma fila por\nferramenta /\nproject_queue
+MQ <--> CT : convert_queue /\nproject_queue
 WK --> VOL
 IT --> VOL
 CT --> VOL

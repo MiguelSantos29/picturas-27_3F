@@ -16,7 +16,9 @@ U -> F : alvo "vídeo final", guardar
 F -> P : acrescentar a ferramenta
 U -> F : Aplicar
 F -> P : pedir execução
-P -> P : validar, debitar e copiar o áudio\npara a pasta da execução
+P -> P : validar e debitar
+P -> I : ler o áudio
+I --> P : cópia para a pasta da execução
 P -> Q : efeitos de cada vídeo
 Q -> W : uma tarefa por vídeo
 W --> P : todos prontos

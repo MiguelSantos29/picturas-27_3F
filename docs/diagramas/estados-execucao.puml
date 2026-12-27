@@ -13,14 +13,14 @@ state "Cancelada" as K
 [*] --> I : T1 pedido aceite
 I --> P : T2 quota debitada,\ntarefas enviadas
 I --> X : T3 arranque falha
-I --> K : T4 cancelar
+I --> K : T4 cancelar,\nalterar ou apagar
 P --> J : T5 todos os vídeos\nda lista prontos
 P --> F : T6 ficheiros terminados,\nalgum pronto
 P --> X : T7 nenhum pronto
-P --> K : T8 cancelar
+P --> K : T8 cancelar,\nalterar ou apagar
 J --> F : T9 junção terminada,\nalgum resultado pronto
 J --> X : T10 junção falha,\nnada mais pronto
-J --> K : T11 cancelar
+J --> K : T11 cancelar,\nalterar ou apagar
 F --> C : T12 publicada, sem falhas
 F --> CF : T13 publicada, com falhas
 C --> [*]
@@ -29,6 +29,8 @@ X --> [*]
 K --> [*]
 note right of F
   Já não se pode cancelar.
+  Uma alteração ao projeto conta
+  só para a execução seguinte.
   Expiração e reinício:
   ver a tabela T14 a T17.
 end note
