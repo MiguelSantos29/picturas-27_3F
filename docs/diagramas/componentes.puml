@@ -3,7 +3,7 @@
 title Vista de componentes: existentes, alterados e novos
 skinparam componentStyle rectangle
 component "frontend\necrãs, erros em português" as F $ALTERADO
-component "nginx" as N $EXISTE
+component "nginx\nprazo da API,\nsem consola S3" as N $ALTERADO
 component "api_gateway\ntrês rotas novas" as G $ALTERADO
 component "ws_gateway\nfim da execução" as WS $ALTERADO
 component "users\nquota, conjuntos" as US $ALTERADO

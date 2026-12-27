@@ -45,7 +45,7 @@
 
 ## Exceções
 
-Faltam aqui os erros que são iguais nos três casos de uso e que estão no catálogo de `F3-contratos.md`, secção 5: PERMISSION_DENIED, PROFILE_NOT_ALLOWED, INVALID_PARAMETERS, SOURCE_UNAVAILABLE e PROCESSING_INTERRUPTED. Quando há um código mais preciso do que PROCESSING_FAILED, usa-se esse.
+Faltam aqui os erros que são iguais nos três casos de uso e que estão no catálogo de `F3-contratos.md`, secção 5: PERMISSION_DENIED, PROFILE_NOT_ALLOWED, INVALID_PARAMETERS, SOURCE_UNAVAILABLE, PROCESSING_INTERRUPTED e RUN_CANCELLED. Quando há um código mais preciso do que PROCESSING_FAILED, usa-se esse.
 
 | Condição | Comportamento do Sistema |
 | --- | --- |
@@ -55,7 +55,7 @@ Faltam aqui os erros que são iguais nos três casos de uso e que estão no cat�
 | *Vídeo convertido inválido.* | No passo 6, o sistema descarta o ficheiro e trata o caso como falha desse vídeo (OUTPUT_CHECK_FAILED). |
 | *Falha no processamento de um vídeo.* | Nos passos 5 e 6, o sistema descarta o resultado desse vídeo, devolve as suas operações e avisa o utilizador (PROCESSING_FAILED). Os outros continuam. |
 | *Outra execução em curso no projeto.* | No passo 4, o sistema rejeita a execução (PROJECT_BUSY, REQ-F3-COM-021). |
-| *Execução expirada.* | Nos passos 5 e 6, a execução fica sem atividade até ao prazo. Os resultados já prontos ficam; os ficheiros em falta falham e as operações dos vídeos em falta são devolvidas (PROCESSING_TIMEOUT, REQ-F3-COM-036). |
+| *Execução expirada.* | Nos passos 5 e 6, a execução fica sem atividade até ao prazo. Os resultados já prontos ficam; os ficheiros em falta falham e as operações dos vídeos em falta são devolvidas. Com a junção por acabar, vale a RC4 (PROCESSING_TIMEOUT, REQ-F3-COM-036). |
 
 ## Pós-condições
 

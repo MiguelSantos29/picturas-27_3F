@@ -40,8 +40,8 @@ fork again
     endif
   endif
   if (Converter vídeos?) then (sim)
-    :Converter o vídeo final
-    e os vídeos retirados;
+    :Converter cada vídeo
+    resultante;
   endif
   :Verificar cada vídeo produzido;
 end fork

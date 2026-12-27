@@ -35,7 +35,7 @@ U "1" -- "*" PR : é dono de >
 U "1" -- "0..4" S : guarda >
 PR "1" *-- "*" F : contém >
 PR "1" *-- "*" T : aplica, por ordem >
-S "*" -- "2..*" T : guarda a configuração de >
+S "*" -- "2..*   " T : guarda a configuração de >
 F <|-- I
 F <|-right- V
 T <|-- E

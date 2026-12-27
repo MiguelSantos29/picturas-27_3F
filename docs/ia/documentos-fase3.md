@@ -1,6 +1,6 @@
 # Registo de IA — Documentos da fase 3
 
-Ferramenta: Claude Code (Claude Opus 5.6). Data: 27 de dezembro de 2026. Só foram escritos documentos em `docs/`, em dez voltas; a sexta foi só de leitura. O código e os testes não foram alterados. No fim da segunda, da quinta, da sétima, da oitava, da nona e da décima volta foram feitos commits locais.
+Ferramenta: Claude Code (Claude Opus 5.6). Data: 27 de dezembro de 2026. Só foram escritos documentos em `docs/`, em doze voltas; a sexta e a décima primeira foram só de leitura. O código e os testes não foram alterados. No fim da segunda, da quinta, da sétima, da oitava, da nona, da décima e da décima segunda volta foram feitos commits locais.
 
 ## Primeiro prompt
 
@@ -412,6 +412,125 @@ Respostas às 3 dúvidas. Só docs/, sem código e sem push. Continuam a ser 139
 A regra do gateway fica fechada aqui. Outras falhas da base em contas ou pagamentos vão diretas para as limitações, sem perguntar. Pergunta só se tocarem em projetos, ficheiros ou execuções.
 ````
 
+## Décimo primeiro prompt
+
+````markdown
+# Varredura geral aos documentos da fase 3: 4 iterações de 3 voltas, só leitura
+
+Procura erros, falhas, coisas incompletas, ambiguidades e contradições nos documentos da fase 3. Fazes 3 voltas completas e depois repetes esse conjunto mais 3 vezes, à procura do que escapou: 4 iterações, 12 leituras no total.
+
+Não corrijas nada: não alteres ficheiros do repositório, não faças commit nem push e não implementes código. Não uses rm. Vai anotando num ficheiro temporário novo, fora do repositório (/tmp/varredura-f3-2.md), com a iteração e a volta em que estás, para poderes continuar se fores interrompido. Não pares a meio para perguntar. Devolve tudo no fim.
+
+Antes de começar, corre git status e git log -1. Se houver alterações por guardar em docs/, diz-me e não comeces.
+
+## Âmbito
+- docs/UC-F3-01, 02 e 03, docs/REQ-F3-COM-comuns.md, docs/F3-modelos.md, F3-contratos.md, F3-arquitetura.md, F3-testes.md e docs/diagramas/ (.puml e .svg).
+- Para confirmar, só leitura: o enunciado em docs/, os slides em docs/Teo/, AGENTS.md, docker-compose.yaml e o código da base em main.
+- Fora do âmbito: docs/fase1/ e o ramo f3/01-execucoes.
+
+## Regras
+- Em cada volta lê os ficheiros por inteiro. Não uses só pesquisas nem o que te lembras da volta anterior.
+- Regista no ficheiro temporário cada ficheiro lido por inteiro em cada volta. No fim, mostra essa contagem. Se não fizeres alguma leitura, diz qual: não a contes como feita.
+- Cada problema precisa de prova: ficheiro, linha e a frase em causa. Numa contradição, cita os dois lados.
+- Antes de anotar, tenta provar que estás errado: procura se outro documento já responde. Se responder, não anotes.
+- Não inventes problemas para encher nem para justificar uma volta. "Nada novo nesta volta" é uma resposta válida, mas não é razão para parar mais cedo.
+- Os requisitos estão congelados em 139. Ideias novas não são erros: põe-nas à parte, em "Trabalho futuro".
+- As decisões já tomadas (DA, questões "Decidido", limitações conhecidas e trabalho futuro) não se rediscutem, exceto se causarem uma contradição ou forem impossíveis de cumprir.
+- Os valores "(a confirmar por medição)" não são erros.
+- Os 52 problemas da varredura anterior e as 6 correções seguintes já foram tratados. Só os voltes a apontar se a correção estiver errada, incompleta ou tiver criado uma contradição.
+
+## As 3 voltas de cada iteração
+
+### Volta 1: cada documento por si
+- Requisitos: vagos, com duas exigências numa só, impossíveis de testar, sem origem, prioridade ou justificação que faça sentido.
+- Casos de uso: passos em falta, exceções sem tratamento, fluxos alternativos que não voltam a lado nenhum.
+- Contratos: inputs sem validação ou sem erro, outputs por definir, exemplos JSON que não respeitam a própria ficha.
+- Diagramas: vê cada SVG em imagem. Texto cortado, setas erradas, UML mal usada.
+- Português, termos fora do glossário e tabelas mal formatadas.
+
+### Volta 2: os documentos uns contra os outros e contra a base
+- Segue cada um dos 139 requisitos: caso de uso, regra, contrato, componente, decisão, teste e resultado esperado. Todos têm de dizer o mesmo.
+- Compara limites, unidades, códigos de erro, estados HTTP, textos, contas de quota, estados e nomes em todos os sítios onde aparecem. Refaz as contas.
+- Compara os diagramas com o texto e com as tabelas de estados e de mensagens.
+- Confirma no código cada afirmação sobre "a base" ou "hoje". Segue cada pedido HTTP novo ou alterado desde o api_gateway até ao serviço.
+- Confirma se tudo o que o enunciado pede está coberto e indica onde.
+
+### Volta 3: tentar partir o que está escrito
+Segue cenários passo a passo nos documentos e anota onde a resposta falta, é dupla ou não é possível:
+- as três ferramentas juntas com efeitos, recorte, velocidade, legendas e imagens no mesmo projeto;
+- vídeos sem som, com várias faixas, com rotação, com dimensões ímpares, com fps variáveis, com durações e formatos diferentes, e o mesmo nome repetido;
+- falha, cancelamento, expiração e reinício em cada estado, e dois acontecimentos ao mesmo tempo;
+- passagem da meia-noite UTC a meio de uma execução, quota no limite e mudança de perfil;
+- projeto partilhado: quem paga, quem vê o aviso, quem pode cancelar e o que acontece se perder o acesso;
+- conjuntos de ferramentas antigos, partilhados e aplicados a projetos diferentes, e vídeos ou áudio eliminados a meio;
+- vários workers, disco cheio e fila longa;
+- cada teste: é mesmo possível executá-lo com os dados, o perfil e os limites indicados? Falharia se o requisito não fosse cumprido?
+
+## As 4 iterações
+Cada iteração faz as 3 voltas completas, com uma forma de ler diferente, para não falhar sempre no mesmo sítio:
+- Iteração 1: ordem normal, do início ao fim, com atenção ao que mudou desde 8d73f12.
+- Iteração 2: ordem inversa. Começa pelos testes e recua até aos requisitos e aos casos de uso. Dentro de cada ficheiro, começa pela última secção.
+- Iteração 3: como quem vai programar só com estes documentos. Para cada ferramenta e cada serviço, anota tudo o que terias de adivinhar ou perguntar.
+- Iteração 4: como o professor na defesa. Escolhe os pontos mais fracos, faz a pergunta difícil e vê se os documentos respondem.
+
+A partir da iteração 2:
+- Começa por listar as secções e os requisitos que tiveram menos atenção até aí, e dá-lhes prioridade.
+- Na volta 3, inventa cenários novos em vez de repetir os anteriores.
+- Só no fim da iteração comparas com a lista já anotada. Acrescenta apenas o que é novo e corrige o que estava mal anotado.
+
+No fim da iteração 4, revê a lista toda: confirma cada citação e cada linha, junta repetidos e retira falsos alarmes.
+
+## O que devolver no fim, na conversa
+1. Resumo: quantos problemas por gravidade, quantos novos em cada iteração e quantas leituras completas fizeste de cada ficheiro.
+2. Tabela com: número, iteração.volta (por exemplo 3.2), gravidade, tipo (erro, contradição, incompleto, ambíguo, forma), ficheiro e linha, problema com a citação, correção proposta.
+   - Crítica: contradição ou falha que levaria a implementar mal.
+   - Média: falta informação ou há duas leituras possíveis.
+   - Baixa: forma, português ou apresentação.
+3. Correções anteriores (as 52 e as 6) que ficaram erradas ou incompletas.
+4. Cobertura do enunciado: cada exigência e onde está respondida, ou "em falta".
+5. Falsos alarmes que investigaste e afastaste, uma linha cada.
+6. Trabalho futuro, no máximo 5 linhas.
+7. Todas as dúvidas para mim numa só lista numerada, com a tua sugestão.
+8. O que não conseguiste verificar e porquê.
+Mostra tudo na resposta, sem me mandares abrir o ficheiro temporário. No fim, corre git status e confirma que não mudou nada no repositório.
+````
+
+A IA entregou 28 problemas, mas só fez 2 das 12 leituras completas de cada documento, e disse-o na resposta.
+
+## Décimo segundo prompt
+
+````markdown
+Fecho da parte dos requisitos: aplica as 28 correções. Só docs/, sem código, sem configuração e sem push. Continuam a ser 139 requisitos. Aplica a tua correção proposta em todos os pontos, com estas decisões:
+
+Dúvidas
+1. Portos: em vez de deixares de publicar só dois, todos os portos do docker-compose.yaml passam a 127.0.0.1, exceto o do nginx (8080). Assim o README continua válido para depurar.
+   Falta a via pior: o nginx publica /s3-console/, que dá a consola do SeaweedFS (porto 8888) sem pedir sessão. Foi confirmado com a imagem 4.47: lista e devolve os ficheiros. A rota /s3-console/ sai do nginx; /s3/ fica, porque exige endereço assinado. Escreve isto na arquitetura (impacto do nginx e do compose, vista de deployment se for preciso), nos contratos, em "O que muda no comportamento da base" e na lista do README a atualizar. No TST-AUDIO-26 acrescenta: /s3-console/ não devolve ficheiros nem listagens, /s3/ sem assinatura é recusado, e só o porto 8080 aceita ligações de outra máquina.
+2. Sim: atalho só com custo 0, última execução Concluída sem falhas, e as mesmas ferramentas e ficheiros.
+3. Sim: recodificar. O REQ-F3-AUDIO-006 passa a dizer H.264 de 8 bits. Acerta também o juntar, se tiver a mesma cópia.
+4. Sim: proxy_read_timeout de 11 min em /api-gateway/. Diz que tem de ficar sempre acima do L22 e que quem mudar um muda o outro. Se a ligação cair na mesma, o ecrã lê a última execução.
+5. Sim: limite de memória só no video_tool, por réplica, com valor a confirmar por medição. Se o limite for atingido e o worker cair, vale a regra das 2 tentativas e PROCESSING_INTERRUPTED. Justifica numa linha porque os outros não têm.
+6. Sim: 409 com RUN_CANCELLED. Liga-o ao requisito do cancelamento que já existe.
+
+Esclarecimentos
+- N.º 3: com junção por acabar, devolve tudo o que servia o vídeo final: os efeitos de todos os vídeos da lista, mesmo os já prontos, a junção, o áudio final e a conversão do final. Os ficheiros fora da lista já prontos ficam e são pagos.
+- N.º 5: em qualquer falha do arranque, nada fica debitado no fim. Débito recusado: QUOTA_EXCEEDED. Conflito de versão: o 409 da base. Falha na fila ou a copiar o áudio: 503, com um código que já exista no catálogo, se servir.
+- N.º 7: débito e devolução identificados pela execução, para repetir o pedido não debitar nem devolver duas vezes. A devolução vai para o dia do débito.
+- N.º 9: não cries validação nova para as ferramentas da base. INVALID_PARAMETERS por campo ou valor aplica-se só às ferramentas F3; as da base ficam como estão.
+- N.º 10: o cancelamento repõe o valor que chargedAdvancedTools tinha antes da execução.
+- N.º 12: sem conversão, estimatedBytes e mode não vêm na resposta.
+- N.º 28: conta esses ficheiros na fórmula e refaz os exemplos.
+
+Limitação a confirmar: em wsGateway/index.js, vê se join-project deixa entrar na sala de um projeto sem verificar o acesso. Se deixar, regista-o nas limitações da base.
+
+Verificações finais
+- Abre os slides em docs/Teo/ que a arquitetura cita e confirma cada página.
+- Reabre e lê por inteiro, depois das correções, cada ficheiro que alteraste. Uma vez chega, mas tem de ser mesmo feita.
+- Refaz as contas afetadas, gera os SVG alterados e vê-os em imagem.
+- Corre a tua verificação dos documentos, atualiza o registo de IA e faz um só commit local em main.
+
+Devolve um resumo curto por número e só dúvidas que impeçam de implementar.
+````
+
 ## O que foi feito
 
 | Ficheiro | Resumo |
@@ -450,6 +569,11 @@ A regra do gateway fica fechada aqui. Outras falhas da base em contas ou pagamen
 | Na base, `owner` sem `share`, ou um `share` inventado, passa pela verificação do gateway | O gateway compara sempre a sessão com o endereço e com o `owner`; só as rotas de um projeto aceitam `share` (REQ-F3-AUDIO-026) |
 | A estimativa do tamanho era testada quase só com vídeos sintéticos | Passa a usar vídeos de telemóvel, separados entre calibração e teste |
 | A IA disse, na resposta da nona volta, que o ecrã não usava `GET /share/:shareId/project` | Usa: a página de partilha chama-a. Com sessão válida, a página passa a abrir |
+| 28 problemas encontrados na segunda varredura (décimo primeiro prompt) | Corrigidos em todos os documentos onde aparecem, sem requisitos novos |
+| Os portos dos serviços internos e `/s3-console/` davam os ficheiros sem sessão | Os portos passam a `127.0.0.1`, exceto o 8080, e a rota sai do `nginx` (REQ-F3-AUDIO-026) |
+| A IA tinha afastado o problema do prazo do `nginx`, porque leu os 3600 s que só valem em `/socket.io` | Prazo de 11 min em `/api-gateway/`, sempre acima do prazo do arranque (L22) |
+| A primeira fórmula do disco deixava de fora as cópias dos originais, os vídeos retirados e a cópia do MOV | Contam na fórmula; exemplos e TST-MERGE-26 refeitos (L15) |
+| A IA disse que `GET /users/validate/:user` não verificava a sessão | Verifica, no `users`. Só `GET /users/:user` fica como limitação da base |
 | Um conjunto antigo podia trazer o recorte de um vídeo de outro projeto | É ignorado ao aplicar, com aviso (RC3) |
 
 A verificação final foi feita com um script temporário, fora do repositório. As dúvidas da primeira volta foram decididas no segundo prompt.

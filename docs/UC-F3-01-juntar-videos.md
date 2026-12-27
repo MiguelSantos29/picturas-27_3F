@@ -45,7 +45,7 @@
 
 ## Exceções
 
-Faltam aqui os erros que são iguais nos três casos de uso e que estão no catálogo de `F3-contratos.md`, secção 5: PERMISSION_DENIED, PROFILE_NOT_ALLOWED, INVALID_PARAMETERS, SOURCE_UNAVAILABLE e PROCESSING_INTERRUPTED. Quando há um código mais preciso do que PROCESSING_FAILED, usa-se esse.
+Faltam aqui os erros que são iguais nos três casos de uso e que estão no catálogo de `F3-contratos.md`, secção 5: PERMISSION_DENIED, PROFILE_NOT_ALLOWED, INVALID_PARAMETERS, SOURCE_UNAVAILABLE, PROCESSING_INTERRUPTED e RUN_CANCELLED. Quando há um código mais preciso do que PROCESSING_FAILED, usa-se esse.
 
 | Condição | Comportamento do Sistema |
 | --- | --- |
@@ -106,7 +106,7 @@ Faltam aqui os erros que são iguais nos três casos de uso e que estão no cat�
 | *Q4* | Quantas operações conta a junção? | Decidido: 1. A regra da base conta por vídeo e a junção produz um só vídeo (REQ-F3-MERGE-021). |
 | *Q5* | Que nome tem o vídeo final? | Decidido: `<nome do projeto>-final`, com a extensão do formato (RN15, REQ-F3-MERGE-030). |
 | *Q6* | Que som tem o vídeo final quando os vídeos têm som diferente? | Decidido: sempre estéreo a 48 kHz (RN16, REQ-F3-MERGE-029). |
-| *Q7* | Como se calcula o espaço em disco necessário? | Decidido: a partir da duração, da resolução e dos fps, e não do tamanho dos originais. Os ficheiros intermédios quase sem perda (DA-04) podem ser muito maiores do que os originais. O resultado conta com a resolução e os fps do primeiro vídeo (REQ-F3-MERGE-026). |
+| *Q7* | Como se calcula o espaço em disco necessário? | Decidido: os ficheiros produzidos contam pela duração, resolução e fps, e as cópias dos originais contam pelo seu tamanho. Os ficheiros intermédios quase sem perda (DA-04) podem ser muito maiores do que os originais. O vídeo final conta com a resolução e os fps do primeiro vídeo. Os vídeos retirados e a cópia para o leitor também contam (REQ-F3-MERGE-026). |
 
 ## Requisitos funcionais
 
@@ -146,7 +146,7 @@ A coluna "Novo/Alt" compara com a base: NOVO não existe lá, ALT muda algo que 
 | --- | --- | --- | --- | --- | --- | --- |
 | REQ-F3-MERGE-024 | O sistema deve concluir uma junção com 60 s de duração total em ≤ 4 min. | Eficiência de desempenho / Desempenho | Deveria ter | NOVO | UC-F3-01 (Passos 6-8); PL1-G1/REQ-VID-CONV-006 (valor de partida) | **TST-MERGE-24**: Dado 3 vídeos de 20 s 1920×1080, Quando são feitas 20 junções seguidas, Então pelo menos 19 terminam em ≤ 4 min. |
 | REQ-F3-MERGE-025 | O sistema deve juntar 30 vídeos numa execução com ≤ 2 GB de memória. | Eficiência de desempenho / Desempenho | Deveria ter | NOVO | UC-F3-01 (RN3); PL2-G4/REQ-VID-NFR-018 | **TST-MERGE-25**: Dado 30 vídeos de 2 s 1920×1080, Quando um utilizador Premium os junta, Então a execução termina com um vídeo de 60 s e o pico de memória é ≤ 2 GB. |
-| REQ-F3-MERGE-026 | O sistema deve aceitar uma junção só com espaço livre em disco ≥ ao espaço estimado para os ficheiros temporários. | Fiabilidade / Operacional | Deveria ter | NOVO | UC-F3-01 (Passo 5, Exceção 8); PL5-G4/REQ-VID-QUAL-013 | **TST-MERGE-26**: Dado 2 vídeos de 10 s 1280×720 a 30 fps (espaço estimado: 198,9 MiB), Quando o espaço livre é 198 MiB, Então a execução é rejeitada com INSUFFICIENT_STORAGE e a quota fica igual; com 199 MiB, é aceite. |
+| REQ-F3-MERGE-026 | O sistema deve aceitar uma junção só com espaço livre em disco ≥ ao espaço estimado para os ficheiros temporários. | Fiabilidade / Operacional | Deveria ter | NOVO | UC-F3-01 (Passo 5, Exceção 8); PL5-G4/REQ-VID-QUAL-013 | **TST-MERGE-26**: Dado 2 vídeos de 10 s 1280×720 a 30 fps e 4 059 755 bytes cada (espaço estimado: 206,6 MiB), Quando o espaço livre é 206 MiB, Então a execução é rejeitada com INSUFFICIENT_STORAGE e a quota fica igual; com 207 MiB, é aceite. |
 | REQ-F3-MERGE-027 | O sistema deve manter a diferença entre som e imagem do vídeo final em ≤ 100 ms. | Adequação funcional / Desempenho | Deve ter | NOVO | UC-F3-01 (RN6); PL2-G4/UC-VID-012 (RN6) | **TST-MERGE-27**: Dado 6 vídeos de 10 s, a 25 e a 30 fps, com um clarão e um apito simultâneos aos 5 s, Quando a junção termina, Então a diferença entre clarão e apito é ≤ 100 ms nos 6 pontos. |
 | REQ-F3-MERGE-028 | O sistema deve permitir ordenar a lista só com o teclado. | Usabilidade / Usabilidade | Deveria ter | NOVO | UC-F3-01 (Passo 3); PL2-G4/UC-VID-012 (passo 3) | **TST-MERGE-28**: Dado uma lista com 5 vídeos, Quando o utilizador move o último para o início sem usar o rato, Então a nova ordem fica guardada. |
 

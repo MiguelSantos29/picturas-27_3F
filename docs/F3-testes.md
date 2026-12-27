@@ -94,7 +94,7 @@ Um caso por TST. Tipo: letras da secção 1. Modo: A automático, M manual. A pr
 | TST-MERGE-23 | REQ-F3-MERGE-023 | U | A | cadeia simulada | validar juntar com extrair fotogramas | INVALID_CHAIN | alta |
 | TST-MERGE-24 | REQ-F3-MERGE-024 | N | A | D02 ×3 | 20 junções seguidas | 19 em ≤ 4 min | média |
 | TST-MERGE-25 | REQ-F3-MERGE-025 | N | A | D17 | 1 junção em Premium | 60 s e pico ≤ 2 GB | média |
-| TST-MERGE-26 | REQ-F3-MERGE-026 | I | A | D01 ×2, disco limitado | executar com 198 e com 199 MiB livres | rejeita, aceita | média |
+| TST-MERGE-26 | REQ-F3-MERGE-026 | I | A | D01 ×2, disco limitado | executar com 206 e com 207 MiB livres | rejeita, aceita | média |
 | TST-MERGE-27 | REQ-F3-MERGE-027 | N | A | D09 ×6 | juntar e medir clarão e apito | ≤ 100 ms nos 6 pontos | alta |
 | TST-MERGE-28 | REQ-F3-MERGE-028 | E | M | D01 ×5 | mover o último para o início só com o teclado | ordem guardada | média |
 | TST-MERGE-29 | REQ-F3-MERGE-029 | I | A | D11, D01 | juntar e ler o som com ffprobe | 2 canais, 48 000 Hz | alta |
@@ -109,7 +109,7 @@ Um caso por TST. Tipo: letras da secção 1. Modo: A automático, M manual. A pr
 | TST-AUDIO-03 | REQ-F3-AUDIO-003 | E | A | D01, D04 | abrir a ferramenta | "sem som" só em D04 | média |
 | TST-AUDIO-04 | REQ-F3-AUDIO-004 | I | A | D10 | remover e contar as faixas | 0 faixas de som | alta |
 | TST-AUDIO-05 | REQ-F3-AUDIO-005 | I | A | D18, A1 | substituir e ler com ffprobe | duração, resolução e fps iguais | alta |
-| TST-AUDIO-06 | REQ-F3-AUDIO-006 | I | A | D01 | remover e comparar o resumo de cada fotograma | iguais | média |
+| TST-AUDIO-06 | REQ-F3-AUDIO-006 | I | A | D01; D15 | remover e comparar o resumo de cada fotograma; em D15, ler o formato de cor | D01 com fotogramas iguais; D15 em H.264 de 8 bits | média |
 | TST-AUDIO-07 | REQ-F3-AUDIO-007 | I | A | D01, D04; D20 em WebM | remover em todos | 0 erros, D04 com a mesma imagem, D20 em MP4 sem faixa de som | alta |
 | TST-AUDIO-08 | REQ-F3-AUDIO-008 | U | A | 2 vídeos simulados | contar as operações | 1 | alta |
 | TST-AUDIO-09 | REQ-F3-AUDIO-009 | I | A | A1, A2 | carregar cada um | aceites | alta |
@@ -129,7 +129,7 @@ Um caso por TST. Tipo: letras da secção 1. Modo: A automático, M manual. A pr
 | TST-AUDIO-23 | REQ-F3-AUDIO-023 | U | A | 1 vídeo simulado | contar brilho, recorte e extrair | 2 | média |
 | TST-AUDIO-24 | REQ-F3-AUDIO-024 | N | A | D03 | 20 remoções seguidas | 19 em ≤ 30 s | média |
 | TST-AUDIO-25 | REQ-F3-AUDIO-025 | N | M | D03 com A1, D03 com A2, M4A | abrir no Chrome e no Firefox | reproduz tudo, com som | alta |
-| TST-AUDIO-26 | REQ-F3-AUDIO-026 | N | A | A1, utilizadores A e B, anónimo | (1) carregar e usar o áudio no projeto de A sem partilha e com sessão expirada; (2) com a sessão de B: `?owner=A` sem `share`, lista de projetos de A e alteração da conta de A com `share` inventado; (3) partilha só de leitura: abrir o projeto e carregar um áudio; (4) partilha de edição: carregar e usar um áudio; (5) `audioId` de A num projeto de B; (6) ler o ficheiro no armazenamento sem ligação assinada; (7) página de partilha: ligação válida e revogada com login, ligação válida sem login; pedir `GET /share/:shareId/project` com uma ligação inexistente e com a revogada | (1) e (2) 401, e a conta e os projetos de A ficam iguais; (3) abre, PERMISSION_DENIED; (4) aceite; (5) INVALID_PARAMETERS; (6) recusado; (7) mostra o projeto, mostra o aviso, pede login; 404 e 410 | alta |
+| TST-AUDIO-26 | REQ-F3-AUDIO-026 | N | A | A1, utilizadores A e B, anónimo | (1) carregar e usar o áudio no projeto de A sem partilha e com sessão expirada; (2) com a sessão de B: `?owner=A` sem `share`, lista de projetos de A e alteração da conta de A com `share` inventado; (3) partilha só de leitura: abrir o projeto e carregar um áudio; (4) partilha de edição: carregar e usar um áudio; (5) `audioId` de A num projeto de B; (6) pedir o ficheiro em `/s3/` sem ligação assinada, abrir `/s3-console/` e tentar os outros portos publicados a partir de outra máquina; (7) página de partilha: ligação válida e revogada com login, ligação válida sem login; pedir `GET /share/:shareId/project` com uma ligação inexistente e com a revogada | (1) e (2) 401, e a conta e os projetos de A ficam iguais; (3) abre, PERMISSION_DENIED; (4) aceite; (5) INVALID_PARAMETERS; (6) recusado, sem ficheiros nem listagens, e só o 8080 aceita ligações; (7) mostra o projeto, mostra o aviso, pede login; 404 e 410 | alta |
 | TST-AUDIO-27 | REQ-F3-AUDIO-027 | N | A | D09, A9 | substituir e medir | ≤ 100 ms | alta |
 | TST-AUDIO-28 | REQ-F3-AUDIO-028 | I | A | A1, A2 | trocar, retirar; apagar um projeto com um áudio usado e outro nunca usado | 0 ficheiros no espaço `audio` | alta |
 | TST-AUDIO-29 | REQ-F3-AUDIO-029 | I | A | D03, A1, cópia lenta simulada | retirar a ferramenta durante a cópia; repetir depois da cópia | existe até a cópia terminar; na repetição, é apagado logo | alta |
@@ -179,10 +179,10 @@ Um caso por TST. Tipo: letras da secção 1. Modo: A automático, M manual. A pr
 | TST-COM-05 | REQ-F3-COM-005 | I | A | D01 ×3, A1 | executar | 5 operações debitadas | alta |
 | TST-COM-06 | REQ-F3-COM-006 | E | A | D01 ×2 | abrir a confirmação | "2 operações", quota igual | média |
 | TST-COM-07 | REQ-F3-COM-007 | I | A | Free com 1 operação | pedir 2 | 403, QUOTA_EXCEEDED, continua com 1 | alta |
-| TST-COM-08 | REQ-F3-COM-008 | I | A | D03 | executar 3 operações e cancelar; repetir com relógio simulado, das 23:59 às 00:01 UTC | 5 operações; na repetição, a devolução vai para o dia anterior | alta |
+| TST-COM-08 | REQ-F3-COM-008 | I | A | D03; I1 e I2 com ferramenta de IA simulada | executar 3 operações e cancelar; repetir com relógio simulado, das 23:59 às 00:01 UTC; cancelar durante o arranque; com as imagens, cancelar e executar de novo | 5 operações; na repetição, a devolução vai para o dia anterior; o pedido de execução recebe RUN_CANCELLED; com as imagens, a segunda execução debita 2 | alta |
 | TST-COM-09 | REQ-F3-COM-009 | I | A | utilizadores A e B | A inicia, B cancela | A recupera, B igual | média |
 | TST-COM-10 | REQ-F3-COM-010 | I | A | D01 ×2, F1 num | converter para WebM | 4 operações | alta |
-| TST-COM-11 | REQ-F3-COM-011 | I | A | armazenamento que falha, e que não responde, simulados | executar; com relógio simulado, passar os 10 min; repetir com a ligação cortada antes da resposta | 503 com SOURCE_UNAVAILABLE; 503 com PROCESSING_TIMEOUT; em todos, 5 operações e o erro na consulta da última execução | média |
+| TST-COM-11 | REQ-F3-COM-011 | I | A | armazenamento que falha, e que não responde, simulados | executar; com relógio simulado, passar os 10 min; repetir com a ligação cortada antes da resposta, com a cópia do áudio a falhar, com a fila em baixo, com o débito recusado e com outra versão do projeto | 503 com SOURCE_UNAVAILABLE; 503 com PROCESSING_TIMEOUT; nos outros, a resposta da tabela do L22; em todos, 5 operações e o erro na consulta da última execução | média |
 | TST-COM-12 | REQ-F3-COM-012 | I | A | D03 em dois projetos, 1 worker | cancelar a primeira | a segunda começa | média |
 | TST-COM-13 | REQ-F3-COM-013 | I | A | D01 ×3, com brilho | concluir uma execução; repetir e cancelar com 1 pronto | resultados anteriores | alta |
 | TST-COM-14 | REQ-F3-COM-014 | I | A | D01 ×3, F1 num, 1 worker | fazer falhar cada posição, incluindo a última | os outros 2 disponíveis | alta |
@@ -208,14 +208,14 @@ Um caso por TST. Tipo: letras da secção 1. Modo: A automático, M manual. A pr
 | TST-COM-34 | REQ-F3-COM-034 | I | A | D01 ×2 noutro projeto; conjunto antigo com brilho, contraste e um recorte com `imgId`, gravado na base de dados | aplicar cada conjunto; reordenar um projeto com recorte | lista com os 2 vídeos; brilho e contraste, com o recorte em `omitted`; ao reordenar, o recorte mantém-se | média |
 | TST-COM-35 | REQ-F3-COM-035 | I | A | projeto com 1 vídeo | aplicar um conjunto com juntar | INSUFFICIENT_INPUTS, ferramentas iguais | média |
 | TST-COM-36 | REQ-F3-COM-036 | I | A | I1, ferramenta parada, prazo de 1 min | esperar 1 min | PROCESSING_TIMEOUT, nova execução aceite | alta |
-| TST-COM-37 | REQ-F3-COM-037 | I | A | worker simulado, relógio simulado | 2 de 3 respondem e o prazo passa; o terceiro responde depois; repetir com um sinal de atividade antes do prazo | 2 resultados, 3 operações, nada muda com a resposta tardia; com o sinal, não expira | alta |
+| TST-COM-37 | REQ-F3-COM-037 | I | A | worker simulado, relógio simulado | 2 de 3 respondem e o prazo passa; o terceiro responde depois; repetir com um sinal de atividade antes do prazo; repetir, com outra conta, com brilho em 3, juntar 2 e expirar durante a junção | 2 resultados, 3 operações, nada muda com a resposta tardia; com o sinal, não expira; com juntar, 1 resultado e 4 operações | alta |
 | TST-COM-38 | REQ-F3-COM-038 | I | A | D01 ×2 | cancelar depois do fim e no instante final | RUN_FINISHED, quota igual | alta |
 | TST-COM-39 | REQ-F3-COM-039 | E | A | D01 ×3, F1 em 2 | executar; repetir, com outra conta, com a página fechada no fim | 1 aviso com 2 nomes, também ao abrir a página | média |
 | TST-COM-40 | REQ-F3-COM-040 | I | A | D03 ×2, com brilho e contraste | retirar, mudar, reordenar, limpar e aplicar um conjunto a meio; retirar com a execução a finalizar | cancelada e 5 operações em cada caso; a finalizar, termina com o que tinha | alta |
 | TST-COM-41 | REQ-F3-COM-041 | I | A | D03 ×2, D01; I1 e I2 com borda | eliminar V2; carregar V3; depois de processar I1, carregar I2 e executar de novo; apagar um projeto com a execução a finalizar | cancela; não cancela; 2 imagens nos resultados; 0 resultados guardados | média |
 | TST-COM-42 | REQ-F3-COM-042 | I | A | I3 | borda | PROCESSING_FAILED antes de 30 min | alta |
-| TST-COM-43 | REQ-F3-COM-043 | I | A | 2 imagens, ferramenta de IA simulada | falhar uma e repetir | 3 operações, repetir não debita | média |
-| TST-COM-44 | REQ-F3-COM-044 | U | A | — | validar os quatro pedidos; validar F1 | INVALID_PARAMETERS nos quatro; F1 aceite | alta |
+| TST-COM-43 | REQ-F3-COM-043 | I | A | 2 imagens, ferramenta de IA simulada | falhar uma e repetir | 3 operações, repetir não debita e volta a processar | média |
+| TST-COM-44 | REQ-F3-COM-044 | U | A | — | validar os três pedidos; validar F1 | INVALID_PARAMETERS nos três; F1 aceite | alta |
 | TST-COM-45 | REQ-F3-COM-045 | U | A | cadeia simulada | acrescentar a segunda de cada | INVALID_CHAIN nos dois | média |
 | TST-COM-46 | REQ-F3-COM-046 | N | A | tarefa simulada de 40 min | deixar terminar | 1 entrega | média |
 | TST-COM-47 | REQ-F3-COM-047 | N | A | D02 ×3, com brilho; na junção, brilho e juntar os 3 | reiniciar `projects` 1 vez no arranque, 2 a meio dos efeitos e 2 a meio da junção | arranque: PROCESSING_INTERRUPTED, 0 resultados, tudo devolvido, novo pedido aceite; efeitos: 3 resultados, 3 operações; junção: 1 vídeo final, 4 operações; 0 execuções abertas | média |
@@ -244,7 +244,7 @@ Um caso por TST. Tipo: letras da secção 1. Modo: A automático, M manual. A pr
 | L13 Expiração, com vídeos | 359 min: em curso | 360 min: expira | 361 min: já expirou | TST-COM-36 |
 | L22 Arranque | 9 min: em curso | 10 min: 503, PROCESSING_TIMEOUT | 11 min: já falhou | TST-COM-11 |
 | L14 Tempo de uma tarefa | 2 h 55 min: 1 entrega | não se testa, porque o RabbitMQ verifica por intervalos | 3 h 10 min: segunda entrega | TST-COM-46 |
-| L15 Espaço, 198,9 MiB estimados | 198 MiB: INSUFFICIENT_STORAGE | valor calculado ao byte: aceite | 199 MiB: aceite | TST-MERGE-26 |
+| L15 Espaço, 206,6 MiB estimados com D01 de 4 059 755 bytes | 206 MiB: INSUFFICIENT_STORAGE | valor calculado ao byte: aceite | 207 MiB: aceite | TST-MERGE-26 |
 | L18 Velocidade, mínimo | 0,24: INVALID_SPEED | 0,25: aceite | 0,26: aceite | TST-COM-30 |
 | L18 Velocidade, máximo | 4,99: aceite | 5: aceite | 5,01: INVALID_SPEED | TST-COM-30 |
 | L19 Fotogramas, mínimo | 0: INVALID_EXTRACTION | 1: aceite | 2: aceite | TST-COM-30 |
@@ -255,7 +255,7 @@ Um caso por TST. Tipo: letras da secção 1. Modo: A automático, M manual. A pr
 - L1 a L3, L18 e L19 já existem na base. Os casos entram no TST-COM-30 para detetar regressões:
   - **L1 a L3:** todos novos. Nenhum teste da base chama a validação do carregamento.
   - **L18:** a base já testa 0,1, 0,25, 5 e 6. São novos 0,24, 0,26, 4,99 e 5,01.
-  - **L19:** `test_frame_extraction.py` já testa 0, 1, 2, 100 e 101 por número e o máximo de 100 por intervalo. Só o 99 é novo. No pedido, 0 e 101 dão INVALID_PARAMETERS; INVALID_EXTRACTION é o código do worker.
+  - **L19:** `test_frame_extraction.py` já testa 0, 1, 2, 100 e 101 por número e o máximo de 100 por intervalo. Só o 99 é novo. No pedido, a base rejeita 0 e 101 com o seu texto; INVALID_EXTRACTION é o código do worker.
 - L22 usa um relógio simulado.
 - L13 usa um relógio simulado, exceto uma vez com o prazo configurado para 1 min.
 - L14 só se mede ao valor inteiro uma vez, antes da entrega, por causa do tempo.
@@ -271,7 +271,7 @@ Antes de cada medição regista-se a máquina: modelo, processador, memória, si
 | TST-MERGE-27, TST-AUDIO-27 | Instante do clarão e do apito no ficheiro produzido | 6 pontos; no áudio, MP3 e M4A | Todos ≤ 100 ms |
 | TST-MERGE-26 | Área de trabalho com tamanho fixo; espaço máximo ocupado | 3 valores de espaço livre | Rejeita abaixo, aceita no valor e acima |
 | TST-AUDIO-25, TST-CONVERT-24 | Ver e ouvir do início ao fim, com as versões dos browsers registadas | 1 por ficheiro e por browser | Todos reproduzem |
-| TST-AUDIO-26 | Pedidos ao projeto e à conta de A, `audioId` noutro projeto e leitura direta no armazenamento. Só com contas de teste. Comparar a conta e os projetos de A antes e depois | 9 casos recusados: Free sem partilha, anónimo, sessão expirada, `?owner=A` sem `share`, lista de projetos e conta de A com `share` inventado, partilha só de leitura, `audioId` noutro projeto e leitura direta. 2 aceites: abrir com partilha de leitura e carregar um áudio com partilha de edição. Página de partilha: válida e revogada com login, válida sem login; pedido direto com ligação inexistente e revogada | 401 nos seis primeiros, depois PERMISSION_DENIED, INVALID_PARAMETERS e recusado. 0 acessos e 0 alterações. Os 2 aceites funcionam. A página mostra o projeto, o aviso e o pedido de login; 404 e 410 nos pedidos diretos |
+| TST-AUDIO-26 | Pedidos ao projeto e à conta de A, `audioId` noutro projeto, leitura em `/s3/` sem assinatura, `/s3-console/` e portos a partir de outra máquina. Só com contas de teste. Comparar a conta e os projetos de A antes e depois | 9 casos recusados: Free sem partilha, anónimo, sessão expirada, `?owner=A` sem `share`, lista de projetos e conta de A com `share` inventado, partilha só de leitura, `audioId` noutro projeto e leitura em `/s3/` sem assinatura. Mais dois fora da aplicação: `/s3-console/` e os 12 outros portos publicados, pelo endereço da máquina na rede. 2 aceites: abrir com partilha de leitura e carregar um áudio com partilha de edição. Página de partilha: válida e revogada com login, válida sem login; pedido direto com ligação inexistente e revogada | 401 nos seis primeiros, depois PERMISSION_DENIED, INVALID_PARAMETERS e recusado. `/s3-console/` sem ficheiros nem listagens; só o 8080 aceita ligações. 0 acessos e 0 alterações. Os 2 aceites funcionam. A página mostra o projeto, o aviso e o pedido de login; 404 e 410 nos pedidos diretos |
 | TST-CONVERT-25 | Descodificar tudo com ffmpeg e contar os erros | 9 conversões, mais 9 sem som | 0 erros |
 | TST-CONVERT-26 | Diferença entre o tamanho mostrado e o do ficheiro. Antes, os fatores são calibrados com 4 excertos de outros 2 vídeos de telemóvel, convertidos com ffmpeg fora da aplicação | 10 vídeos: 8 excertos de 4 vídeos de telemóvel, 1 do Mandela e 1 sintético. O relatório mostra os 10 valores | Erro ≤ 30% em pelo menos 8 dos 10 e em pelo menos 7 dos 8 de telemóvel |
 | TST-MERGE-28 | Manual, sem rato | 2 browsers | Todas as posições se alcançam |
@@ -308,7 +308,7 @@ Estes testes usam o perfil Free e precisam de mais de 5 operações no mesmo dia
 | TST-COM-47 | Arranque: 3 debitadas e devolvidas, 0. Efeitos: 2 × 3 de brilho = 6. Junção: 2 × (3 de brilho + 1 de juntar) = 8. O novo pedido aceite depois do arranque é o primeiro dos efeitos | 14 |
 
 - As contas são por passagem do teste, com uma conta Free nova. As devoluções estão descontadas. Os 4 testes de tempo contam também a execução de aquecimento.
-- **Cabem em 5:** todos os outros testes. TST-COM-05, TST-COM-18 e TST-COM-39 usam exatamente 5. TST-COM-26 e TST-COM-40 repetem execuções, mas cada cancelamento devolve as operações; no TST-COM-40, só a última execução fica debitada (4).
+- **Cabem em 5:** todos os outros testes. TST-COM-05, TST-COM-18, TST-COM-37 e TST-COM-39 usam exatamente 5. TST-COM-26 e TST-COM-40 repetem execuções, mas cada cancelamento devolve as operações; no TST-COM-40, só a última execução fica debitada (4).
 - **Não gastam quota:** os testes Premium (TST-MERGE-25, TST-COM-23, TST-COM-48), os unitários, a pré-visualização e as ferramentas simples de imagem.
 - **Correm sempre com 5:** os testes que verificam a quota. São TST-MERGE-20, TST-MERGE-21, TST-MERGE-26, TST-AUDIO-08, TST-AUDIO-19, TST-AUDIO-23, TST-CONVERT-18, TST-CONVERT-21, TST-COM-05, TST-COM-07 a TST-COM-11, TST-COM-23, TST-COM-27, TST-COM-37, TST-COM-38, TST-COM-40, TST-COM-41 e TST-COM-43.
 - **TST-COM-47** também confirma o débito, mas pela diferença entre antes e depois de cada execução. Por isso corre com 1000.
@@ -374,7 +374,7 @@ Requisito → caso de uso → componente → decisão → teste. "Comum" quer di
 | REQ-F3-AUDIO-023 | UC-F3-02 | Regras das ferramentas | DA-10 | TST-AUDIO-23 | por executar |
 | REQ-F3-AUDIO-024 | UC-F3-02 | Módulo áudio | DA-04 | TST-AUDIO-24 | por executar |
 | REQ-F3-AUDIO-025 | UC-F3-02 | Módulo áudio | DA-05 | TST-AUDIO-25 | por executar |
-| REQ-F3-AUDIO-026 | UC-F3-02 | Rotas, Armazenamento | DA-09 | TST-AUDIO-26 | por executar |
+| REQ-F3-AUDIO-026 | UC-F3-02 | Rotas, Armazenamento, Configuração | DA-09 | TST-AUDIO-26 | por executar |
 | REQ-F3-AUDIO-027 | UC-F3-02 | Módulo áudio | DA-05 | TST-AUDIO-27 | por executar |
 | REQ-F3-AUDIO-028 | UC-F3-02 | Armazenamento, Rotas | DA-09 | TST-AUDIO-28 | por executar |
 | REQ-F3-AUDIO-029 | UC-F3-02 | Gestor de execuções, Armazenamento | DA-09 | TST-AUDIO-29 | por executar |
@@ -443,7 +443,7 @@ Requisito → caso de uso → componente → decisão → teste. "Comum" quer di
 | REQ-F3-COM-034 | UC-F3-01, UC-F3-02 | Regras das ferramentas, Rotas, Interface | DA-10 | TST-COM-34 | por executar |
 | REQ-F3-COM-035 | UC-F3-01, UC-F3-02 | Regras das ferramentas | DA-10 | TST-COM-35 | por executar |
 | REQ-F3-COM-036 | Comum | Gestor de execuções, Worker, Configuração | DA-08 | TST-COM-36 | por executar |
-| REQ-F3-COM-037 | UC-F3-02, UC-F3-03 | Gestor de execuções | DA-02 | TST-COM-37 | por executar |
+| REQ-F3-COM-037 | Comum | Gestor de execuções | DA-02 | TST-COM-37 | por executar |
 | REQ-F3-COM-038 | Comum | Gestor de execuções | DA-02 | TST-COM-38 | por executar |
 | REQ-F3-COM-039 | Comum | Interface, Avisos, Rotas | DA-02 | TST-COM-39 | por executar |
 | REQ-F3-COM-040 | Comum | Gestor de execuções, Rotas | DA-02 | TST-COM-40 | por executar |

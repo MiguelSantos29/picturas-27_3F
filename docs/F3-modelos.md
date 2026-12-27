@@ -78,8 +78,8 @@ Os diagramas estão em `docs/diagramas/`: o ficheiro `.puml` é a fonte e o `.sv
 | --- | --- | --- | --- | --- |
 | T1 | início → A iniciar | Pedido válido e nenhuma execução em curso | — | REQ-F3-COM-021, DA-02 |
 | T2 | A iniciar → A processar | Operações debitadas e tarefas enviadas | Debita | REQ-F3-COM-005, REQ-F3-COM-007 |
-| T3 | A iniciar → Falhada | Um original não se consegue ler (SOURCE_UNAVAILABLE) ou o arranque passa de 10 min (PROCESSING_TIMEOUT) | Devolve o que foi debitado | REQ-F3-COM-011 |
-| T4 | A iniciar → Cancelada | O utilizador cancela, altera ou apaga o projeto | Devolve o que foi debitado; se ainda não houve débito, já não se debita | REQ-F3-COM-008, REQ-F3-COM-040 |
+| T3 | A iniciar → Falhada | O arranque falha: não se consegue ler um ficheiro, enviar as tarefas ou debitar, o disco enche, o projeto mudou de versão, ou passam 10 min (lista em `F3-contratos.md`, L22) | Devolve o que foi debitado | REQ-F3-COM-011 |
+| T4 | A iniciar → Cancelada | O utilizador cancela, altera ou apaga o projeto. O pedido de execução recebe RUN_CANCELLED | Devolve o que foi debitado; se ainda não houve débito, já não se debita | REQ-F3-COM-008, REQ-F3-COM-040 |
 | T5 | A processar → A juntar | Todos os vídeos da lista estão prontos | — | REQ-F3-MERGE-013, DA-03 |
 | T6 | A processar → A finalizar | Todos os ficheiros terminaram, sem junção por fazer, e há pelo menos um pronto | — | REQ-F3-COM-014 |
 | T7 | A processar → Falhada | Todos terminaram e nenhum está pronto | Devolve as operações dos vídeos e, se havia junção, as do vídeo final | REQ-F3-COM-010 |
@@ -89,19 +89,19 @@ Os diagramas estão em `docs/diagramas/`: o ficheiro `.puml` é a fonte e o `.sv
 | T11 | A juntar → Cancelada | O utilizador cancela, altera ou apaga o projeto | Devolve tudo | REQ-F3-COM-008, REQ-F3-COM-040, REQ-F3-COM-041 |
 | T12 | A finalizar → Concluída | Resultados publicados e nenhuma falha | Fica debitada | REQ-F3-COM-013, DA-02 |
 | T13 | A finalizar → Concluída com falhas | Resultados publicados e pelo menos uma falha (falha parcial) | Devolve as operações dos vídeos que falharam. Se a junção falhou, as de todos os vídeos da lista e as do vídeo final | REQ-F3-COM-010, REQ-F3-COM-014, REQ-F3-COM-039 |
-| T14 | A processar ou A juntar → A finalizar | A execução expira e há ficheiros prontos | Devolve as dos vídeos em falta e as do vídeo final que não chegou a existir | REQ-F3-COM-036, REQ-F3-COM-037 |
+| T14 | A processar ou A juntar → A finalizar | A execução expira e há ficheiros prontos | Devolve as dos vídeos em falta. Se a junção ficou por acabar, devolve também as de todos os vídeos da lista, mesmo os já prontos, e as do vídeo final | REQ-F3-COM-036, REQ-F3-COM-037 |
 | T15 | A processar ou A juntar → Falhada | A execução expira sem ficheiros prontos | Devolve as operações dos vídeos e, se havia junção, as do vídeo final | REQ-F3-COM-036 |
 | T16 | A iniciar → Falhada | O serviço de projetos reinicia durante o arranque. A execução não é retomada e dá PROCESSING_INTERRUPTED | Devolve tudo | REQ-F3-COM-011 |
 | T17 | A processar, A juntar ou A finalizar → o mesmo estado | O serviço de projetos reinicia e retoma a execução | — | REQ-F3-COM-047, DA-02 |
 
 - As transições T14 a T17 não estão no desenho, para ele se ler bem.
 - Só pode existir uma execução nos quatro primeiros estados por projeto. Outro pedido recebe `PROJECT_BUSY`.
-- O pedido de execução só recebe 201 na T2. Na T3 recebe HTTP 503 com o código do erro.
+- O pedido de execução só recebe 201 na T2. Na T3 recebe o erro da falha e na T4 recebe 409 com RUN_CANCELLED (`F3-contratos.md`, L22).
 - Em *A finalizar* e nos estados finais, um cancelamento recebe `RUN_FINISHED` (REQ-F3-COM-038).
 - Em *A finalizar*, alterar ferramentas ou ficheiros é aceite e não cancela: a execução termina com o que tinha e a alteração conta para a seguinte (RC6). Se o projeto for apagado, os resultados que ela está a guardar também são apagados e a quota fica debitada.
 - Ao expirar (T14 e T15), as tarefas que restam são paradas e as respostas tardias são ignoradas. O prazo só é renovado pelas respostas das tarefas e pelo sinal de atividade do worker (DA-08).
 - Em *A juntar*, os vídeos retirados e as imagens podem ainda estar a ser processados.
-- As operações de IA das imagens são exceção: uma falha não as devolve (REQ-F3-COM-043).
+- As operações de IA das imagens são exceção: uma falha a processar não as devolve (REQ-F3-COM-043). Um cancelamento ou um arranque que falha devolve-as, e a ferramenta volta a ser paga na execução seguinte.
 
 ## 5. Atividades: do pedido ao resultado
 

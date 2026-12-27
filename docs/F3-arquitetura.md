@@ -68,7 +68,7 @@ Os componentes novos vivem dentro de serviços existentes, exceto `convert_tool`
 | Módulo juntar, módulo áudio, módulo conversão | `Tools/video/` (um ficheiro novo cada) | novo |
 | Ferramentas de imagem | `Tools/utils/tool_msg.py`, comum a todas | alterado |
 | Conversor de imagens | `Tools/convert/`, serviço `convert_tool` | novo |
-| Configuração | `docker-compose.yaml`, `.env.example` | alterado |
+| Configuração | `docker-compose.yaml`, `nginx/nginx.conf`, `.env.example` | alterado |
 
 ### 2.2 Deployment
 
@@ -77,11 +77,12 @@ Os componentes novos vivem dentro de serviços existentes, exceto `convert_tool`
 ![Deployment](diagramas/deployment.svg)
 
 - Continua a ser uma máquina com Docker Compose. O `VIDEO_WORKERS` define as réplicas do `video_tool`, com 1 por omissão.
+- Só o `nginx` (8080) aceita ligações de outras máquinas. Os outros portos publicados passam a `127.0.0.1` e servem para depurar no próprio computador.
 - As réplicas leem da mesma fila e cada uma trata um vídeo de cada vez.
 - Todas partilham o volume `image_data`. Por isso, réplicas em várias máquinas exigiriam um disco partilhado em rede. Fica fora do âmbito.
 - Para o desenho se ler, ficam de fora serviços da base sem alteração: `watermark_tool_ms`, `generative-mock` e `mongo-backup`.
 - As setas para o `rabbitmq` nos dois sentidos juntam o pedido e a resposta (`project_queue`).
-- Cada réplica gasta processador e memória e, com legendas, carrega o seu modelo de voz.
+- Cada réplica gasta processador e memória e, com legendas, carrega o seu modelo de voz. Por isso tem um limite de memória (L23). Os outros serviços não têm, porque o seu consumo não muda nesta fase.
 
 ## 3. Estilos
 
@@ -137,7 +138,7 @@ Uma tática é uma decisão de desenho que influencia um atributo de qualidade (
 | Increase computational efficiency | Desempenho | Copiar sem recodificar quando é possível | REQ-F3-AUDIO-024 | 9, p. 19 |
 | Manage event rate | Desempenho | O progresso só é enviado quando sobe pelo menos 2%, como na base, ou ao fim de 3 s, para chegar ao browser em menos de 5 s | REQ-F3-COM-025 | 9, p. 21 |
 
-O slide 9, p. 6 refere também táticas de modificabilidade, segurança, testabilidade e usabilidade, mas não as detalha. Nesses atributos as decisões são: configuração por variáveis (REQ-F3-COM-029), acesso verificado no serviço de projetos (REQ-F3-AUDIO-026) e módulos que se testam sem a aplicação toda (DA-05).
+O slide 9, p. 6 refere também táticas de modificabilidade, segurança, testabilidade e usabilidade, mas não as detalha. Nesses atributos as decisões são: configuração por variáveis (REQ-F3-COM-029), sessão comparada no `api_gateway`, partilha validada no `projects` e um só porto aberto para fora (REQ-F3-AUDIO-026) e módulos que se testam sem a aplicação toda (DA-05).
 
 ## 6. Decisões
 
@@ -148,13 +149,13 @@ O slide 9, p. 6 refere também táticas de modificabilidade, segurança, testabi
 - **Alternativas.** Um microserviço por ferramenta: rejeitada, porque obriga a passar ficheiros grandes entre serviços e a ler e escrever o mesmo vídeo várias vezes.
 - **Boas consequências.** Um vídeo passa por várias ferramentas numa só tarefa. Processar mais em paralelo é mudar um número.
 - **Más consequências.** As ferramentas não escalam em separado e um erro grave afeta todas.
-- **Riscos.** R8, R10 e R12. Com muitas réplicas, falta processador ou memória.
+- **Riscos.** R8, R10 e R12. Com muitas réplicas, falta processador ou memória. O limite por réplica (L23) evita que um vídeo derrube os outros serviços.
 - **Requisitos.** REQ-F3-COM-018, REQ-F3-COM-020, REQ-F3-COM-030, REQ-F3-COM-048, REQ-F3-COM-050, REQ-F3-COM-051.
 
 ### DA-02 — Registo de cada execução no serviço de projetos
 
 - **Contexto.** A base não guarda a execução. Deduz que terminou quando já não há registos `Process`. Não sabe quem pagou nem o que falhou.
-- **Decisão.** Uma coleção `runs`, com um documento por execução: quem pagou, estado, operações, resultado de cada ficheiro e devoluções. Um índice único permite uma só execução em curso por projeto. Cada mudança é uma única atualização com condição, porque o MongoDB da base não tem réplicas e por isso não tem transações entre documentos. Cada devolução tem um identificador, para poder ser repetida sem devolver duas vezes.
+- **Decisão.** Uma coleção `runs`, com um documento por execução: quem pagou, estado, operações, resultado de cada ficheiro e devoluções. Um índice único permite uma só execução em curso por projeto. Cada mudança é uma única atualização com condição, porque o MongoDB da base não tem réplicas e por isso não tem transações entre documentos. O débito e a devolução são identificados pela execução, para se poderem repetir sem debitar nem devolver duas vezes. Os campos estão em `F3-contratos.md`, secção 6.4.
 - **Alternativas.** Continuar a contar registos `Process`: rejeitada, não distingue falha de sucesso. Guardar o estado no projeto: rejeitada, cada edição reescreve o projeto.
 - **Boas consequências.** A quota fica certa, uma falha não esconde os outros resultados e um reinício não perde uma execução que já começou a processar.
 - **Más consequências.** Mais um documento a manter coerente com o projeto. A coleção cresce, porque as execuções antigas não são apagadas.
@@ -174,10 +175,10 @@ O slide 9, p. 6 refere também táticas de modificabilidade, segurança, testabi
 ### DA-04 — Uma só compressão final com perda
 
 - **Contexto.** Cada compressão com perda piora a imagem. Com a DA-03, um vídeo é escrito pelo menos duas vezes.
-- **Decisão.** Os intermédios ficam quase sem perda e só a última escrita comprime, com o nível escolhido. Se a imagem não muda, é copiada.
+- **Decisão.** Os intermédios ficam quase sem perda e só a última escrita comprime, com o nível escolhido. Se a imagem não muda e já tem o codec de saída, é copiada; em H.264, só se for de 8 bits.
 - **Alternativas.** Comprimir normalmente em cada passo: gasta menos disco, mas perde qualidade em cada um.
 - **Boas consequências.** A qualidade não depende do número de passos.
-- **Más consequências.** Muito mais espaço temporário. Por isso o espaço é estimado pela duração e resolução, e não pelo tamanho dos originais (L15).
+- **Más consequências.** Muito mais espaço temporário. Por isso os ficheiros produzidos são estimados pela duração, resolução e fps, e não pelo tamanho dos originais, que só conta para as suas cópias (L15).
 - **Limite.** As cadeias sem ferramentas F3 ficam como estão, mesmo as que têm legendas e recomprimem mais do que uma vez (REQ-F3-COM-030).
 - **Riscos.** R4, R6, R8 e R10.
 - **Requisitos.** REQ-F3-MERGE-026, REQ-F3-AUDIO-005 a REQ-F3-AUDIO-007, REQ-F3-AUDIO-024, REQ-F3-CONVERT-003, REQ-F3-CONVERT-008, REQ-F3-CONVERT-009, REQ-F3-CONVERT-017, REQ-F3-CONVERT-022, REQ-F3-CONVERT-023, REQ-F3-CONVERT-025, REQ-F3-CONVERT-027.
@@ -229,13 +230,13 @@ O slide 9, p. 6 refere também táticas de modificabilidade, segurança, testabi
 - **Alternativas.** Tratar o áudio como mais um ficheiro do projeto: rejeitada, apareceria na lista e no lote. Apagar ao fim de um prazo os ficheiros nunca usados: rejeitada, exige uma tarefa periódica para um caso raro.
 - **Boas consequências.** O lote e a lista de ficheiros não mudam.
 - **Más consequências.** Mais regras para apagar no momento certo. Um ficheiro nunca usado ocupa espaço até o projeto ser apagado.
-- **Riscos.** R11. Na base, o parâmetro `owner`, ou um `share` inventado, dá acesso a dados de outra pessoa; o `api_gateway` passa a recusá-lo (`F3-contratos.md`, secção 2).
+- **Riscos.** R11. Na base, o parâmetro `owner`, ou um `share` inventado, dá acesso a dados de outra pessoa; o `api_gateway` passa a recusá-lo. Os portos dos serviços internos e a consola do armazenamento davam a volta a essa regra: os portos passam a `127.0.0.1` e a consola sai do `nginx` (`F3-contratos.md`, secção 2).
 - **Requisitos.** REQ-F3-AUDIO-009 a REQ-F3-AUDIO-011, REQ-F3-AUDIO-020, REQ-F3-AUDIO-026, REQ-F3-AUDIO-028, REQ-F3-AUDIO-029.
 
 ### DA-10 — Regras num só sítio e erros com código
 
 - **Contexto.** Na base, os erros são frases em inglês e o frontend compara o texto. As regras das ferramentas estão espalhadas.
-- **Decisão.** O `projects` valida combinações, limites e valores num só módulo, para o acrescentar, o reordenar, o aplicar um conjunto, a estimativa e a execução. Na configuração verifica-se a forma dos valores; um recorte fora da duração só falha na execução. O servidor envia códigos e o frontend tem todos os textos em português num só ficheiro. A causa técnica fica no registo, em inglês. O `users` limpa os conjuntos antes de os guardar, incluindo o recorte e a velocidade definidos para um vídeo. Os conjuntos antigos não são alterados: é o `projects` que ignora essas ferramentas ao aplicar. Sabe que é um conjunto porque o pedido `reorder` o diz (`source: "preset"`).
+- **Decisão.** O `projects` valida combinações, limites e os valores das ferramentas F3 num só módulo, para o acrescentar, o reordenar, o aplicar um conjunto, a estimativa e a execução. As ferramentas da base não ganham validação nova: um recorte inválido só falha na execução. O servidor envia códigos e o frontend tem todos os textos em português num só ficheiro. A causa técnica fica no registo, em inglês. O `users` limpa os conjuntos antes de os guardar, incluindo o recorte e a velocidade definidos para um vídeo. Os conjuntos antigos não são alterados: é o `projects` que ignora essas ferramentas ao aplicar. Sabe que é um conjunto porque o pedido `reorder` o diz (`source: "preset"`).
 - **Alternativas.** Validar só no frontend: rejeitada, um pedido direto passava. Enviar o texto já em português: rejeitada, espalha traduções por vários serviços.
 - **Boas consequências.** A mesma regra vale em todas as rotas. Os testes não dependem do texto.
 - **Más consequências.** O `AGENTS.md` pede mensagens em inglês; tem de ser atualizado para esta regra.
@@ -247,7 +248,8 @@ O slide 9, p. 6 refere também táticas de modificabilidade, segurança, testabi
 | Serviço | O que muda | O que fica igual |
 | --- | --- | --- |
 | `frontend` | Três ecrãs, confirmação com operações, progresso com a junção, fim da execução por evento, estado lido ao abrir a página, leitor de som, textos dos erros num só ficheiro | Edição atual, exportação em PDF, partilha |
-| `nginx` | Nada. O limite de 1100 MB por pedido chega para o áudio | Tudo |
+| `nginx` | `proxy_read_timeout` de 11 min em `/api-gateway/`, sempre acima do prazo do arranque (L22): quem mudar um muda o outro. A rota `/s3-console/` sai, porque dá os ficheiros sem pedir sessão | As outras rotas, incluindo `/s3/`, que exige endereço assinado. O limite de 1100 MB por pedido chega para o áudio |
+| `docker-compose.yaml` | Todos os portos publicados passam a `127.0.0.1`, exceto o 8080 do `nginx`. Limite de memória só no `video_tool`, por réplica (L23). Serviço e variáveis novos | Redes, volumes e os números dos portos |
 | `api_gateway` | Três rotas novas: carregar o áudio, estimativa e última execução. Ao eliminar um ficheiro ou uma ferramenta, passa a entregar o corpo da resposta (`removedTools`). Compara sempre a sessão com o utilizador do endereço e com o `owner` (401); só as rotas de um projeto concreto aceitam `share`, que o `projects` valida. `GET /share/:shareId/project` exige só sessão válida | O resto da autenticação e as outras rotas |
 | `ws_gateway` | Evento `process-finished`; etapa no progresso | Ligações e salas |
 | `projects` | Gestor de execuções, regras, carregamento do áudio, junção, nomes únicos, cópia para o leitor, resolução com a rotação, estimativa, consulta da última execução, sinal de atividade, tipo `audio` nos resultados, apagar o áudio e a pasta com o projeto | Limites no carregamento de imagens e vídeos, partilha, cadeia de imagens |
@@ -271,7 +273,8 @@ As execuções que estiverem a meio quando se instalar esta versão não têm re
 - a imagem de um vídeo com rotação sai correta (REQ-F3-COM-051);
 - um recorte ou uma velocidade definidos para um vídeo deixam de entrar nos conjuntos (REQ-F3-COM-032);
 - executar outra vez com as mesmas ferramentas, mas com um ficheiro novo, passa a processar (REQ-F3-COM-041);
-- uma configuração com valores não aceites é rejeitada ao guardar (REQ-F3-COM-044);
+- repetir uma execução que não gasta operações volta a processar se a última teve falhas, em vez de responder que nada mudou (REQ-F3-COM-043);
+- os portos dos serviços internos deixam de aceitar ligações de outras máquinas, e `/s3-console/` deixa de existir. No próprio computador, a consola continua em `http://localhost:9090` (REQ-F3-AUDIO-026);
 - aplicar um conjunto antigo com um recorte ou uma velocidade definidos para um vídeo ignora essas ferramentas, com aviso (REQ-F3-COM-034);
 - um pedido em nome de outra pessoa passa a dar 401 no `api_gateway`, com `owner` sem partilha ou com um `share` numa rota que não o valida, como as de `users` e a lista de projetos (REQ-F3-AUDIO-026). A partilha legítima não muda;
 - a página de partilha passa a abrir para quem já fez login. Hoje mostra "Invalid or revoked link", porque o `api_gateway` recusa o pedido (REQ-F3-AUDIO-026).
@@ -284,6 +287,8 @@ As execuções que estiverem a meio quando se instalar esta versão não têm re
 - Na base, as rotas de `/subscriptions` não verificam a sessão: quem souber o identificador de outra pessoa pode mudar-lhe a subscrição ou o cartão. Corrigir implica mudar também o `frontend`, que hoje não envia o token nesses pedidos. Lido no código, não experimentado.
 - Na base, o `users` aceita o perfil que vem no pedido: `POST /users/` aceita `type: "premium"` no registo, e `PUT /users/:user` aceita-o na própria conta. É por este segundo pedido que o ecrã passa a conta a Premium depois do pagamento. Lido no código, não experimentado.
 - Por isso, a quota diária das ferramentas F3 é tão fiável como o perfil guardado em `users`: quem mudar o perfil por estas vias fica sem limite.
+- Na base, `GET /users/:user` não verifica a sessão: quem souber o identificador de outra pessoa lê o seu nome, email e perfil. Lido no código, não experimentado.
+- Na base, o `ws_gateway` deixa entrar na sala de qualquer projeto (`join-project`) sem verificar o acesso, nem sequer a sessão. Quem souber o identificador do projeto recebe as alterações às ferramentas e os números de versão, mas não os ficheiros. O progresso e o aviso final não passam por essa sala. Lido no código, não experimentado.
 
 ### Por fazer na implementação
 
@@ -291,6 +296,7 @@ As execuções que estiverem a meio quando se instalar esta versão não têm re
 | --- | --- |
 | Creditar o PL2-G4 e as equipas das ideias aceites | `AUTHORS.md` |
 | Explicar as três ferramentas ao utilizador | `README.md` |
+| Retirar `/s3-console/` da tabela de endereços, dizer que os outros portos só funcionam no próprio computador, e juntar o prazo do `nginx` e o limite de memória | `README.md` |
 | Atualizar arquitetura, filas, limites e a regra da língua das mensagens | `AGENTS.md` |
 | Instruções para lançar a solução e correr os testes | `README.md` e anexo do relatório |
 | Registo do código reaproveitado, adaptado ou reescrito, por funcionalidade | Relatório |
