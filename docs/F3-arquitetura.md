@@ -248,7 +248,7 @@ O slide 9, p. 6 refere também táticas de modificabilidade, segurança, testabi
 | --- | --- | --- |
 | `frontend` | Três ecrãs, confirmação com operações, progresso com a junção, fim da execução por evento, estado lido ao abrir a página, leitor de som, textos dos erros num só ficheiro | Edição atual, exportação em PDF, partilha |
 | `nginx` | Nada. O limite de 1100 MB por pedido chega para o áudio | Tudo |
-| `api_gateway` | Três rotas novas: carregar o áudio, estimativa e última execução. Ao eliminar um ficheiro ou uma ferramenta, passa a entregar o corpo da resposta (`removedTools`). Compara sempre a sessão com o utilizador do endereço e com o `owner` (401); só as rotas de um projeto concreto aceitam `share`, que o `projects` valida | O resto da autenticação e as outras rotas |
+| `api_gateway` | Três rotas novas: carregar o áudio, estimativa e última execução. Ao eliminar um ficheiro ou uma ferramenta, passa a entregar o corpo da resposta (`removedTools`). Compara sempre a sessão com o utilizador do endereço e com o `owner` (401); só as rotas de um projeto concreto aceitam `share`, que o `projects` valida. `GET /share/:shareId/project` exige só sessão válida | O resto da autenticação e as outras rotas |
 | `ws_gateway` | Evento `process-finished`; etapa no progresso | Ligações e salas |
 | `projects` | Gestor de execuções, regras, carregamento do áudio, junção, nomes únicos, cópia para o leitor, resolução com a rotação, estimativa, consulta da última execução, sinal de atividade, tipo `audio` nos resultados, apagar o áudio e a pasta com o projeto | Limites no carregamento de imagens e vídeos, partilha, cadeia de imagens |
 | `users` | Débito e devolução sem repetições, com código de erro; limpeza dos conjuntos; código no limite de conjuntos | Contas, perfis, limite de 5 operações |
@@ -273,13 +273,17 @@ As execuções que estiverem a meio quando se instalar esta versão não têm re
 - executar outra vez com as mesmas ferramentas, mas com um ficheiro novo, passa a processar (REQ-F3-COM-041);
 - uma configuração com valores não aceites é rejeitada ao guardar (REQ-F3-COM-044);
 - aplicar um conjunto antigo com um recorte ou uma velocidade definidos para um vídeo ignora essas ferramentas, com aviso (REQ-F3-COM-034);
-- um pedido em nome de outra pessoa passa a dar 401 no `api_gateway`, com `owner` sem partilha ou com um `share` numa rota que não o valida, como as de `users` e a lista de projetos (REQ-F3-AUDIO-026). A partilha legítima não muda.
+- um pedido em nome de outra pessoa passa a dar 401 no `api_gateway`, com `owner` sem partilha ou com um `share` numa rota que não o valida, como as de `users` e a lista de projetos (REQ-F3-AUDIO-026). A partilha legítima não muda;
+- a página de partilha passa a abrir para quem já fez login. Hoje mostra "Invalid or revoked link", porque o `api_gateway` recusa o pedido (REQ-F3-AUDIO-026).
 
 **Limitações conhecidas**
 
 - Na base, apagar um projeto não apaga os originais nem os resultados do armazenamento. A fase 3 só apaga o que acrescenta: o áudio, a pasta da execução e os resultados que estiverem a ser guardados.
 - Duas junções ao mesmo tempo podem passar as duas a verificação do disco (L15). Se o disco acabar, a execução falha com INSUFFICIENT_STORAGE e devolve as operações.
 - Com muita fila, uma execução pode expirar à espera (L13).
+- Na base, as rotas de `/subscriptions` não verificam a sessão: quem souber o identificador de outra pessoa pode mudar-lhe a subscrição ou o cartão. Corrigir implica mudar também o `frontend`, que hoje não envia o token nesses pedidos. Lido no código, não experimentado.
+- Na base, o `users` aceita o perfil que vem no pedido: `POST /users/` aceita `type: "premium"` no registo, e `PUT /users/:user` aceita-o na própria conta. É por este segundo pedido que o ecrã passa a conta a Premium depois do pagamento. Lido no código, não experimentado.
+- Por isso, a quota diária das ferramentas F3 é tão fiável como o perfil guardado em `users`: quem mudar o perfil por estas vias fica sem limite.
 
 ### Por fazer na implementação
 
@@ -306,3 +310,5 @@ Ideias que ficam fora desta versão. Não são requisitos.
 | Um formato de saída por vídeo | Uma só escolha serve todo o lote |
 | Não contar o tempo de espera na fila para a expiração | O sinal de início já existe (DA-08), mas era preciso um prazo para a espera e outro para o processamento |
 | Corrigir os erros da marca de água | A imagem é externa ao repositório |
+| Verificar a sessão nas rotas de `/subscriptions` | É uma falha da base em pagamentos. Obriga a mudar também o `frontend`, para enviar o token |
+| Não aceitar o perfil vindo do pedido, no registo e na alteração da conta | É uma falha da base em contas. O perfil teria de ser mudado pelo servidor depois do pagamento, e não pelo ecrã |

@@ -1,6 +1,6 @@
 # Registo de IA — Documentos da fase 3
 
-Ferramenta: Claude Code (Claude Opus 5.6). Data: 27 de dezembro de 2026. Só foram escritos documentos em `docs/`, em nove voltas; a sexta foi só de leitura. O código e os testes não foram alterados. No fim da segunda, da quinta, da sétima, da oitava e da nona volta foram feitos commits locais.
+Ferramenta: Claude Code (Claude Opus 5.6). Data: 27 de dezembro de 2026. Só foram escritos documentos em `docs/`, em dez voltas; a sexta foi só de leitura. O código e os testes não foram alterados. No fim da segunda, da quinta, da sétima, da oitava, da nona e da décima volta foram feitos commits locais.
 
 ## Primeiro prompt
 
@@ -394,6 +394,24 @@ Respostas às 2 dúvidas. Só docs/, sem código e sem push. Continuam a ser 139
 No fim: corre a tua verificação dos documentos, atualiza o registo de IA e faz um só commit local em main. Devolve um resumo curto e só dúvidas novas.
 ````
 
+## Décimo prompt
+
+````markdown
+Respostas às 3 dúvidas. Só docs/, sem código e sem push. Continuam a ser 139 requisitos.
+
+1. Sim, só limitação conhecida da base. Nas limitações da arquitetura e no trabalho futuro: as rotas de /subscriptions não verificam a sessão; corrigir implica mudar também o frontend, que hoje não envia o token nesses pedidos.
+
+2. Sim, só limitação, junto com a 1. Confirma e acrescenta que POST /users/ também aceita type "premium" no registo. Escreve a consequência: a quota diária das ferramentas F3 é tão fiável como o perfil guardado em users, e quem mudar o perfil por estas vias fica sem limite.
+
+3. Aceito, mas corrige a justificação: o ecrã usa a rota. frontend/app/share/[linkId]/page.tsx chama fetchSharedProject quando há sessão, sem ?share=. Hoje recebe 401 e a página mostra "Invalid or revoked link". Escreve:
+   - a rota passa a exigir só sessão válida; o projects valida a ligação e responde 404 se não existir e 410 se tiver sido revogada;
+   - na lista "O que muda no comportamento da base", que a página de partilha passa a abrir para quem já tem sessão;
+   - no TST-AUDIO-26, ou no teste de regressão se encaixar melhor: com sessão, abrir uma ligação válida mostra o projeto; uma revogada mostra o aviso; sem sessão continua a pedir login.
+   Procura nos documentos a frase de que o ecrã não usa a rota e corrige-a.
+
+A regra do gateway fica fechada aqui. Outras falhas da base em contas ou pagamentos vão diretas para as limitações, sem perguntar. Pergunta só se tocarem em projetos, ficheiros ou execuções.
+````
+
 ## O que foi feito
 
 | Ficheiro | Resumo |
@@ -431,6 +449,7 @@ No fim: corre a tua verificação dos documentos, atualiza o registo de IA e faz
 | Os documentos diziam que quem não tem partilha recebia PERMISSION_DENIED | Recebe o 401 da base; PERMISSION_DENIED é só para partilha de leitura |
 | Na base, `owner` sem `share`, ou um `share` inventado, passa pela verificação do gateway | O gateway compara sempre a sessão com o endereço e com o `owner`; só as rotas de um projeto aceitam `share` (REQ-F3-AUDIO-026) |
 | A estimativa do tamanho era testada quase só com vídeos sintéticos | Passa a usar vídeos de telemóvel, separados entre calibração e teste |
+| A IA disse, na resposta da nona volta, que o ecrã não usava `GET /share/:shareId/project` | Usa: a página de partilha chama-a. Com sessão válida, a página passa a abrir |
 | Um conjunto antigo podia trazer o recorte de um vídeo de outro projeto | É ignorado ao aplicar, com aviso (RC3) |
 
 A verificação final foi feita com um script temporário, fora do repositório. As dúvidas da primeira volta foram decididas no segundo prompt.
