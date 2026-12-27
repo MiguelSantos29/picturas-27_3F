@@ -16,6 +16,7 @@ package "projects" $ALTERADO {
 }
 queue "rabbitmq\nlimite de 3 h" as MQ $ALTERADO
 package "video_tool" $ALTERADO {
+  component "Worker\nrecebe a tarefa e\nchama os módulos" as WK $ALTERADO
   component "Efeitos, legendas,\nfotogramas" as EF $EXISTE
   component "Juntar" as MG $NOVO
   component "Áudio" as AU $NOVO
@@ -24,7 +25,7 @@ package "video_tool" $ALTERADO {
 component "Ferramentas de imagem\nrespostas de erro" as IT $ALTERADO
 component "convert_tool\nconverter imagens" as CT $NOVO
 database "SeaweedFS" as S3 $EXISTE
-database "MongoDB" as DB $EXISTE
+database "MongoDB\numa base de dados por serviço" as DB $EXISTE
 folder "image_data" as VOL $EXISTE
 F --> N
 N --> G
@@ -37,15 +38,20 @@ PR --> RT
 PR --> RM
 RM --> US : débito e devolução
 RM --> DB
+US --> DB
+SU --> DB
 RM --> MQ
 PR --> IS
 IS --> S3
 MQ --> WS : ws_queue
-MQ --> EF : video_queue
-EF -[hidden]- MG
+MQ --> WK : video_queue
+WK --> EF
+WK --> MG
+WK --> AU
+WK --> CV
 MQ --> IT : uma fila por ferramenta
 MQ --> CT : convert_queue
-EF --> VOL
+WK --> VOL
 IT --> VOL
 CT --> VOL
 PR --> VOL

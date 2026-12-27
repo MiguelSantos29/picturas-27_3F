@@ -91,7 +91,7 @@ Os diagramas estão em `docs/diagramas/`: o ficheiro `.puml` é a fonte e o `.sv
 | T13 | A finalizar → Concluída com falhas | Resultados publicados e pelo menos uma falha (falha parcial) | Devolve as operações dos vídeos que falharam | REQ-F3-COM-010, REQ-F3-COM-014, REQ-F3-COM-039 |
 | T14 | A processar ou A juntar → A finalizar | A execução expira e há ficheiros prontos | Devolve as dos vídeos em falta | REQ-F3-COM-036, REQ-F3-COM-037 |
 | T15 | A processar ou A juntar → Falhada | A execução expira sem ficheiros prontos | Devolve as operações dos vídeos | REQ-F3-COM-036 |
-| T16 | A iniciar → Falhada | O serviço de projetos reinicia durante o arranque | Devolve tudo | REQ-F3-COM-011, REQ-F3-COM-047 |
+| T16 | A iniciar → Falhada | O serviço de projetos reinicia durante o arranque. A execução não é retomada e dá PROCESSING_INTERRUPTED | Devolve tudo | REQ-F3-COM-011 |
 | T17 | A processar, A juntar ou A finalizar → o mesmo estado | O serviço de projetos reinicia e retoma a execução | — | REQ-F3-COM-047, DA-02 |
 
 - As transições T14 a T17 não estão no desenho, para ele se ler bem.

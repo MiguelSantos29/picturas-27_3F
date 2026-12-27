@@ -157,7 +157,7 @@
 
 | ID | Alvo MVP | Valor alvo (produção) | Condições de verificação |
 | --- | --- | --- | --- |
-| REQ-F3-AUDIO-024 | ≤ 30 s em 95% das remoções (a confirmar por medição). Proposta própria: a imagem não é recodificada. | ≤ 10 s em 95% das remoções (a confirmar por medição). | MP4 H.264/AAC de 60 s 1920×1080 a 30 fps, até 100 MB, perfil Free, 1 execução de cada vez. Medir do início do processamento ao resultado, sem tempo de espera. Registar a máquina. |
+| REQ-F3-AUDIO-024 | ≤ 30 s em 95% das remoções (a confirmar por medição). Proposta própria: a imagem não é recodificada. | ≤ 10 s em 95% das remoções (a confirmar por medição). | MP4 H.264/AAC de 60 s 1920×1080 a 30 fps, até 100 MB, perfil Free, 1 execução de cada vez. Medir do início do processamento ao resultado, sem tempo de espera. Registar a máquina. Com `FREE_DAILY_OP` a 1000 (`F3-testes.md`, secção 5.1). |
 | REQ-F3-AUDIO-025 | Reprodução completa no Chrome e no Firefox. | Reprodução completa no Chrome, Firefox, Safari e Edge. | MP4 com áudio vindo de MP3, MP4 com áudio vindo de M4A e um M4A extraído, 60 s cada, perfil Free. Registar as versões estáveis usadas. |
 | REQ-F3-AUDIO-026 | 0 acessos permitidos a quem não tem acesso ao projeto. | 0 acessos permitidos, com ligações temporárias que expiram em ≤ 15 min. O prazo vem do PL2-G4; na base são 60 min. | 3 casos: outro utilizador Free, utilizador anónimo e sessão expirada. Pedir o ficheiro diretamente. |
 | REQ-F3-AUDIO-027 | ≤ 100 ms (a confirmar por medição). Proposta própria, igual ao REQ-F3-MERGE-027. | ≤ 40 ms, um fotograma a 25 fps (a confirmar por medição). | Vídeo sintético de 10 s a 25 fps, com MP3 e com M4A, perfil Free. Medir no ficheiro produzido. |

@@ -1,6 +1,6 @@
 # Registo de IA — Documentos da fase 3
 
-Ferramenta: Claude Code (Claude Opus 5.6). Data: 27 de dezembro de 2026. Só foram escritos documentos em `docs/`, em três voltas. O código e os testes não foram alterados. No fim da segunda volta foram feitos commits, só locais.
+Ferramenta: Claude Code (Claude Opus 5.6). Data: 27 de dezembro de 2026. Só foram escritos documentos em `docs/`, em cinco voltas. O código e os testes não foram alterados. No fim da segunda e da quinta volta foram feitos commits, só locais.
 
 ## Primeiro prompt
 
@@ -178,6 +178,43 @@ Aceito. Confirma só que o TST-COM-51 mede a orientação tal como o utilizador 
 Aceito.
 ````
 
+## Quarto prompt
+
+````markdown
+Últimos retoques nos documentos da fase 3. Só docs/. Não alteres código nem configuração, não toques em docs/fase1/ e não faças push.
+
+1. F3-testes.md, secções 1 e 5: há testes com perfil Free que gastam mais de 5 operações por dia (por exemplo TST-MERGE-24, TST-AUDIO-24, TST-CONVERT-03, 22, 23, 25 e 26, TST-COM-24 e 47). Acrescenta a regra: na instância de teste separada, FREE_DAILY_OP sobe para 1000 nestes testes; os limites do perfil Free ficam iguais. Os testes que verificam a quota correm sempre com o valor 5. Percorre todos os testes, calcula as operações que cada um gasta e lista na secção 5 todos os que precisam desta regra. Se as condições de verificação nos requisitos precisarem de o dizer, acrescenta-o lá também.
+
+2. REQ-F3-COM-012, no refinamento: "o tempo e a eliminação dos ficheiros temporários passa" deve ser "passam".
+
+3. diagramas/componentes.puml: Juntar, Áudio e Conversão aparecem soltos dentro do video_tool. Mostra que o worker recebe a tarefa da video_queue e chama cada módulo. Acrescenta a ligação de users ao MongoDB, que falta. Atualiza a frase da F3-arquitetura.md que explica porque não tinham setas.
+
+4. diagramas/dominio.puml: há multiplicidades sobrepostas junto a Utilizador e a Ficheiro. Ajusta só a disposição, sem mudar as relações.
+
+Gera de novo os SVG e confirma que abrem sem erros. Não acrescentes requisitos. No fim, um resumo curto e todas as dúvidas numa só lista numerada.
+````
+
+## Quinto prompt
+
+````markdown
+Respostas às dúvidas. Só docs/, sem push.
+
+1. TST-COM-47 / REQ-F3-COM-047: o teste contradiz a transição T16. A T16 fica como está. Passa a haver 5 reinícios, com 3 vídeos de 20 s:
+   - 1 no arranque (estado "A iniciar"), com brilho: a execução fica Falhada, 0 resultados, todas as operações devolvidas, erro PROCESSING_INTERRUPTED, e um novo pedido é aceite;
+   - 2 a meio dos efeitos, com brilho e sem junção: 3 resultados, 3 operações debitadas uma só vez;
+   - 2 a meio da junção, com brilho e juntar os 3: 1 vídeo final, 4 operações debitadas uma só vez.
+   Em todos: 0 execuções abertas no fim.
+   O texto do requisito passa a: "O sistema deve retomar, depois de um reinício do serviço de projetos, uma execução que já começou a processar." O caso do arranque pertence ao REQ-F3-COM-011: refere-o lá.
+   Atualiza o critério, o alvo MVP, as condições, as secções 3.4, 5 e 5.1 de F3-testes.md e a T16 (com o código de erro). No catálogo de erros, PROCESSING_INTERRUPTED passa a incluir o reinício no arranque.
+2. Sim, corre com 1000 e compara a quota antes e depois de cada execução.
+3. As ferramentas assumidas estão certas (no TST-COM-47, conforme o ponto 1). Escreve-as nos dados ou passos dos testes TST-COM-13, 24 e 47, e nas condições de verificação do REQ-F3-COM-024.
+4. Mantém a ligação de subscriptions ao MongoDB.
+5. Depois disto, corre a verificação dos documentos e faz um só commit local em main com estes ficheiros.
+6. docs/fase1/ fica fora desta tarefa. Não mexas nem voltes a perguntar.
+
+Continuam a ser 139 requisitos. No fim, um resumo curto e só dúvidas novas, se houver.
+````
+
 ## O que foi feito
 
 | Ficheiro | Resumo |
@@ -202,6 +239,9 @@ Aceito.
 | Um vídeo com rotação nos metadados sai baralhado na base | Novo REQ-F3-COM-051. O problema foi reproduzido uma vez, fora do repositório |
 | Pagar a conversão de um vídeo já no formato escolhido podia surpreender | Aviso no ecrã de converter (REQ-F3-CONVERT-005) |
 | O TST-COM-51 não dizia como se mede a orientação | Mede-se num fotograma com a rotação aplicada, como o utilizador o vê |
+| 11 testes com perfil Free gastavam mais de 5 operações por dia | Regra da quota nos testes e lista em `F3-testes.md`, secção 5.1 |
+| Módulos do `video_tool` soltos e ligações ao MongoDB em falta no diagrama de componentes | Ligações acrescentadas |
+| O TST-COM-47 contradizia a transição T16 | Só se retoma uma execução que já começou a processar; no arranque, falha com devolução (REQ-F3-COM-011 e 047) |
 | Vários erros sem código | Todos têm código e texto no catálogo de `F3-contratos.md` |
 | O teste TST-MERGE-19 usava uma falha que dá outro código | Passou a usar uma falha simulada no worker |
 

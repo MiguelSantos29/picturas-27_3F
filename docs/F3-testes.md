@@ -17,6 +17,7 @@ O texto Dado/Quando/Então de cada teste está nos ficheiros de requisitos. Aqui
 - **Ordem:** unitários e integração em cada alteração; regressão antes de cada junção de código; ponta a ponta e não funcionais antes da entrega.
 - **Casos de erro:** os testes de integração usam um worker simulado quando é preciso controlar o momento da falha.
 - **Regra:** um teste existente nunca é alterado só para passar.
+- **Quota:** cada teste, em cada passagem, usa uma conta Free nova. Os testes da secção 5.1 gastam mais de 5 operações por dia: neles, e só na instância de teste separada, `FREE_DAILY_OP` sobe para 1000. Os testes que verificam a quota correm sempre com o valor 5.
 - **Workers:** a integração corre com `VIDEO_WORKERS` a 1 e a 2.
 - **Legendas:** os testes da base que gravam legendas precisam de um ffmpeg com o filtro `subtitles`; por isso correm no contentor.
 
@@ -177,7 +178,7 @@ Um caso por TST. Tipo: letras da secção 1. Modo: A automático, M manual. A pr
 | TST-COM-10 | REQ-F3-COM-010 | I | A | D01 ×2, F1 num | converter para WebM | 4 operações | alta |
 | TST-COM-11 | REQ-F3-COM-011 | I | A | armazenamento que falha, simulado | executar | SOURCE_UNAVAILABLE, 5 operações | média |
 | TST-COM-12 | REQ-F3-COM-012 | I | A | D03 ×2 | cancelar a primeira | a segunda começa | média |
-| TST-COM-13 | REQ-F3-COM-013 | I | A | D01 ×3 | cancelar com 1 pronto | resultados anteriores | alta |
+| TST-COM-13 | REQ-F3-COM-013 | I | A | D01 ×3, com brilho | concluir uma execução; repetir e cancelar com 1 pronto | resultados anteriores | alta |
 | TST-COM-14 | REQ-F3-COM-014 | I | A | D01 ×3, F1 num | fazer falhar cada posição, incluindo a última | os outros 2 disponíveis | alta |
 | TST-COM-15 | REQ-F3-COM-015 | I | A | a.mp4, b.mp4 com F1 | executar | aviso contém "b.mp4" | alta |
 | TST-COM-16 | REQ-F3-COM-016 | E | A | D04 | extrair áudio | código e texto em português | alta |
@@ -188,7 +189,7 @@ Um caso por TST. Tipo: letras da secção 1. Modo: A automático, M manual. A pr
 | TST-COM-21 | REQ-F3-COM-021 | I | A | D03 | 2 pedidos seguidos e 2 ao mesmo tempo | 1 aceite, os outros PROJECT_BUSY | alta |
 | TST-COM-22 | REQ-F3-COM-022 | I | A | D01 com F1 | procurar o identificador no registo | vídeo e causa | média |
 | TST-COM-23 | REQ-F3-COM-023 | I | A | Premium com 5 operações feitas | pedir 3 | aceite | alta |
-| TST-COM-24 | REQ-F3-COM-024 | N | A | 2 vídeos, 100 MB no total | 20 pedidos | 19 em ≤ 2 s | média |
+| TST-COM-24 | REQ-F3-COM-024 | N | A | 2 vídeos, 100 MB no total, com juntar | 20 pedidos, um de cada vez | 19 em ≤ 2 s | média |
 | TST-COM-25 | REQ-F3-COM-025 | N | A | D03 | registar as horas de chegada ao browser | intervalo ≤ 5 s | média |
 | TST-COM-26 | REQ-F3-COM-026 | N | A | D03 | 10 cancelamentos a cerca de 50% | 0 processos e 0 temporários em ≤ 5 s | média |
 | TST-COM-27 | REQ-F3-COM-027 | N | A | D03 | terminar o worker à força 2 vezes | PROCESSING_INTERRUPTED, quota devolvida | média |
@@ -211,7 +212,7 @@ Um caso por TST. Tipo: letras da secção 1. Modo: A automático, M manual. A pr
 | TST-COM-44 | REQ-F3-COM-044 | U | A | — | validar os três pedidos | INVALID_PARAMETERS nos três | alta |
 | TST-COM-45 | REQ-F3-COM-045 | U | A | cadeia simulada | acrescentar a segunda de cada | INVALID_CHAIN nos dois | média |
 | TST-COM-46 | REQ-F3-COM-046 | N | A | tarefa simulada de 40 min | deixar terminar | 1 entrega | média |
-| TST-COM-47 | REQ-F3-COM-047 | N | A | D02 ×3 | reiniciar `projects` em 3 momentos | 3 resultados, 1 débito | média |
+| TST-COM-47 | REQ-F3-COM-047 | N | A | D02 ×3, com brilho; na junção, brilho e juntar os 3 | reiniciar `projects` 1 vez no arranque, 2 a meio dos efeitos e 2 a meio da junção | arranque: PROCESSING_INTERRUPTED, 0 resultados, tudo devolvido, novo pedido aceite; efeitos: 3 resultados, 3 operações; junção: 1 vídeo final, 4 operações; 0 execuções abertas | média |
 | TST-COM-48 | REQ-F3-COM-048 | N | A | D03 ×4 | 3 medições com 1 e com 2 workers | ≤ 70% do tempo | média |
 | TST-COM-49 | REQ-F3-COM-049 | N | M | todos os erros do catálogo | rever ecrãs e textos | 0 textos novos em inglês | média |
 | TST-COM-50 | REQ-F3-COM-050 | N | A | worker em espera | suspender o processo 5 vezes | "unhealthy" em ≤ 60 s | média |
@@ -265,12 +266,36 @@ Antes de cada medição regista-se a máquina: modelo, processador, memória, si
 | TST-COM-28 | Procurar caminhos, comandos e nomes de serviços nas mensagens | 5 falhas | 0 ocorrências |
 | TST-COM-29 | Mudar a variável, reiniciar e repetir | 2 perfis, 3 limites | O novo valor aplica-se sem mudar o código |
 | TST-COM-46 | Contar as entregas da tarefa no RabbitMQ | 1 | 1 entrega |
-| TST-COM-47 | Reiniciar `projects` e ver resultados e quota | 5 reinícios | 3 resultados e 1 débito em todos |
+| TST-COM-47 | Reiniciar `projects`; contar resultados e execuções abertas; comparar a quota antes e depois de cada execução | 5 reinícios: 1 no arranque, 2 a meio dos efeitos, 2 a meio da junção | Arranque: Falhada, 0 resultados, diferença de 0 e novo pedido aceite. Efeitos: 3 resultados e diferença de 3. Junção: 1 vídeo final e diferença de 4. Em todos: 0 execuções abertas |
 | TST-COM-48 | Tempo total com 1 e com 2 workers | 3 de cada | Mediana com 2 ≤ 70% da mediana com 1 |
 | TST-COM-49 | Revisão manual dos ecrãs e do ficheiro de textos | 1 | 0 textos novos em inglês |
 | TST-COM-50 | Tempo até o Docker mudar o estado do contentor | 5 | Todos em ≤ 60 s |
 
 Se um alvo falhar, regista-se o valor medido. Mudar o alvo é uma decisão minha, justificada no requisito, e nunca se faz só para o teste passar.
+
+### 5.1 Testes com a quota aumentada
+
+Estes testes usam o perfil Free e precisam de mais de 5 operações no mesmo dia. Correm na instância de teste separada, com `FREE_DAILY_OP` a 1000. Os outros limites do perfil Free (duração, tamanho e resolução) ficam iguais.
+
+| Teste | Cálculo | Operações |
+| --- | --- | --- |
+| TST-MERGE-24 | 21 junções × (3 de brilho + 1 de juntar) | 84 |
+| TST-AUDIO-24 | 21 remoções × 1 | 21 |
+| TST-CONVERT-03 | 3 níveis × (1 de brilho + 1 de converter) | 6 |
+| TST-CONVERT-22 | 21 conversões × 1 | 21 |
+| TST-CONVERT-23 | 21 conversões × 1 | 21 |
+| TST-CONVERT-25 | 9 conversões em qualidade alta, 3 delas grátis por não mudarem o ficheiro: 6. O mesmo sem som: 6 | 12 |
+| TST-CONVERT-26 | 10 vídeos × 1 | 10 |
+| TST-COM-13 | 1.ª execução concluída com brilho em 3 vídeos: 3. 2.ª execução, a cancelar: 3 | 6 |
+| TST-COM-14 | 3 execuções de 4 (3 de converter + 1 de recorte), cada uma com 2 devolvidas. Na terceira já estão gastas 4 e são precisas mais 4 | 8 |
+| TST-COM-24 | 20 pedidos × 1 de juntar | 20 |
+| TST-COM-47 | Arranque: 3 debitadas e devolvidas, 0. Efeitos: 2 × 3 de brilho = 6. Junção: 2 × (3 de brilho + 1 de juntar) = 8. O novo pedido aceite depois do arranque é o primeiro dos efeitos | 14 |
+
+- As contas são por passagem do teste, com uma conta Free nova. As devoluções estão descontadas. Os 4 testes de tempo contam também a execução de aquecimento.
+- **Cabem em 5:** todos os outros testes. TST-COM-05, TST-COM-18 e TST-COM-39 usam exatamente 5. TST-COM-26 e TST-COM-40 repetem execuções, mas cada cancelamento devolve as operações.
+- **Não gastam quota:** os testes Premium (TST-MERGE-25, TST-COM-23, TST-COM-48), os unitários, a pré-visualização e as ferramentas simples de imagem.
+- **Correm sempre com 5:** os testes que verificam a quota. São TST-MERGE-20, TST-MERGE-21, TST-MERGE-26, TST-AUDIO-08, TST-AUDIO-19, TST-AUDIO-23, TST-CONVERT-18, TST-CONVERT-21, TST-COM-05, TST-COM-07 a TST-COM-11, TST-COM-23, TST-COM-27, TST-COM-37, TST-COM-38, TST-COM-40, TST-COM-41 e TST-COM-43.
+- **TST-COM-47** também confirma o débito, mas pela diferença entre antes e depois de cada execução. Por isso corre com 1000.
 
 ## 6. Rastreabilidade
 

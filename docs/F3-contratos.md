@@ -416,7 +416,7 @@ O servidor envia o código; o frontend tem o texto. `{...}` são valores que vê
 | OUTPUT_CHECK_FAILED | O ficheiro produzido está truncado ou não abre | O resultado ficou com erros e foi descartado. | sim | REQ-F3-MERGE-022, REQ-F3-CONVERT-016 |
 | INSUFFICIENT_STORAGE | Sem espaço, antes de começar (rejeição) ou durante | Não há espaço suficiente para processar. Tenta mais tarde. | sim, se já foi debitada | REQ-F3-MERGE-026 |
 | PROCESSING_TIMEOUT | A execução expirou | O processamento parou por falta de resposta. | sim | REQ-F3-COM-036 |
-| PROCESSING_INTERRUPTED | O worker caiu nas 2 tentativas | O processamento foi interrompido. Tenta novamente. | sim | REQ-F3-COM-027 |
+| PROCESSING_INTERRUPTED | O worker caiu nas 2 tentativas, ou o serviço de projetos reiniciou no arranque da execução | O processamento foi interrompido. Tenta novamente. | sim; no arranque, tudo | REQ-F3-COM-011, REQ-F3-COM-027 |
 | SOURCE_UNAVAILABLE | Um original não se consegue ler no arranque | Não foi possível ler os ficheiros originais. Tenta novamente. | sim, tudo | REQ-F3-COM-011 |
 | INVALID_VIDEO | Vídeo corrompido | O vídeo está corrompido ou não pode ser lido. | sim | REQ-F3-COM-016 |
 | INVALID_TRIM | Recorte fora da duração | O recorte está fora da duração do vídeo. | sim | REQ-F3-COM-016 |

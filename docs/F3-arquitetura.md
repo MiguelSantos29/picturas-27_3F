@@ -37,7 +37,7 @@ A arquitetura documenta-se com vistas (slide 7, p. 29).
 
 ![Componentes](diagramas/componentes.svg)
 
-Os componentes novos vivem dentro de serviços existentes, exceto `convert_tool`. O `video_tool` tem um módulo por ferramenta (DA-01). O `projects` ganha dois módulos: o gestor de execuções (DA-02) e as regras das ferramentas (DA-10). Juntar, áudio e conversão aparecem sem setas porque são chamados dentro do worker, que recebe as tarefas da fila.
+Os componentes novos vivem dentro de serviços existentes, exceto `convert_tool`. O `video_tool` tem um módulo por ferramenta (DA-01). O `projects` ganha dois módulos: o gestor de execuções (DA-02) e as regras das ferramentas (DA-10). O worker recebe cada tarefa da `video_queue` e chama os módulos de que ela precisa: efeitos, juntar, áudio e conversão. Os módulos não falam com a fila nem entre si.
 
 | Componente | Onde fica | Estado |
 | --- | --- | --- |
@@ -140,7 +140,7 @@ O slide 9, p. 6 refere também táticas de modificabilidade, segurança, testabi
 - **Contexto.** A base não guarda a execução. Deduz que terminou quando já não há registos `Process`. Não sabe quem pagou nem o que falhou.
 - **Decisão.** Uma coleção `runs`, com um documento por execução: quem pagou, estado, operações, resultado de cada ficheiro e devoluções. Um índice único permite uma só execução em curso por projeto. Cada mudança é uma única atualização com condição, porque o MongoDB da base não tem réplicas e por isso não tem transações entre documentos. Cada devolução tem um identificador, para poder ser repetida sem devolver duas vezes.
 - **Alternativas.** Continuar a contar registos `Process`: rejeitada, não distingue falha de sucesso. Guardar o estado no projeto: rejeitada, cada edição reescreve o projeto.
-- **Boas consequências.** A quota fica certa, uma falha não esconde os outros resultados e um reinício não perde a execução.
+- **Boas consequências.** A quota fica certa, uma falha não esconde os outros resultados e um reinício não perde uma execução que já começou a processar.
 - **Más consequências.** Mais um documento a manter coerente com o projeto. A coleção cresce, porque as execuções antigas não são apagadas.
 - **Riscos.** R1, R2 e R3.
 - **Requisitos.** REQ-F3-COM-005 a REQ-F3-COM-011, REQ-F3-COM-013 a REQ-F3-COM-015, REQ-F3-COM-017, REQ-F3-COM-019, REQ-F3-COM-021 a REQ-F3-COM-024, REQ-F3-COM-037 a REQ-F3-COM-041, REQ-F3-COM-043, REQ-F3-COM-047.
