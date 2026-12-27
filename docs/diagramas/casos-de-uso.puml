@@ -1,0 +1,46 @@
+@startuml casos-de-uso
+!include estilo.iuml
+title Casos de uso da fase 3 e casos da base afetados
+left to right direction
+skinparam packageStyle rectangle
+actor "Utilizador" as U
+actor "Anónimo" as A
+actor "Registado" as R
+actor "Free" as F
+actor "Premium" as P
+A --|> U
+R --|> U
+F --|> R
+P --|> R
+rectangle PictuRAS {
+  usecase "UC-F3-01\nJuntar vídeos" as J $NOVO
+  usecase "UC-F3-02\nGerir áudio" as G $NOVO
+  usecase "UC-F3-03\nConverter formato" as C $NOVO
+  usecase "Executar as ferramentas\ndo projeto" as E $ALTERADO
+  usecase "Cancelar a execução" as X $ALTERADO
+  usecase "Alterar as ferramentas\ndo projeto" as T $ALTERADO
+  usecase "Pré-visualizar\num ficheiro" as V $ALTERADO
+  usecase "Descarregar os resultados" as D $ALTERADO
+  usecase "Guardar um conjunto\nde ferramentas" as S $ALTERADO
+  usecase "Aplicar um conjunto\nde ferramentas" as Q $ALTERADO
+  usecase "Carregar ficheiros" as K $EXISTE
+}
+R --> J
+R --> G
+U --> C
+U --> E
+U --> X
+U --> T
+U --> V
+U --> D
+U --> K
+R --> S
+R --> Q
+note right of C : O anónimo só\nconverte imagens
+legend right
+  |= Cor |= Significado |
+  |<$EXISTE> | existe, sem alteração |
+  |<$ALTERADO> | existe, alterado |
+  |<$NOVO> | novo |
+endlegend
+@enduml

@@ -1,0 +1,34 @@
+@startuml seq-juntar
+!include estilo.iuml
+title Juntar dois vídeos com sucesso
+actor Utilizador as U
+participant frontend as F $ALTERADO
+participant projects as P $ALTERADO
+participant users as S $ALTERADO
+queue video_queue as Q $EXISTE
+participant video_tool as W $ALTERADO
+database "SeaweedFS" as A $EXISTE
+U -> F : Aplicar
+F -> P : pedir execução
+P -> P : validar e abrir a execução
+P -> S : debitar 3 operações
+S --> P : aceite
+P -> Q : efeitos de V1 e de V2
+P --> F : 201, execução aceite
+par um por worker livre
+  Q -> W : efeitos de V1
+  W --> P : V1 pronto
+else
+  Q -> W : efeitos de V2
+  W --> P : V2 pronto
+end
+W --> F : progresso (por ws_gateway)
+P -> P : todos prontos: passa a "A juntar"
+P -> Q : juntar V1, V2 e comprimir uma vez
+Q -> W : tarefa final
+W -> W : juntar e verificar
+W --> P : vídeo final pronto
+P -> A : guardar o resultado
+P --> F : fim da execução (por ws_gateway)
+F --> U : mostrar o vídeo final
+@enduml

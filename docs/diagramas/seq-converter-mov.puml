@@ -1,0 +1,29 @@
+@startuml seq-converter-mov
+!include estilo.iuml
+title Converter para MOV com cópia para o leitor
+actor Utilizador as U
+participant frontend as F $ALTERADO
+participant projects as P $ALTERADO
+queue video_queue as Q $EXISTE
+participant video_tool as W $ALTERADO
+database "SeaweedFS" as A $EXISTE
+U -> F : Aplicar (MOV, qualidade alta)
+F -> P : pedir execução
+P -> Q : converter clip.mp4
+Q -> W : tarefa
+alt H.264/AAC sem efeitos
+  W -> W : copiar imagem e som para MOV
+else outros casos
+  W -> W : comprimir uma vez para MOV
+end
+W -> W : verificar e criar a cópia MP4
+W --> P : clip.mov e cópia para o leitor
+P -> A : guardar os dois ficheiros
+P --> F : fim da execução
+U -> F : abrir o resultado
+F -> A : pedir a cópia MP4
+F --> U : reproduzir no leitor
+U -> F : descarregar
+F -> A : pedir clip.mov
+F --> U : clip.mov
+@enduml

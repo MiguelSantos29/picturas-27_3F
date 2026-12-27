@@ -1,0 +1,12 @@
+' Cores comuns: cinzento = já existe, azul-claro = alterado, azul = novo
+!$EXISTE = "#D9D9D9"
+!$ALTERADO = "#CFE8F7"
+!$NOVO = "#6CBFEA"
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 13
+skinparam backgroundColor white
+skinparam ArrowColor #444444
+skinparam NoteBackgroundColor #FFFDF0
+skinparam NoteBorderColor #AAAAAA
+skinparam sequenceMessageAlign left

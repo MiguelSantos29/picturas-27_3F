@@ -1,0 +1,24 @@
+@startuml seq-cancelar
+!include estilo.iuml
+title Cancelar uma execução
+actor Utilizador as U
+participant frontend as F $ALTERADO
+participant projects as P $ALTERADO
+participant users as S $ALTERADO
+participant video_tool as W $ALTERADO
+U -> F : Cancelar
+F -> P : cancelar a execução
+alt ainda em curso
+  P -> P : passar a "Cancelada" (uma só vez)
+  P -> P : deixar o sinal de cancelamento\nna pasta da execução
+  P -> S : devolver todas as operações\na quem iniciou
+  P --> F : cancelada
+  F --> U : resultados anteriores e quota reposta
+  W -> W : ler o sinal, parar o ffmpeg\ne apagar os temporários
+  W --> P : tarefa interrompida
+  P -> P : apagar a pasta da execução
+else já terminada ou a finalizar
+  P --> F : RUN_FINISHED
+  F --> U : a execução já terminou,\nos resultados ficam
+end
+@enduml

@@ -1,0 +1,21 @@
+@startuml seq-juntar-falha
+!include estilo.iuml
+title Falha de um vídeo durante uma junção
+actor Utilizador as U
+participant frontend as F $ALTERADO
+participant projects as P $ALTERADO
+participant users as S $ALTERADO
+participant video_tool as W $ALTERADO
+note over P : Lista: V1 e V2. V3 foi retirado.\nBrilho nos três: 3 + 1 = 4 operações, já debitadas.
+W --> P : V1 pronto
+W --> P : V2 falhou, com a causa técnica
+P -> P : registar a causa com o\nidentificador da execução
+P -> P : não enviar a junção
+W --> P : V3 pronto
+P -> P : guardar V3 como resultado\ne apagar os temporários
+P -> S : devolver 3 operações\n(brilho de V1 e V2, juntar)
+S --> P : devolvido
+P --> F : fim com falhas: V2, PROCESSING_FAILED
+F --> U : um aviso com o nome e o motivo
+F --> U : resultado de V3
+@enduml

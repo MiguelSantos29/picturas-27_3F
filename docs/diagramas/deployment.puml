@@ -1,0 +1,59 @@
+@startuml deployment
+!include estilo.iuml
+title Vista de deployment: uma máquina com Docker Compose
+node "Computador do utilizador" as PC {
+  artifact "Browser" as B $EXISTE
+}
+node "Servidor (Docker Compose, projeto picturas)" as H {
+  node "nginx :8080" as N $EXISTE
+  node "frontend" as F $ALTERADO
+  node "api_gateway" as G $ALTERADO
+  node "ws_gateway" as WS $ALTERADO
+  node "projects" as P $ALTERADO
+  node "users" as U $ALTERADO
+  node "img_storage" as IS $ALTERADO
+  node "rabbitmq" as Q $ALTERADO
+  node "video_tool: VIDEO_WORKERS réplicas" as VW $ALTERADO {
+    node "réplica 1" as W1 $ALTERADO
+    node "réplica 2" as W2 $NOVO
+    node "réplica N" as W3 $NOVO
+  }
+  node "ferramentas de imagem" as IT $ALTERADO
+  node "convert_tool" as CT $NOVO
+  database "seaweedfs" as S3 $EXISTE
+  database "projects_mongoDB" as DP $EXISTE
+  database "users_mongoDB" as DU $EXISTE
+  storage "volume image_data" as V $EXISTE
+  storage "volume whisper_models" as VM $EXISTE
+}
+B --> N : HTTPS e WebSocket
+N --> F
+N --> G
+N --> WS
+N --> S3
+G --> P
+G --> U
+P --> U
+P --> IS
+P --> DP
+U --> DU
+IS --> S3
+P --> Q
+Q --> WS
+Q --> W1
+Q --> W2
+Q --> W3
+Q --> IT
+Q --> CT
+P --> V
+VW --> V
+VW --> VM
+IT --> V
+CT --> V
+legend right
+  |= Cor |= Significado |
+  |<$EXISTE> | existe, sem alteração |
+  |<$ALTERADO> | existe, alterado |
+  |<$NOVO> | novo |
+endlegend
+@enduml

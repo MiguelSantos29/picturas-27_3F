@@ -1,0 +1,23 @@
+@startsalt ecra-converter
+{+
+  <b>Converter formato
+  ==
+  { Predefinição | [Web] | [Mobile] }
+  --
+  <b>Vídeos
+  {
+    Formato | ^MP4^
+    Qualidade | { () Alta | (X) Média | () Baixa }
+  }
+  {#
+    Vídeo | Formato atual | O que acontece | Tamanho estimado
+    praia.mp4 | MP4 (H.264/AAC) | recodificação | 12 MB
+    festa.mov | MOV (H.264/AAC) | recodificação | 18 MB
+  }
+  --
+  <b>Imagens
+  { Formato | ^Não converter^ }
+  ==
+  { [Cancelar] | [Guardar] }
+}
+@endsalt

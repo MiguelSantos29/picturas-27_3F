@@ -1,0 +1,35 @@
+@startuml estados-execucao
+!include estilo.iuml
+title Estados de uma execução
+hide empty description
+state "A iniciar" as I
+state "A processar" as P
+state "A juntar" as J
+state "A finalizar" as F
+state "Concluída" as C
+state "Concluída com falhas" as CF
+state "Falhada" as X
+state "Cancelada" as K
+[*] --> I : T1 pedido aceite
+I --> P : T2 quota debitada,\ntarefas enviadas
+I --> X : T3 arranque falha
+I --> K : T4 cancelar
+P --> J : T5 todos os vídeos\nda lista prontos
+P --> F : T6 ficheiros terminados,\nalgum pronto
+P --> X : T7 nenhum pronto
+P --> K : T8 cancelar
+J --> F : T9 junção terminada,\nalgum resultado pronto
+J --> X : T10 junção falha,\nnada mais pronto
+J --> K : T11 cancelar
+F --> C : T12 publicada, sem falhas
+F --> CF : T13 publicada, com falhas
+C --> [*]
+CF --> [*]
+X --> [*]
+K --> [*]
+note right of F
+  Já não se pode cancelar.
+  Expiração e reinício:
+  ver a tabela T14 a T17.
+end note
+@enduml

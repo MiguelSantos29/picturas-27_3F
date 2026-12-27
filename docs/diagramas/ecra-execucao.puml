@@ -1,0 +1,22 @@
+@startsalt ecra-execucao
+{
+{+
+  <b>Aplicar as ferramentas?
+  Esta execução gasta 4 operações.
+  Tens 5 disponíveis hoje.
+  { [Voltar] | [Aplicar] }
+} | {+
+  <b>A processar
+  Passo: a juntar os vídeos
+  "██████████████░░░░░░ 70%"
+  [Cancelar a execução]
+} | {+
+  <b>Terminou com falhas
+  festa.mov: O vídeo está corrompido
+  ou não pode ser lido.
+  As operações deste vídeo
+  foram devolvidas.
+  { [Fechar] | [Ver resultados] }
+}
+}
+@endsalt

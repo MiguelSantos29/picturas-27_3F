@@ -1,0 +1,419 @@
+# F3 — Plano de testes
+
+Como se testam as três ferramentas da fase 3. Nenhum teste desta lista foi ainda escrito ou executado e nenhum ficheiro de teste foi guardado.
+
+O texto Dado/Quando/Então de cada teste está nos ficheiros de requisitos. Aqui está o resto: tipo, dados, passos e resultado resumido. Limites (L) e erros em [F3-contratos.md](F3-contratos.md); decisões (DA) e componentes em [F3-arquitetura.md](F3-arquitetura.md).
+
+## 1. Estratégia
+
+| Tipo | O que testa | Ferramenta | Ambiente |
+| --- | --- | --- | --- |
+| Unitário (U) | Regras, contas de operações, verificação de ficheiros | `node --test` em `projects` e `users`; `pytest` em `Tools/video` e `Tools/convert` | Sem serviços; base de dados em memória |
+| Integração (I) | Vários componentes: execução, quota, worker com ffmpeg real | As mesmas, mais MongoDB 4.4 e RabbitMQ em contentores | Instância Docker separada, com dados próprios |
+| Ponta a ponta (E) | O que o utilizador vê | Playwright (proposta; não existe no repositório) | Aplicação completa em `https://localhost:8080` |
+| Regressão (R) | O que já existia | Testes atuais de `projects` e de `Tools/video` | Contentores do `docker-compose.yaml` |
+| Não funcional (N) | Tempos, memória, fiabilidade, segurança | Guiões próprios, `docker stats`, ffprobe | Aplicação completa, máquina registada |
+
+- **Ordem:** unitários e integração em cada alteração; regressão antes de cada junção de código; ponta a ponta e não funcionais antes da entrega.
+- **Casos de erro:** os testes de integração usam um worker simulado quando é preciso controlar o momento da falha.
+- **Regra:** um teste existente nunca é alterado só para passar.
+- **Workers:** a integração corre com `VIDEO_WORKERS` a 1 e a 2.
+- **Legendas:** os testes da base que gravam legendas precisam de um ffmpeg com o filtro `subtitles`; por isso correm no contentor.
+
+## 2. Dados de teste
+
+Todos os vídeos e sons são gerados com ffmpeg, sem material de terceiros. Os ficheiros ainda não existem. Dos comandos, só os de D02 e D16 foram experimentados, numa versão de 2 s fora do repositório. Nos comandos, `V` e `S` abreviam `-c:v libx264 -pix_fmt yuv420p` e `-c:a aac -ac 2`.
+
+| ID | Características | Como gerar |
+| --- | --- | --- |
+| D01 | MP4 10 s 1280×720 30 fps, tom de 440 Hz, estéreo 48 kHz | `ffmpeg -f lavfi -i testsrc2=s=1280x720:r=30 -f lavfi -i sine=f=440:r=48000 -t 10 V S d01.mp4` |
+| D02 | Como D01, 20 s 1920×1080 (30 s quando indicado) | mudar `s=1920x1080` e `-t 20` |
+| D03 | Como D02, 60 s | mudar `-t 60` |
+| D04 | Como D01, sem som | `ffmpeg -i d01.mp4 -c copy -an d04.mp4` |
+| D05 | MP4 10 s 1080×1920 25 fps, sem som | `ffmpeg -f lavfi -i testsrc2=s=1080x1920:r=25 -t 10 V d05.mp4` |
+| D06 | Vermelho 20 s, verde 35 s, azul 5 s, 1280×720 30 fps | `ffmpeg -f lavfi -i color=red:s=1280x720:r=30 -t 20 V d06r.mp4`, e igual para `green` e `blue` |
+| D07 | WebM VP9/Opus 60 s 1920×1080 30 fps; versão curta de 10 s 1280×720 25 fps | como D03, com `-c:v libvpx-vp9 -c:a libopus d07.webm` |
+| D08 | MOV H.264/AAC 10 s | `ffmpeg -i d01.mp4 -c copy d08.mov` |
+| D09 | Clarão e apito aos 5 s, 10 s, uma versão a 25 e outra a 30 fps | `ffmpeg -f lavfi -i "color=black:s=1280x720:r=25,drawbox=color=white:t=fill:enable='between(t,5,5.1)'" -f lavfi -i "sine=f=1000:r=48000,volume=0:enable='not(between(t,5,5.1))'" -t 10 V S d09.mp4` |
+| D10 | Como D01, com 2 faixas de som | `ffmpeg -i d01.mp4 -f lavfi -i sine=f=880 -map 0:v -map 0:a -map 1:a -t 10 -c:v copy -c:a aac d10.mp4` |
+| D11 | Como D01, som mono a 44,1 kHz | `ffmpeg -i d01.mp4 -c:v copy -c:a aac -ac 1 -ar 44100 d11.mp4` |
+| D12 | Vídeo corrompido | os primeiros 200 000 bytes de d01.mp4 |
+| D13 | Dois vídeos de 20 s com cerca de 60 e 50 MB | como D02, com `-b:v 24M` e `-b:v 20M`; acertar o tamanho com zeros no fim |
+| D14 | WebM de 1279×719, dimensões ímpares | `ffmpeg -f lavfi -i testsrc2=s=1279x719:r=30 -t 10 -c:v libvpx-vp9 -pix_fmt yuv420p d14.webm` |
+| D15 | H.264 com cor de 10 bits | como D01, com `-pix_fmt yuv420p10le` |
+| D16 | Como D02, 1920×1080 com rotação de 90° nos metadados; vê-se em 1080×1920 | `ffmpeg -display_rotation 90 -i d02.mp4 -c copy d16.mp4` |
+| D17 | 30 vídeos de 2 s 1920×1080 30 fps | como D02, com `-t 2`, em ciclo |
+| A1, A2 | MP3 e M4A de 30 s, tom de 1000 Hz | `ffmpeg -f lavfi -i sine=f=1000:r=48000 -t 30 a1.mp3`, e igual para `a2.m4a` |
+| A3, A4 | MP3 de 180 s e de 60 s, tom contínuo | mudar `-t` |
+| A5, A6, A7 | WAV; MP3 com o conteúdo trocado por bytes aleatórios; texto com extensão `.mp3` | `ffmpeg -i a1.mp3 a5.wav`; os outros dois com um guião |
+| A8 | MP3 de 49, 50 e 51 MB | a1.mp3 com zeros no fim até ao tamanho |
+| A9 | Som com um apito aos 5 s, 10 s, em MP3 e M4A | o som de D09 |
+| I1, I2 | PNG 800×600; PNG com o canto superior esquerdo transparente | um fotograma de D01 redimensionado; I2 com o filtro `geq` |
+| I3 | Imagem corrompida | os primeiros 500 bytes de I1 |
+| F1 | Falha controlada de um vídeo | recorte temporal de 50 a 60 s num vídeo de 10 s; dá INVALID_TRIM |
+
+F1 é preciso porque um vídeo corrompido (D12) é rejeitado no carregamento e nunca chega à execução. D12 serve para confirmar essa rejeição.
+
+## 3. Casos de teste
+
+Um caso por TST. Tipo: letras da secção 1. Modo: A automático, M manual. A prioridade vem do requisito: "Deve ter" é alta, "Deveria ter" é média, "Poderia ter" é baixa.
+
+### 3.1 Juntar vídeos
+
+| Teste | Requisito | Tipo | Modo | Dados | Passos | Resultado esperado | Prioridade |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| TST-MERGE-01 | REQ-F3-MERGE-001 | I | A | V1–V3=D01 | abrir a ferramenta por API sem `order` | lista = ordem do projeto | alta |
+| TST-MERGE-02 | REQ-F3-MERGE-002 | E | A | D01 ×3 | mover o último para o início e guardar | ordem guardada é a nova | alta |
+| TST-MERGE-03 | REQ-F3-MERGE-003 | E | A | D01 ×3 | desmarcar V2, guardar, voltar a marcar | V2 sai e volta no fim | alta |
+| TST-MERGE-04 | REQ-F3-MERGE-004 | I | A | D01 ×3 | guardar a lista, carregar um vídeo, eliminar outro | lista acompanha o projeto | alta |
+| TST-MERGE-05 | REQ-F3-MERGE-005 | U | A | durações simuladas | calcular o total com velocidade 2× no segundo | 45 s | média |
+| TST-MERGE-06 | REQ-F3-MERGE-006 | E | A | D02, D05; repetir com D16 sem som no lugar de D05 | abrir a ferramenta | três ajustes só no segundo; com D16, "1920×1080 com barras" | média |
+| TST-MERGE-07 | REQ-F3-MERGE-007 | I | A | D02, D05 | juntar e ler os fps com ffprobe | 30 fps | alta |
+| TST-MERGE-08 | REQ-F3-MERGE-008 | I | A | D02, D01; repetir com D16 em primeiro | juntar e ler a resolução | 1920×1080; com D16, 1080×1920 | alta |
+| TST-MERGE-09 | REQ-F3-MERGE-009 | I | A | D02, D05 | juntar e ler píxeis das margens e do centro | margens pretas, imagem centrada | alta |
+| TST-MERGE-10 | REQ-F3-MERGE-010 | I | A | D01, D04, D01; repetir com D04 ×2 | juntar e medir o volume por troço | silêncio só no meio; sem faixa quando nenhum tem som | alta |
+| TST-MERGE-11 | REQ-F3-MERGE-011 | I | A | D06 | juntar e ler a cor aos 10, 40 e 58 s | vermelho, verde, azul | alta |
+| TST-MERGE-12 | REQ-F3-MERGE-012 | I | A | D06 cortados a 10 s | ler os fotogramas à volta dos 10 s | 0 fotogramas com cor misturada | alta |
+| TST-MERGE-13 | REQ-F3-MERGE-013 | I | A | D02 com recorte de 5 s, D01 | juntar e ler a duração | 15 s ± 0,1 s | alta |
+| TST-MERGE-14 | REQ-F3-MERGE-014 | U | A | 1 vídeo, 3 imagens | validar a ferramenta | INSUFFICIENT_INPUTS | alta |
+| TST-MERGE-15 | REQ-F3-MERGE-015 | U | A | durações simuladas | validar 65, 60 e 80 s | rejeita, aceita, rejeita | alta |
+| TST-MERGE-16 | REQ-F3-MERGE-016 | U | A | tamanhos simulados; D13 na ponta a ponta | validar 110 MB | LIMIT_EXCEEDED com os dois valores | alta |
+| TST-MERGE-17 | REQ-F3-MERGE-017 | I | A | D01 ×3 | juntar dois, brilho em todos | 2 resultados | alta |
+| TST-MERGE-18 | REQ-F3-MERGE-018 | I | A | D01 ×2, I1 | juntar com brilho | 1 vídeo e 1 imagem | alta |
+| TST-MERGE-19 | REQ-F3-MERGE-019 | I | A | D01 ×4, worker simulado que falha no terceiro | executar | 0 vídeos finais, PROCESSING_FAILED com o nome do terceiro | alta |
+| TST-MERGE-20 | REQ-F3-MERGE-020 | I | A | worker simulado | fazer falhar a tarefa de junção | quota volta a 5 | alta |
+| TST-MERGE-21 | REQ-F3-MERGE-021 | U | A | 6 vídeos simulados | contar as operações | 1 | alta |
+| TST-MERGE-22 | REQ-F3-MERGE-022 | U | A | saída truncada, simulada | verificar 20 s quando se esperam 30 | OUTPUT_CHECK_FAILED | alta |
+| TST-MERGE-23 | REQ-F3-MERGE-023 | U | A | cadeia simulada | validar juntar com extrair fotogramas | INVALID_CHAIN | alta |
+| TST-MERGE-24 | REQ-F3-MERGE-024 | N | A | D02 ×3 | 20 junções seguidas | 19 em ≤ 4 min | média |
+| TST-MERGE-25 | REQ-F3-MERGE-025 | N | A | D17 | 1 junção em Premium | 60 s e pico ≤ 2 GB | média |
+| TST-MERGE-26 | REQ-F3-MERGE-026 | I | A | D01 ×2, disco limitado | executar com 198 e com 199 MiB livres | rejeita, aceita | média |
+| TST-MERGE-27 | REQ-F3-MERGE-027 | N | A | D09 ×6 | juntar e medir clarão e apito | ≤ 100 ms nos 6 pontos | alta |
+| TST-MERGE-28 | REQ-F3-MERGE-028 | E | M | D01 ×5 | mover o último para o início só com o teclado | ordem guardada | média |
+| TST-MERGE-29 | REQ-F3-MERGE-029 | I | A | D11, D01 | juntar e ler o som com ffprobe | 2 canais, 48 000 Hz | alta |
+| TST-MERGE-30 | REQ-F3-MERGE-030 | I | A | D01 ×2; projetos "Férias" e "a/b" | juntar e converter para WebM | `Férias-final.webm`, `a_b-final.webm` | média |
+
+### 3.2 Gerir áudio
+
+| Teste | Requisito | Tipo | Modo | Dados | Passos | Resultado esperado | Prioridade |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| TST-AUDIO-01 | REQ-F3-AUDIO-001 | E | A | D01 | abrir a ferramenta | três modos | alta |
+| TST-AUDIO-02 | REQ-F3-AUDIO-002 | I | A | D01 ×2, I1 | remover só em V1 | só V1 fica sem som | alta |
+| TST-AUDIO-03 | REQ-F3-AUDIO-003 | E | A | D01, D04 | abrir a ferramenta | "sem som" só em D04 | média |
+| TST-AUDIO-04 | REQ-F3-AUDIO-004 | I | A | D10 | remover e contar as faixas | 0 faixas de som | alta |
+| TST-AUDIO-05 | REQ-F3-AUDIO-005 | I | A | D01 cortado a 45,2 s, A1 | substituir e ler com ffprobe | duração, resolução e fps iguais | alta |
+| TST-AUDIO-06 | REQ-F3-AUDIO-006 | I | A | D01 | remover e comparar o resumo de cada fotograma | iguais | média |
+| TST-AUDIO-07 | REQ-F3-AUDIO-007 | I | A | D01, D04 | remover nos dois | 0 erros, D04 com a mesma imagem | alta |
+| TST-AUDIO-08 | REQ-F3-AUDIO-008 | U | A | 2 vídeos simulados | contar as operações | 1 | alta |
+| TST-AUDIO-09 | REQ-F3-AUDIO-009 | I | A | A1, A2 | carregar cada um | aceites | alta |
+| TST-AUDIO-10 | REQ-F3-AUDIO-010 | I | A | A5, A6, A7 | carregar cada um | UNSUPPORTED_AUDIO nos três | alta |
+| TST-AUDIO-11 | REQ-F3-AUDIO-011 | I | A | A8 | carregar com Free e Premium | 51 MB rejeitado nos dois | alta |
+| TST-AUDIO-12 | REQ-F3-AUDIO-012 | I | A | D01, tom de 1000 Hz | substituir e analisar as frequências | só 1000 Hz | alta |
+| TST-AUDIO-13 | REQ-F3-AUDIO-013 | I | A | D03, A1 | substituir e medir o volume | som até aos 30 s, silêncio depois | alta |
+| TST-AUDIO-14 | REQ-F3-AUDIO-014 | I | A | D02, A3 | substituir e ler a duração | 20 s ± 0,1 s | alta |
+| TST-AUDIO-15 | REQ-F3-AUDIO-015 | I | A | D02 ×3, A4 | juntar e substituir no vídeo final | tom sem falhas aos 20 e 40 s | alta |
+| TST-AUDIO-16 | REQ-F3-AUDIO-016 | U | A | cadeias simuladas | acrescentar substituir para V1 e para o vídeo final | rejeita, aceita | média |
+| TST-AUDIO-17 | REQ-F3-AUDIO-017 | I | A | D01 ×3 | extrair | 3 M4A de 10 s, 0 vídeos | alta |
+| TST-AUDIO-18 | REQ-F3-AUDIO-018 | I | A | D02 com recorte e 2× | extrair e ler a duração | 5 s ± 0,1 s | alta |
+| TST-AUDIO-19 | REQ-F3-AUDIO-019 | I | A | D01, D04 | extrair em Free | 1 M4A, NO_AUDIO_STREAM, 4 operações | alta |
+| TST-AUDIO-20 | REQ-F3-AUDIO-020 | E | A | D01 ×2 | abrir os resultados e descarregar | 2 M4A, em separado e no ZIP | alta |
+| TST-AUDIO-21 | REQ-F3-AUDIO-021 | U | A | cadeias simuladas | validar as três combinações | INVALID_CHAIN nas três | alta |
+| TST-AUDIO-22 | REQ-F3-AUDIO-022 | U | A | cadeia simulada | validar remover com extrair fotogramas | INVALID_CHAIN | média |
+| TST-AUDIO-23 | REQ-F3-AUDIO-023 | U | A | 1 vídeo simulado | contar brilho, recorte e extrair | 2 | média |
+| TST-AUDIO-24 | REQ-F3-AUDIO-024 | N | A | D03 | 20 remoções seguidas | 19 em ≤ 30 s | média |
+| TST-AUDIO-25 | REQ-F3-AUDIO-025 | N | M | D03 com A1, D03 com A2, M4A | abrir no Chrome e no Firefox | reproduz tudo, com som | alta |
+| TST-AUDIO-26 | REQ-F3-AUDIO-026 | N | A | A1, utilizadores A e B, anónimo | pedir o ficheiro sem acesso e com sessão expirada | 0 acessos | alta |
+| TST-AUDIO-27 | REQ-F3-AUDIO-027 | N | A | D09, A9 | substituir e medir | ≤ 100 ms | alta |
+| TST-AUDIO-28 | REQ-F3-AUDIO-028 | I | A | A1, A2 | trocar, retirar; apagar um projeto com um áudio usado e outro nunca usado | 0 ficheiros no espaço `audio` | alta |
+| TST-AUDIO-29 | REQ-F3-AUDIO-029 | I | A | D03, A1 | retirar a ferramenta a meio | ficheiro existe até o worker parar | alta |
+| TST-AUDIO-30 | REQ-F3-AUDIO-030 | E | A | D01 ×3, A1 | eliminar V1; retirar juntar | as duas ferramentas saem, cada uma com um aviso | média |
+| TST-AUDIO-31 | REQ-F3-AUDIO-031 | U | A | projeto só com I1 | validar remover | INSUFFICIENT_INPUTS | média |
+
+### 3.3 Converter formato
+
+| Teste | Requisito | Tipo | Modo | Dados | Passos | Resultado esperado | Prioridade |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| TST-CONVERT-01 | REQ-F3-CONVERT-001 | E | A | D01 | abrir a ferramenta | três formatos | alta |
+| TST-CONVERT-02 | REQ-F3-CONVERT-002 | E | A | D08 | abrir a ferramenta | "MOV (H.264/AAC)" | média |
+| TST-CONVERT-03 | REQ-F3-CONVERT-003 | I | A | D02 com brilho, 30 s | converter nos três níveis | tamanhos por ordem | alta |
+| TST-CONVERT-04 | REQ-F3-CONVERT-004 | E | A | D01 | escolher Web, Mobile e mudar o formato | campos preenchidos, WebM com baixa | média |
+| TST-CONVERT-05 | REQ-F3-CONVERT-005 | E | A | D01 | escolher MP4, MOV e WebM | três indicações diferentes | baixa |
+| TST-CONVERT-06 | REQ-F3-CONVERT-006 | E | A | D03 | escolher WebM média | tamanho em MB visível | baixa |
+| TST-CONVERT-07 | REQ-F3-CONVERT-007 | I | A | D01, D04 | converter para WebM | VP9 e Opus; sem faixa em D04 | alta |
+| TST-CONVERT-08 | REQ-F3-CONVERT-008 | I | A | D07 a 720p e 25 fps; D14 | converter para MP4 | iguais; D14 ganha um píxel | alta |
+| TST-CONVERT-09 | REQ-F3-CONVERT-009 | I | A | D01; D15 | converter para MOV alta | D01 idêntico bit a bit; D15 recodificado | média |
+| TST-CONVERT-10 | REQ-F3-CONVERT-010 | E | A | D08 | abrir o resultado MOV no Firefox | reproduz até ao fim | alta |
+| TST-CONVERT-11 | REQ-F3-CONVERT-011 | E | A | D01 ×2 | converter para MOV e descarregar | 2 MOV, 0 MP4 | alta |
+| TST-CONVERT-12 | REQ-F3-CONVERT-012 | I | A | D01 ×3 | juntar dois e converter para WebM | 2 WebM | alta |
+| TST-CONVERT-13 | REQ-F3-CONVERT-013 | I | A | D01, I1 | converter vídeos para MOV | 1 MOV e 1 PNG | alta |
+| TST-CONVERT-14 | REQ-F3-CONVERT-014 | U | A | — | validar `avi` | UNSUPPORTED_TARGET_FORMAT | alta |
+| TST-CONVERT-15 | REQ-F3-CONVERT-015 | U | A | cadeia simulada | validar converter com extrair fotogramas | INVALID_CHAIN | alta |
+| TST-CONVERT-16 | REQ-F3-CONVERT-016 | U | A | saída truncada, simulada | verificar 20 s quando se esperam 30 | OUTPUT_CHECK_FAILED | alta |
+| TST-CONVERT-17 | REQ-F3-CONVERT-017 | I | A | D01, D07 curto | converter para MP4 alta | D01 igual ao original, 0 erros | média |
+| TST-CONVERT-18 | REQ-F3-CONVERT-018 | U | A | V1 e V2 simulados; 1 vídeo com brilho, simulado | contar em alta e em média; contar o editado em alta | 1 e 2; 2 no editado | média |
+| TST-CONVERT-19 | REQ-F3-CONVERT-019 | I | A | I1, Free e anónimo | converter para WebP | 800×600 nos dois | baixa |
+| TST-CONVERT-20 | REQ-F3-CONVERT-020 | U | A | I2 | converter para JPEG e ler o canto | branco | baixa |
+| TST-CONVERT-21 | REQ-F3-CONVERT-021 | I | A | I1 ×10 | converter em Free | 5 operações | baixa |
+| TST-CONVERT-22 | REQ-F3-CONVERT-022 | N | A | D07 | 20 conversões para MP4 | 19 em ≤ 2 min | média |
+| TST-CONVERT-23 | REQ-F3-CONVERT-023 | N | A | D03 | 20 conversões para WebM | 19 em ≤ 6 min | média |
+| TST-CONVERT-24 | REQ-F3-CONVERT-024 | N | M | D03 nos três formatos | abrir no Chrome e no Firefox | reproduz tudo, com som | alta |
+| TST-CONVERT-25 | REQ-F3-CONVERT-025 | N | A | D01, D08, D07 curto; D04 | 9 conversões e descodificar tudo | 0 erros | alta |
+| TST-CONVERT-26 | REQ-F3-CONVERT-026 | N | A | 10 vídeos de 30 s com movimento diferente | comparar o estimado com o real | 8 com erro ≤ 30% | baixa |
+| TST-CONVERT-27 | REQ-F3-CONVERT-027 | I | A | D02 com brilho, 30 s | processar sem converter e com MP4 média | diferença ≤ 1% | média |
+
+### 3.4 Comuns
+
+| Teste | Requisito | Tipo | Modo | Dados | Passos | Resultado esperado | Prioridade |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| TST-COM-01 | REQ-F3-COM-001 | I | A | anónimo e Free | acrescentar remover áudio | PROFILE_NOT_ALLOWED, aceite | alta |
+| TST-COM-02 | REQ-F3-COM-002 | I | A | projeto partilhado só para leitura | acrescentar juntar | PERMISSION_DENIED | alta |
+| TST-COM-03 | REQ-F3-COM-003 | U | A | cadeia simulada | acrescentar por ordem trocada | ordem fixa | alta |
+| TST-COM-04 | REQ-F3-COM-004 | U | A | cadeia simulada | validar extrair áudio com juntar | INVALID_CHAIN com os dois nomes | alta |
+| TST-COM-05 | REQ-F3-COM-005 | I | A | D01 ×3, A1 | executar | 5 operações debitadas | alta |
+| TST-COM-06 | REQ-F3-COM-006 | E | A | D01 ×2 | abrir a confirmação | "2 operações" | média |
+| TST-COM-07 | REQ-F3-COM-007 | I | A | Free com 1 operação | pedir 2 | 403, QUOTA_EXCEEDED, continua com 1 | alta |
+| TST-COM-08 | REQ-F3-COM-008 | I | A | D03 | executar 3 operações e cancelar | 5 operações | alta |
+| TST-COM-09 | REQ-F3-COM-009 | I | A | utilizadores A e B | A inicia, B cancela | A recupera, B igual | média |
+| TST-COM-10 | REQ-F3-COM-010 | I | A | D01 ×2, F1 num | converter para WebM | 4 operações | alta |
+| TST-COM-11 | REQ-F3-COM-011 | I | A | armazenamento que falha, simulado | executar | SOURCE_UNAVAILABLE, 5 operações | média |
+| TST-COM-12 | REQ-F3-COM-012 | I | A | D03 ×2 | cancelar a primeira | a segunda começa | média |
+| TST-COM-13 | REQ-F3-COM-013 | I | A | D01 ×3 | cancelar com 1 pronto | resultados anteriores | alta |
+| TST-COM-14 | REQ-F3-COM-014 | I | A | D01 ×3, F1 num | fazer falhar cada posição, incluindo a última | os outros 2 disponíveis | alta |
+| TST-COM-15 | REQ-F3-COM-015 | I | A | a.mp4, b.mp4 com F1 | executar | aviso contém "b.mp4" | alta |
+| TST-COM-16 | REQ-F3-COM-016 | E | A | D04 | extrair áudio | código e texto em português | alta |
+| TST-COM-17 | REQ-F3-COM-017 | E | A | D02 ×3 | registar os valores mostrados | nunca descem, terminam em 100% | alta |
+| TST-COM-18 | REQ-F3-COM-018 | I | A | D01 ×2 | executar cada ferramenta | SHA-256 igual | alta |
+| TST-COM-19 | REQ-F3-COM-019 | I | A | clip.mov, clip.webm | converter para MP4 e descarregar | clip.mp4 e clip-2.mp4 | alta |
+| TST-COM-20 | REQ-F3-COM-020 | I | A | D01 ×2 | pré-visualizar o segundo | 3 s, só esse vídeo, com brilho | média |
+| TST-COM-21 | REQ-F3-COM-021 | I | A | D03 | 2 pedidos seguidos e 2 ao mesmo tempo | 1 aceite, os outros PROJECT_BUSY | alta |
+| TST-COM-22 | REQ-F3-COM-022 | I | A | D01 com F1 | procurar o identificador no registo | vídeo e causa | média |
+| TST-COM-23 | REQ-F3-COM-023 | I | A | Premium com 5 operações feitas | pedir 3 | aceite | alta |
+| TST-COM-24 | REQ-F3-COM-024 | N | A | 2 vídeos, 100 MB no total | 20 pedidos | 19 em ≤ 2 s | média |
+| TST-COM-25 | REQ-F3-COM-025 | N | A | D03 | registar as horas de chegada ao browser | intervalo ≤ 5 s | média |
+| TST-COM-26 | REQ-F3-COM-026 | N | A | D03 | 10 cancelamentos a cerca de 50% | 0 processos e 0 temporários em ≤ 5 s | média |
+| TST-COM-27 | REQ-F3-COM-027 | N | A | D03 | terminar o worker à força 2 vezes | PROCESSING_INTERRUPTED, quota devolvida | média |
+| TST-COM-28 | REQ-F3-COM-028 | N | A | 5 falhas provocadas | ler as mensagens no browser | 0 dados internos | alta |
+| TST-COM-29 | REQ-F3-COM-029 | N | A | D02 ×2 | mudar o limite para 30 s e juntar | LIMIT_EXCEEDED | alta |
+| TST-COM-30 | REQ-F3-COM-030 | R | A | testes da base | correr antes e depois | 0 a falhar | alta |
+| TST-COM-31 | REQ-F3-COM-031 | I | A | cadeia simulada | guardar o conjunto e lê-lo | sem `order` nem `imgId` | média |
+| TST-COM-32 | REQ-F3-COM-032 | I | A | cadeias simuladas | guardar com e sem ferramentas suficientes | 2 ferramentas; PRESET_TOO_SMALL | média |
+| TST-COM-33 | REQ-F3-COM-033 | E | A | D01 ×2, A1 | guardar o conjunto | aviso com o nome da ferramenta | média |
+| TST-COM-34 | REQ-F3-COM-034 | I | A | D01 ×2 noutro projeto | aplicar o conjunto | lista com os 2 vídeos | média |
+| TST-COM-35 | REQ-F3-COM-035 | I | A | projeto com 1 vídeo | aplicar um conjunto com juntar | INSUFFICIENT_INPUTS, ferramentas iguais | média |
+| TST-COM-36 | REQ-F3-COM-036 | I | A | I1, ferramenta parada, prazo de 1 min | esperar 1 min | PROCESSING_TIMEOUT, nova execução aceite | alta |
+| TST-COM-37 | REQ-F3-COM-037 | I | A | worker simulado, relógio simulado | 2 de 3 respondem e o prazo passa | 2 resultados, 3 operações | alta |
+| TST-COM-38 | REQ-F3-COM-038 | I | A | D01 ×2 | cancelar depois do fim e no instante final | RUN_FINISHED, quota igual | alta |
+| TST-COM-39 | REQ-F3-COM-039 | E | A | D01 ×3, F1 em 2 | executar | 1 aviso com 2 nomes | média |
+| TST-COM-40 | REQ-F3-COM-040 | I | A | D03 ×2 | retirar, mudar, reordenar, limpar e aplicar um conjunto a meio | cancelada e 5 operações em cada caso | alta |
+| TST-COM-41 | REQ-F3-COM-041 | I | A | D03 ×2, D01 | eliminar V2; carregar V3 | cancela; não cancela | média |
+| TST-COM-42 | REQ-F3-COM-042 | I | A | I3 | borda | PROCESSING_FAILED antes de 30 min | alta |
+| TST-COM-43 | REQ-F3-COM-043 | I | A | 2 imagens, ferramenta de IA simulada | falhar uma e repetir | 3 operações, repetir não debita | média |
+| TST-COM-44 | REQ-F3-COM-044 | U | A | — | validar os três pedidos | INVALID_PARAMETERS nos três | alta |
+| TST-COM-45 | REQ-F3-COM-045 | U | A | cadeia simulada | acrescentar a segunda de cada | INVALID_CHAIN nos dois | média |
+| TST-COM-46 | REQ-F3-COM-046 | N | A | tarefa simulada de 40 min | deixar terminar | 1 entrega | média |
+| TST-COM-47 | REQ-F3-COM-047 | N | A | D02 ×3 | reiniciar `projects` em 3 momentos | 3 resultados, 1 débito | média |
+| TST-COM-48 | REQ-F3-COM-048 | N | A | D03 ×4 | 3 medições com 1 e com 2 workers | ≤ 70% do tempo | média |
+| TST-COM-49 | REQ-F3-COM-049 | N | M | todos os erros do catálogo | rever ecrãs e textos | 0 textos novos em inglês | média |
+| TST-COM-50 | REQ-F3-COM-050 | N | A | worker em espera | suspender o processo 5 vezes | "unhealthy" em ≤ 60 s | média |
+| TST-COM-51 | REQ-F3-COM-051 | I | A | D16 | carregar em Free, aplicar brilho, comparar a resolução e um fotograma com o que o ffmpeg extrai já rodado | 1080×1920, imagem igual à de referência, só mais clara | alta |
+
+## 4. Limites: abaixo, exato e acima
+
+| Limite | Abaixo | Exato | Acima | Teste |
+| --- | --- | --- | --- | --- |
+| L1 Duração por vídeo, Free | 59,9 s: aceite | 60 s: aceite | 60,1 s: rejeitado no carregamento | TST-COM-30 |
+| L2 Tamanho por vídeo, Free | 99 MB: aceite | 100 MB: aceite | 100 MB + 1 byte: rejeitado no carregamento | TST-COM-30 |
+| L3 Resolução, Free | 1280×720: aceite | 1920×1080: aceite | 1922×1080: rejeitada no carregamento | TST-COM-30 |
+| L3 Resolução de um vídeo com rotação de 90°, Free | 1280×720: aceite | 1920×1080, visto em 1080×1920: aceite | 1922×1080: rejeitada no carregamento | TST-COM-51 |
+| L4 Duração da junção, Free | 59,9 s: aceite | 60 s, e 60,1 s pela tolerância: aceite | 60,2 s: LIMIT_EXCEEDED | TST-MERGE-15 |
+| L4 Duração da junção, Premium | 599 s: aceite | 600 s: aceite | 601 s: LIMIT_EXCEEDED | TST-MERGE-15 |
+| L5 Tamanho da junção, Free | 99 MB: aceite | 100 MB: aceite | 100 MB + 1 byte: LIMIT_EXCEEDED | TST-MERGE-16 |
+| L5 Tamanho da junção, Premium | 1023 MB: aceite | 1024 MB: aceite | 1024 MB + 1 byte: LIMIT_EXCEEDED | TST-MERGE-16 |
+| L6 Vídeos a juntar | 1: INSUFFICIENT_INPUTS | 2: aceite | 3: aceite | TST-MERGE-14 |
+| L8 Áudio | 49 MB: aceite | 50 MB: aceite | 50 MB + 1 byte e 51 MB: LIMIT_EXCEEDED | TST-AUDIO-11 |
+| L10 Operações, com 5 disponíveis | 4: aceite | 5: aceite | 6: QUOTA_EXCEEDED | TST-COM-07 |
+| L12 Tentativas | 1 interrupção: termina na segunda | 2 interrupções: PROCESSING_INTERRUPTED | não há terceira | TST-COM-27 |
+| L13 Expiração, só imagens | 29 min: em curso | 30 min: expira | 31 min: já expirou | TST-COM-36 |
+| L13 Expiração, com vídeos | 359 min: em curso | 360 min: expira | 361 min: já expirou | TST-COM-36 |
+| L14 Tempo de uma tarefa | 2 h 55 min: 1 entrega | não se testa, porque o RabbitMQ verifica por intervalos | 3 h 10 min: segunda entrega | TST-COM-46 |
+| L15 Espaço, 198,9 MiB estimados | 198 MiB: INSUFFICIENT_STORAGE | valor calculado ao byte: aceite | 199 MiB: aceite | TST-MERGE-26 |
+| L20 Ferramentas num conjunto | 1: PRESET_TOO_SMALL | 2: aceite | 3: aceite | TST-COM-32 |
+
+- L1 a L3, L18 e L19 já existem na base. Repetem-se para detetar regressões.
+- L13 usa um relógio simulado, exceto uma vez com o prazo configurado para 1 min.
+- L14 só se mede ao valor inteiro uma vez, antes da entrega, por causa do tempo.
+
+## 5. Testes não funcionais
+
+Antes de cada medição regista-se a máquina: modelo, processador, memória, sistema, e o que o Docker pode usar. Sem este registo a medição não conta. Os alvos e as condições completas estão nas tabelas "Alvos MVP" dos requisitos.
+
+| Teste | Como se mede | Repetições | Cumprido quando |
+| --- | --- | --- | --- |
+| TST-MERGE-24, TST-AUDIO-24, TST-CONVERT-22, TST-CONVERT-23 | Diferença entre a hora de início e a de fim no registo da execução, sem a espera na fila | 20 seguidas, depois de 1 de aquecimento que não conta | 19 das 20 dentro do alvo |
+| TST-MERGE-25 | Memória do contentor `video_tool`, lida uma vez por segundo | 3 junções | O pico das 3 é ≤ 2 GB |
+| TST-MERGE-27, TST-AUDIO-27 | Instante do clarão e do apito no ficheiro produzido | 6 pontos; no áudio, MP3 e M4A | Todos ≤ 100 ms |
+| TST-MERGE-26 | Área de trabalho com tamanho fixo; espaço máximo ocupado | 3 valores de espaço livre | Rejeita abaixo, aceita no valor e acima |
+| TST-AUDIO-25, TST-CONVERT-24 | Ver e ouvir do início ao fim, com as versões dos browsers registadas | 1 por ficheiro e por browser | Todos reproduzem |
+| TST-AUDIO-26 | Pedidos diretos ao ficheiro | 3 utilizadores sem acesso | 0 respostas com o ficheiro |
+| TST-CONVERT-25 | Descodificar tudo com ffmpeg e contar os erros | 9 conversões, mais 9 sem som | 0 erros |
+| TST-CONVERT-26 | Diferença entre o tamanho mostrado e o do ficheiro | 10 vídeos | 8 com erro ≤ 30% |
+| TST-MERGE-28 | Manual, sem rato | 2 browsers | Todas as posições se alcançam |
+| TST-COM-24 | Tempo do pedido à resposta, no browser | 20 pedidos, um de cada vez | 19 em ≤ 2 s |
+| TST-COM-25 | Hora de chegada de cada atualização ao browser | 1 com 60 s; 1 com 600 s em Premium | Maior intervalo ≤ 5 s |
+| TST-COM-26 | Do pedido até não haver processo ffmpeg nem temporários | 10 cancelamentos | Todos em ≤ 5 s |
+| TST-COM-27 | Terminar o contentor à força a cerca de 50% | 2 interrupções, 3 vezes | Máximo de 2 tentativas e quota devolvida |
+| TST-COM-28 | Procurar caminhos, comandos e nomes de serviços nas mensagens | 5 falhas | 0 ocorrências |
+| TST-COM-29 | Mudar a variável, reiniciar e repetir | 2 perfis, 3 limites | O novo valor aplica-se sem mudar o código |
+| TST-COM-46 | Contar as entregas da tarefa no RabbitMQ | 1 | 1 entrega |
+| TST-COM-47 | Reiniciar `projects` e ver resultados e quota | 5 reinícios | 3 resultados e 1 débito em todos |
+| TST-COM-48 | Tempo total com 1 e com 2 workers | 3 de cada | Mediana com 2 ≤ 70% da mediana com 1 |
+| TST-COM-49 | Revisão manual dos ecrãs e do ficheiro de textos | 1 | 0 textos novos em inglês |
+| TST-COM-50 | Tempo até o Docker mudar o estado do contentor | 5 | Todos em ≤ 60 s |
+
+Se um alvo falhar, regista-se o valor medido. Mudar o alvo é uma decisão minha, justificada no requisito, e nunca se faz só para o teste passar.
+
+## 6. Rastreabilidade
+
+Requisito → caso de uso → componente → decisão → teste. "Comum" quer dizer que o requisito vale para os três casos de uso.
+
+| Requisito | Caso de uso | Componentes | Decisão | Teste | Resultado |
+| --- | --- | --- | --- | --- | --- |
+| REQ-F3-MERGE-001 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-01 | por executar |
+| REQ-F3-MERGE-002 | UC-F3-01 | Interface, Regras das ferramentas | DA-10 | TST-MERGE-02 | por executar |
+| REQ-F3-MERGE-003 | UC-F3-01 | Interface, Regras das ferramentas | DA-10 | TST-MERGE-03 | por executar |
+| REQ-F3-MERGE-004 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-04 | por executar |
+| REQ-F3-MERGE-005 | UC-F3-01 | Regras das ferramentas, Interface | DA-10 | TST-MERGE-05 | por executar |
+| REQ-F3-MERGE-006 | UC-F3-01 | Interface, Regras das ferramentas | DA-10 | TST-MERGE-06 | por executar |
+| REQ-F3-MERGE-007 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-07 | por executar |
+| REQ-F3-MERGE-008 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-08 | por executar |
+| REQ-F3-MERGE-009 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-09 | por executar |
+| REQ-F3-MERGE-010 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-10 | por executar |
+| REQ-F3-MERGE-011 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-11 | por executar |
+| REQ-F3-MERGE-012 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-12 | por executar |
+| REQ-F3-MERGE-013 | UC-F3-01 | Módulo juntar, Gestor de execuções | DA-03 | TST-MERGE-13 | por executar |
+| REQ-F3-MERGE-014 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-14 | por executar |
+| REQ-F3-MERGE-015 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-15 | por executar |
+| REQ-F3-MERGE-016 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-16 | por executar |
+| REQ-F3-MERGE-017 | UC-F3-01 | Gestor de execuções | DA-03 | TST-MERGE-17 | por executar |
+| REQ-F3-MERGE-018 | UC-F3-01 | Gestor de execuções | DA-03 | TST-MERGE-18 | por executar |
+| REQ-F3-MERGE-019 | UC-F3-01 | Gestor de execuções | DA-03 | TST-MERGE-19 | por executar |
+| REQ-F3-MERGE-020 | UC-F3-01 | Gestor de execuções, Quota | DA-03 | TST-MERGE-20 | por executar |
+| REQ-F3-MERGE-021 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-21 | por executar |
+| REQ-F3-MERGE-022 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-22 | por executar |
+| REQ-F3-MERGE-023 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-23 | por executar |
+| REQ-F3-MERGE-024 | UC-F3-01 | Módulo juntar, Worker | DA-03 | TST-MERGE-24 | por executar |
+| REQ-F3-MERGE-025 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-25 | por executar |
+| REQ-F3-MERGE-026 | UC-F3-01 | Regras das ferramentas, Configuração | DA-04 | TST-MERGE-26 | por executar |
+| REQ-F3-MERGE-027 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-27 | por executar |
+| REQ-F3-MERGE-028 | UC-F3-01 | Interface | DA-10 | TST-MERGE-28 | por executar |
+| REQ-F3-MERGE-029 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-29 | por executar |
+| REQ-F3-MERGE-030 | UC-F3-01 | Gestor de execuções | DA-10 | TST-MERGE-30 | por executar |
+| REQ-F3-AUDIO-001 | UC-F3-02 | Interface | DA-05 | TST-AUDIO-01 | por executar |
+| REQ-F3-AUDIO-002 | UC-F3-02 | Regras das ferramentas, Módulo áudio | DA-10 | TST-AUDIO-02 | por executar |
+| REQ-F3-AUDIO-003 | UC-F3-02 | Interface | DA-10 | TST-AUDIO-03 | por executar |
+| REQ-F3-AUDIO-004 | UC-F3-02 | Módulo áudio | DA-05 | TST-AUDIO-04 | por executar |
+| REQ-F3-AUDIO-005 | UC-F3-02 | Módulo áudio | DA-04 | TST-AUDIO-05 | por executar |
+| REQ-F3-AUDIO-006 | UC-F3-02 | Módulo áudio | DA-04 | TST-AUDIO-06 | por executar |
+| REQ-F3-AUDIO-007 | UC-F3-02 | Módulo áudio | DA-04 | TST-AUDIO-07 | por executar |
+| REQ-F3-AUDIO-008 | UC-F3-02 | Regras das ferramentas | DA-10 | TST-AUDIO-08 | por executar |
+| REQ-F3-AUDIO-009 | UC-F3-02 | Rotas, Armazenamento | DA-09 | TST-AUDIO-09 | por executar |
+| REQ-F3-AUDIO-010 | UC-F3-02 | Rotas | DA-09 | TST-AUDIO-10 | por executar |
+| REQ-F3-AUDIO-011 | UC-F3-02 | Rotas, Configuração | DA-09 | TST-AUDIO-11 | por executar |
+| REQ-F3-AUDIO-012 | UC-F3-02 | Módulo áudio | DA-05 | TST-AUDIO-12 | por executar |
+| REQ-F3-AUDIO-013 | UC-F3-02 | Módulo áudio | DA-05 | TST-AUDIO-13 | por executar |
+| REQ-F3-AUDIO-014 | UC-F3-02 | Módulo áudio | DA-05 | TST-AUDIO-14 | por executar |
+| REQ-F3-AUDIO-015 | UC-F3-02 | Módulo áudio, Módulo juntar | DA-03 | TST-AUDIO-15 | por executar |
+| REQ-F3-AUDIO-016 | UC-F3-02 | Regras das ferramentas | DA-10 | TST-AUDIO-16 | por executar |
+| REQ-F3-AUDIO-017 | UC-F3-02 | Módulo áudio | DA-05 | TST-AUDIO-17 | por executar |
+| REQ-F3-AUDIO-018 | UC-F3-02 | Módulo áudio | DA-05 | TST-AUDIO-18 | por executar |
+| REQ-F3-AUDIO-019 | UC-F3-02 | Módulo áudio, Gestor de execuções | DA-05 | TST-AUDIO-19 | por executar |
+| REQ-F3-AUDIO-020 | UC-F3-02 | Interface, Rotas | DA-09 | TST-AUDIO-20 | por executar |
+| REQ-F3-AUDIO-021 | UC-F3-02 | Regras das ferramentas | DA-10 | TST-AUDIO-21 | por executar |
+| REQ-F3-AUDIO-022 | UC-F3-02 | Regras das ferramentas | DA-10 | TST-AUDIO-22 | por executar |
+| REQ-F3-AUDIO-023 | UC-F3-02 | Regras das ferramentas | DA-10 | TST-AUDIO-23 | por executar |
+| REQ-F3-AUDIO-024 | UC-F3-02 | Módulo áudio | DA-04 | TST-AUDIO-24 | por executar |
+| REQ-F3-AUDIO-025 | UC-F3-02 | Módulo áudio | DA-05 | TST-AUDIO-25 | por executar |
+| REQ-F3-AUDIO-026 | UC-F3-02 | Rotas, Armazenamento | DA-09 | TST-AUDIO-26 | por executar |
+| REQ-F3-AUDIO-027 | UC-F3-02 | Módulo áudio | DA-05 | TST-AUDIO-27 | por executar |
+| REQ-F3-AUDIO-028 | UC-F3-02 | Armazenamento, Rotas | DA-09 | TST-AUDIO-28 | por executar |
+| REQ-F3-AUDIO-029 | UC-F3-02 | Gestor de execuções, Armazenamento | DA-09 | TST-AUDIO-29 | por executar |
+| REQ-F3-AUDIO-030 | UC-F3-02 | Regras das ferramentas, Interface | DA-10 | TST-AUDIO-30 | por executar |
+| REQ-F3-AUDIO-031 | UC-F3-02 | Regras das ferramentas | DA-10 | TST-AUDIO-31 | por executar |
+| REQ-F3-CONVERT-001 | UC-F3-03 | Interface | DA-05 | TST-CONVERT-01 | por executar |
+| REQ-F3-CONVERT-002 | UC-F3-03 | Interface | DA-10 | TST-CONVERT-02 | por executar |
+| REQ-F3-CONVERT-003 | UC-F3-03 | Módulo conversão | DA-04 | TST-CONVERT-03 | por executar |
+| REQ-F3-CONVERT-004 | UC-F3-03 | Interface | DA-10 | TST-CONVERT-04 | por executar |
+| REQ-F3-CONVERT-005 | UC-F3-03 | Interface | DA-10 | TST-CONVERT-05 | por executar |
+| REQ-F3-CONVERT-006 | UC-F3-03 | Interface | DA-10 | TST-CONVERT-06 | por executar |
+| REQ-F3-CONVERT-007 | UC-F3-03 | Módulo conversão | DA-05 | TST-CONVERT-07 | por executar |
+| REQ-F3-CONVERT-008 | UC-F3-03 | Módulo conversão | DA-04 | TST-CONVERT-08 | por executar |
+| REQ-F3-CONVERT-009 | UC-F3-03 | Módulo conversão | DA-04 | TST-CONVERT-09 | por executar |
+| REQ-F3-CONVERT-010 | UC-F3-03 | Interface, Módulo conversão | DA-05 | TST-CONVERT-10 | por executar |
+| REQ-F3-CONVERT-011 | UC-F3-03 | Rotas, Interface | DA-10 | TST-CONVERT-11 | por executar |
+| REQ-F3-CONVERT-012 | UC-F3-03 | Gestor de execuções, Módulo conversão | DA-05 | TST-CONVERT-12 | por executar |
+| REQ-F3-CONVERT-013 | UC-F3-03 | Conversor de imagens, Gestor de execuções | DA-06 | TST-CONVERT-13 | por executar |
+| REQ-F3-CONVERT-014 | UC-F3-03 | Regras das ferramentas | DA-10 | TST-CONVERT-14 | por executar |
+| REQ-F3-CONVERT-015 | UC-F3-03 | Regras das ferramentas | DA-10 | TST-CONVERT-15 | por executar |
+| REQ-F3-CONVERT-016 | UC-F3-03 | Módulo conversão | DA-05 | TST-CONVERT-16 | por executar |
+| REQ-F3-CONVERT-017 | UC-F3-03 | Módulo conversão | DA-04 | TST-CONVERT-17 | por executar |
+| REQ-F3-CONVERT-018 | UC-F3-03 | Regras das ferramentas | DA-10 | TST-CONVERT-18 | por executar |
+| REQ-F3-CONVERT-019 | UC-F3-03 | Conversor de imagens | DA-06 | TST-CONVERT-19 | por executar |
+| REQ-F3-CONVERT-020 | UC-F3-03 | Conversor de imagens | DA-06 | TST-CONVERT-20 | por executar |
+| REQ-F3-CONVERT-021 | UC-F3-03 | Regras das ferramentas, Conversor de imagens | DA-06 | TST-CONVERT-21 | por executar |
+| REQ-F3-CONVERT-022 | UC-F3-03 | Módulo conversão | DA-04 | TST-CONVERT-22 | por executar |
+| REQ-F3-CONVERT-023 | UC-F3-03 | Módulo conversão | DA-04 | TST-CONVERT-23 | por executar |
+| REQ-F3-CONVERT-024 | UC-F3-03 | Interface, Módulo conversão | DA-05 | TST-CONVERT-24 | por executar |
+| REQ-F3-CONVERT-025 | UC-F3-03 | Módulo conversão | DA-04 | TST-CONVERT-25 | por executar |
+| REQ-F3-CONVERT-026 | UC-F3-03 | Interface | DA-10 | TST-CONVERT-26 | por executar |
+| REQ-F3-CONVERT-027 | UC-F3-03 | Módulo conversão, Worker | DA-04 | TST-CONVERT-27 | por executar |
+| REQ-F3-COM-001 | Comum | Rotas | DA-10 | TST-COM-01 | por executar |
+| REQ-F3-COM-002 | Comum | Rotas | DA-10 | TST-COM-02 | por executar |
+| REQ-F3-COM-003 | Comum | Regras das ferramentas | DA-03 | TST-COM-03 | por executar |
+| REQ-F3-COM-004 | Comum | Regras das ferramentas | DA-10 | TST-COM-04 | por executar |
+| REQ-F3-COM-005 | Comum | Regras das ferramentas, Quota | DA-02 | TST-COM-05 | por executar |
+| REQ-F3-COM-006 | Comum | Interface | DA-02 | TST-COM-06 | por executar |
+| REQ-F3-COM-007 | Comum | Quota, Gestor de execuções | DA-02 | TST-COM-07 | por executar |
+| REQ-F3-COM-008 | Comum | Gestor de execuções, Quota | DA-02 | TST-COM-08 | por executar |
+| REQ-F3-COM-009 | Comum | Gestor de execuções, Quota | DA-02 | TST-COM-09 | por executar |
+| REQ-F3-COM-010 | Comum | Gestor de execuções, Quota | DA-02 | TST-COM-10 | por executar |
+| REQ-F3-COM-011 | Comum | Gestor de execuções | DA-02 | TST-COM-11 | por executar |
+| REQ-F3-COM-012 | Comum | Worker, Gestor de execuções | DA-07 | TST-COM-12 | por executar |
+| REQ-F3-COM-013 | Comum | Gestor de execuções | DA-02 | TST-COM-13 | por executar |
+| REQ-F3-COM-014 | Comum | Gestor de execuções | DA-02 | TST-COM-14 | por executar |
+| REQ-F3-COM-015 | Comum | Gestor de execuções, Avisos | DA-02 | TST-COM-15 | por executar |
+| REQ-F3-COM-016 | Comum | Interface, Worker | DA-10 | TST-COM-16 | por executar |
+| REQ-F3-COM-017 | Comum | Interface, Avisos | DA-02 | TST-COM-17 | por executar |
+| REQ-F3-COM-018 | Comum | Worker, Armazenamento | DA-01 | TST-COM-18 | por executar |
+| REQ-F3-COM-019 | Comum | Gestor de execuções | DA-02 | TST-COM-19 | por executar |
+| REQ-F3-COM-020 | Comum | Worker, Rotas | DA-01 | TST-COM-20 | por executar |
+| REQ-F3-COM-021 | Comum | Gestor de execuções | DA-02 | TST-COM-21 | por executar |
+| REQ-F3-COM-022 | Comum | Gestor de execuções | DA-02 | TST-COM-22 | por executar |
+| REQ-F3-COM-023 | Comum | Quota | DA-02 | TST-COM-23 | por executar |
+| REQ-F3-COM-024 | Comum | Rotas, Gestor de execuções | DA-02 | TST-COM-24 | por executar |
+| REQ-F3-COM-025 | Comum | Worker, Avisos | DA-08 | TST-COM-25 | por executar |
+| REQ-F3-COM-026 | Comum | Worker, Gestor de execuções | DA-07 | TST-COM-26 | por executar |
+| REQ-F3-COM-027 | Comum | Worker, Gestor de execuções | DA-07 | TST-COM-27 | por executar |
+| REQ-F3-COM-028 | Comum | Gestor de execuções, Avisos | DA-10 | TST-COM-28 | por executar |
+| REQ-F3-COM-029 | Comum | Configuração, Regras das ferramentas | DA-10 | TST-COM-29 | por executar |
+| REQ-F3-COM-030 | Comum | Worker, Rotas | DA-01 | TST-COM-30 | por executar |
+| REQ-F3-COM-031 | Comum | Conjuntos | DA-10 | TST-COM-31 | por executar |
+| REQ-F3-COM-032 | UC-F3-02 | Conjuntos | DA-10 | TST-COM-32 | por executar |
+| REQ-F3-COM-033 | UC-F3-02 | Interface, Conjuntos | DA-10 | TST-COM-33 | por executar |
+| REQ-F3-COM-034 | UC-F3-01, UC-F3-02 | Regras das ferramentas | DA-10 | TST-COM-34 | por executar |
+| REQ-F3-COM-035 | UC-F3-01, UC-F3-02 | Regras das ferramentas | DA-10 | TST-COM-35 | por executar |
+| REQ-F3-COM-036 | Comum | Gestor de execuções, Configuração | DA-08 | TST-COM-36 | por executar |
+| REQ-F3-COM-037 | UC-F3-02, UC-F3-03 | Gestor de execuções | DA-02 | TST-COM-37 | por executar |
+| REQ-F3-COM-038 | Comum | Gestor de execuções | DA-02 | TST-COM-38 | por executar |
+| REQ-F3-COM-039 | Comum | Interface, Avisos | DA-02 | TST-COM-39 | por executar |
+| REQ-F3-COM-040 | Comum | Gestor de execuções, Rotas | DA-02 | TST-COM-40 | por executar |
+| REQ-F3-COM-041 | UC-F3-01 | Gestor de execuções, Rotas | DA-02 | TST-COM-41 | por executar |
+| REQ-F3-COM-042 | Comum | Ferramentas de imagem | DA-08 | TST-COM-42 | por executar |
+| REQ-F3-COM-043 | UC-F3-03 | Gestor de execuções | DA-02 | TST-COM-43 | por executar |
+| REQ-F3-COM-044 | Comum | Regras das ferramentas | DA-10 | TST-COM-44 | por executar |
+| REQ-F3-COM-045 | UC-F3-01, UC-F3-03 | Regras das ferramentas | DA-10 | TST-COM-45 | por executar |
+| REQ-F3-COM-046 | Comum | Fila, Worker | DA-08 | TST-COM-46 | por executar |
+| REQ-F3-COM-047 | Comum | Gestor de execuções | DA-02 | TST-COM-47 | por executar |
+| REQ-F3-COM-048 | Comum | Configuração, Worker | DA-01 | TST-COM-48 | por executar |
+| REQ-F3-COM-049 | Comum | Interface | DA-10 | TST-COM-49 | por executar |
+| REQ-F3-COM-050 | Comum | Worker, Configuração | DA-01 | TST-COM-50 | por executar |
+| REQ-F3-COM-051 | Comum | Worker, Rotas | DA-01 | TST-COM-51 | por executar |

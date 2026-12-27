@@ -1,0 +1,18 @@
+@startsalt ecra-juntar
+{+
+  <b>Juntar vídeos
+  O vídeo final segue a ordem da lista.
+  ==
+  {#
+    . | Vídeo | Duração | Ajustes | Ordem
+    [X] | 1. praia.mp4 | 20 s | . | [Subir] | [Descer]
+    [X] | 2. festa.mov | 30 s | 1920×1080 com barras, 30 fps | [Subir] | [Descer]
+    [ ] | jantar.webm | 10 s | fica separado | . | .
+  }
+  --
+  Duração total: 50 s de 60 s
+  Tamanho total: 72 MB de 100 MB
+  ==
+  { [Cancelar] | [Guardar] }
+}
+@endsalt

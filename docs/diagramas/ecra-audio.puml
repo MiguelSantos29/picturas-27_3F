@@ -1,0 +1,20 @@
+@startsalt ecra-audio
+{+
+  <b>Gerir áudio
+  ==
+  {
+    Modo | { (X) Remover | () Substituir | () Extrair M4A }
+    Aplicar a | ^Todos os vídeos^
+    . | <i>Todos os vídeos, um vídeo ou o vídeo final
+  }
+  --
+  <i>Só no modo substituir
+  {
+    Ficheiro (MP3 ou M4A, até 50 MB) | "musica.mp3        " | [Escolher]
+  }
+  --
+  Sem som: jantar.webm
+  ==
+  { [Pré-visualizar] | [Cancelar] | [Guardar] }
+}
+@endsalt

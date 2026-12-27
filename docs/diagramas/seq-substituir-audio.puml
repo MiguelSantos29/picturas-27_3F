@@ -1,0 +1,30 @@
+@startuml seq-substituir-audio
+!include estilo.iuml
+title Substituir o áudio do vídeo final
+actor Utilizador as U
+participant frontend as F $ALTERADO
+participant projects as P $ALTERADO
+participant img_storage as I $ALTERADO
+queue video_queue as Q $EXISTE
+participant video_tool as W $ALTERADO
+U -> F : escolher musica.mp3
+F -> P : carregar o áudio
+P -> P : validar conteúdo e tamanho
+P -> I : guardar no espaço "audio"
+P --> F : identificador do áudio
+U -> F : alvo "vídeo final", guardar
+F -> P : acrescentar a ferramenta
+U -> F : Aplicar
+F -> P : pedir execução
+P -> P : validar, debitar e copiar o áudio\npara a pasta da execução
+P -> Q : efeitos de cada vídeo
+Q -> W : uma tarefa por vídeo
+W --> P : todos prontos
+P -> Q : juntar com o novo áudio
+Q -> W : tarefa final
+W -> W : juntar a imagem
+W -> W : pôr o áudio: silêncio se for curto,\ncorte se for longo
+W --> P : vídeo final pronto
+P --> F : fim da execução
+F --> U : vídeo final com a nova música
+@enduml

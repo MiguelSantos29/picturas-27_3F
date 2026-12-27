@@ -1,0 +1,155 @@
+# F3 — Modelos
+
+Vocabulário e diagramas das três ferramentas da fase 3. Os diagramas descrevem **o que se vai fazer** a partir do repositório oficial (`main`, commit `32d37e6`). Nada está implementado.
+
+Os diagramas estão em `docs/diagramas/`: o ficheiro `.puml` é a fonte e o `.svg` é a imagem gerada. Cores: cinzento já existe, azul-claro é alterado, azul é novo.
+
+## 1. Glossário
+
+| Termo | Significado |
+| --- | --- |
+| *Projeto* | Conjunto de ficheiros de um utilizador e das ferramentas a aplicar-lhes. |
+| *Ficheiro* | Imagem ou vídeo carregado no projeto. |
+| *Original* | O ficheiro tal como foi carregado. Nunca é alterado. |
+| *Ferramenta* | Passo configurado no projeto. Pode ser um efeito ou uma ferramenta F3. |
+| *Efeito* | Ferramenta que já existe na base e se aplica a cada ficheiro: brilho, recorte temporal, legendas, etc. |
+| *Ferramenta F3* | Juntar, gerir áudio (remover, substituir, extrair) ou converter. |
+| *Alvo* | A que se aplica a ferramenta de áudio: todos os vídeos, um vídeo ou o vídeo final. |
+| *Lista* | Os vídeos a juntar, por ordem. Um vídeo *retirado* é um vídeo do projeto fora da lista. |
+| *Vídeo final* | O vídeo que resulta da junção. |
+| *Áudio de substituição* | O ficheiro MP3 ou M4A que o utilizador carrega para trocar o som. |
+| *Execução* | Um pedido de processamento de todo o projeto. |
+| *Execução em curso* | Execução que ainda não chegou a um estado final. |
+| *Tarefa* | Parte de uma execução entregue a um worker, por exemplo os efeitos de um vídeo. |
+| *Resultado* | Ficheiro produzido por uma execução e disponível para o utilizador. |
+| *Falha parcial* | Execução em que uns ficheiros falham e outros têm resultado. |
+| *Expiração* | Fim automático de uma execução sem atividade. |
+| *Operação* | Unidade da quota diária. |
+| *Quota* | Operações que um utilizador Free pode gastar por dia. |
+| *Débito* e *devolução* | Retirar operações da quota no início e repô-las numa falha ou num cancelamento. |
+| *Conjunto de ferramentas* | Ferramentas guardadas para usar noutro projeto. Na base chama-se *preset*. |
+| *Predefinição* | Só Web ou Mobile: preenche o formato e a qualidade da conversão. |
+| *Cópia sem recodificar* | Mudar o formato do ficheiro sem voltar a comprimir a imagem ou o som. |
+| *Cópia para o leitor* | Versão MP4 de um resultado MOV, só para ver no browser. |
+| *Worker* | Uma réplica do serviço `video_tool`, que processa vídeos. |
+| *Free, Premium, anónimo* | Os três perfis da base. |
+
+## 2. Casos de uso
+
+**Para que serve:** mostra quem usa as ferramentas novas e que casos da base mudam.
+
+![Casos de uso](diagramas/casos-de-uso.svg)
+
+- Os três casos novos são objetivos do utilizador. Os passos de cada um estão nos ficheiros `UC-F3-*`, porque um caso de uso não se decompõe em passos (slide 6, p. 31).
+- *Registado* junta Free e Premium. As ações são as mesmas; mudam os limites e a quota.
+- O anónimo só converte imagens (REQ-F3-COM-001, REQ-F3-CONVERT-019).
+- Quem recebe um projeto partilhado precisa de permissão de edição para o alterar ou executar (REQ-F3-COM-002).
+
+| Caso da base | O que muda | Requisitos |
+| --- | --- | --- |
+| Executar as ferramentas do projeto | Uma execução de cada vez, falhas por ficheiro, expiração | REQ-F3-COM-014, REQ-F3-COM-021, REQ-F3-COM-036 |
+| Cancelar a execução | Para o processamento e devolve tudo a quem pagou | REQ-F3-COM-008, REQ-F3-COM-009, REQ-F3-COM-012 |
+| Alterar as ferramentas do projeto | Cancela a execução em curso | REQ-F3-COM-040 |
+| Pré-visualizar um ficheiro | Inclui o áudio do vídeo; não inclui juntar nem converter | REQ-F3-COM-020 |
+| Descarregar os resultados | Nomes únicos, M4A e sem a cópia para o leitor | REQ-F3-COM-019, REQ-F3-AUDIO-020, REQ-F3-CONVERT-011 |
+| Guardar um conjunto de ferramentas | Sem referências a vídeos e sem substituir áudio | REQ-F3-COM-031 a REQ-F3-COM-033 |
+| Aplicar um conjunto de ferramentas | Tudo ou nada, aplicado a todos os vídeos | REQ-F3-COM-034, REQ-F3-COM-035 |
+
+## 3. Modelo de domínio
+
+**Para que serve:** mostra os conceitos do problema e como se relacionam. Não são tabelas nem classes de código.
+
+![Modelo de domínio](diagramas/dominio.svg)
+
+- Uma *execução* pertence a um projeto e a quem a iniciou, que é quem paga (REQ-F3-COM-009).
+- Uma *falha* refere-se a um ficheiro, ou a nenhum quando falha a junção ou o arranque.
+- O *vídeo final* é um resultado que vem de dois ou mais vídeos. Os outros resultados vêm de um só ficheiro.
+- O *áudio de substituição* pertence à ferramenta que o usa. Se ela sai, ele é apagado. Um ficheiro carregado e nunca usado é apagado com o projeto (REQ-F3-AUDIO-028).
+- *Gerir áudio* tem zero ou um ficheiro de áudio, porque só o modo substituir precisa dele.
+- O projeto tem no máximo uma ferramenta juntar e uma converter (REQ-F3-COM-045).
+
+## 4. Estados de uma execução
+
+**Para que serve:** define quando uma execução começa, muda e acaba, e o que acontece à quota em cada caso.
+
+![Estados de uma execução](diagramas/estados-execucao.svg)
+
+| Transição | De → para | Quando acontece | Quota | Requisito ou decisão |
+| --- | --- | --- | --- | --- |
+| T1 | início → A iniciar | Pedido válido e nenhuma execução em curso | — | REQ-F3-COM-021, DA-02 |
+| T2 | A iniciar → A processar | Operações debitadas e tarefas enviadas | Debita | REQ-F3-COM-005, REQ-F3-COM-007 |
+| T3 | A iniciar → Falhada | Um original não se consegue ler ou o arranque não termina | Devolve tudo | REQ-F3-COM-011 |
+| T4 | A iniciar → Cancelada | O utilizador cancela ou altera o projeto | Devolve tudo | REQ-F3-COM-008, REQ-F3-COM-040 |
+| T5 | A processar → A juntar | Todos os vídeos da lista estão prontos | — | REQ-F3-MERGE-013, DA-03 |
+| T6 | A processar → A finalizar | Todos os ficheiros terminaram, sem junção por fazer, e há pelo menos um pronto | — | REQ-F3-COM-014 |
+| T7 | A processar → Falhada | Todos terminaram e nenhum está pronto | Devolve as operações dos vídeos | REQ-F3-COM-010 |
+| T8 | A processar → Cancelada | O utilizador cancela ou altera o projeto | Devolve tudo | REQ-F3-COM-008, REQ-F3-COM-040, REQ-F3-COM-041 |
+| T9 | A juntar → A finalizar | A junção terminou e há pelo menos um resultado pronto | — | REQ-F3-MERGE-017, REQ-F3-MERGE-018 |
+| T10 | A juntar → Falhada | A junção falhou e não há mais resultados | Devolve as operações dos vídeos | REQ-F3-MERGE-019, REQ-F3-MERGE-020 |
+| T11 | A juntar → Cancelada | O utilizador cancela ou altera o projeto | Devolve tudo | REQ-F3-COM-008, REQ-F3-COM-040, REQ-F3-COM-041 |
+| T12 | A finalizar → Concluída | Resultados publicados e nenhuma falha | Fica debitada | REQ-F3-COM-013, DA-02 |
+| T13 | A finalizar → Concluída com falhas | Resultados publicados e pelo menos uma falha (falha parcial) | Devolve as operações dos vídeos que falharam | REQ-F3-COM-010, REQ-F3-COM-014, REQ-F3-COM-039 |
+| T14 | A processar ou A juntar → A finalizar | A execução expira e há ficheiros prontos | Devolve as dos vídeos em falta | REQ-F3-COM-036, REQ-F3-COM-037 |
+| T15 | A processar ou A juntar → Falhada | A execução expira sem ficheiros prontos | Devolve as operações dos vídeos | REQ-F3-COM-036 |
+| T16 | A iniciar → Falhada | O serviço de projetos reinicia durante o arranque | Devolve tudo | REQ-F3-COM-011, REQ-F3-COM-047 |
+| T17 | A processar, A juntar ou A finalizar → o mesmo estado | O serviço de projetos reinicia e retoma a execução | — | REQ-F3-COM-047, DA-02 |
+
+- As transições T14 a T17 não estão no desenho, para ele se ler bem.
+- Só pode existir uma execução nos quatro primeiros estados por projeto. Outro pedido recebe `PROJECT_BUSY`.
+- Em *A finalizar* e nos estados finais, um cancelamento recebe `RUN_FINISHED` (REQ-F3-COM-038).
+- Em *A juntar*, os vídeos retirados e as imagens podem ainda estar a ser processados.
+- As operações de IA das imagens são exceção: uma falha não as devolve (REQ-F3-COM-043).
+
+## 5. Atividades: do pedido ao resultado
+
+**Para que serve:** mostra o caminho completo de um projeto, com os passos opcionais e as imagens.
+
+![Atividades](diagramas/atividades-projeto.svg)
+
+- As imagens e os vídeos seguem em paralelo e só se encontram no fim.
+- A ordem é fixa (REQ-F3-COM-003). Extrair áudio é sempre o último passo, por isso não aparece com juntar nem converter.
+- Se um vídeo da lista falhar, não há junção, mas os vídeos retirados e as imagens continuam.
+
+## 6. Sequências
+
+Para simplificar, os diagramas não mostram o `nginx` nem o `api_gateway`, por onde passam todos os pedidos do browser. Os avisos para o browser passam pelo `ws_gateway`.
+
+### 6.1 Juntar vídeos com sucesso
+
+**Para que serve:** mostra as duas fases da junção (DA-03): dois vídeos com brilho, 3 operações.
+
+![Juntar vídeos com sucesso](diagramas/seq-juntar.svg)
+
+Os efeitos de cada vídeo são tarefas independentes, que vários workers podem dividir. A junção só começa quando todas terminam, e só essa tarefa faz a compressão final.
+
+### 6.2 Falha de um vídeo durante uma junção
+
+**Para que serve:** mostra que não há vídeo final, mas o resto do projeto não se perde.
+
+![Falha durante uma junção](diagramas/seq-juntar-falha.svg)
+
+V3 está fora da lista, por isso mantém o seu resultado e a sua operação. O utilizador vê o nome e o motivo; a causa técnica fica só no registo.
+
+### 6.3 Substituir o áudio do vídeo final
+
+**Para que serve:** mostra o carregamento do áudio e o momento em que é usado.
+
+![Substituir o áudio](diagramas/seq-substituir-audio.svg)
+
+O áudio é validado quando é carregado, antes de gastar quota. A execução trabalha com a sua própria cópia. O áudio entra depois da junção, por isso a música é contínua.
+
+### 6.4 Converter para MOV com cópia para o leitor
+
+**Para que serve:** mostra porque existem dois ficheiros e qual deles o utilizador recebe.
+
+![Converter para MOV](diagramas/seq-converter-mov.svg)
+
+O leitor usa a cópia MP4, porque alguns browsers não reproduzem MOV. O descarregamento entrega só o MOV.
+
+### 6.5 Cancelar
+
+**Para que serve:** mostra que cancelar devolve a quota logo e que o processamento para a seguir.
+
+![Cancelar](diagramas/seq-cancelar.svg)
+
+O utilizador não espera pelo worker. Se a execução já terminou, ou está a finalizar, nada muda.

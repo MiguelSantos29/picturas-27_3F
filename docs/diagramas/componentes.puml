@@ -1,0 +1,58 @@
+@startuml componentes
+!include estilo.iuml
+title Vista de componentes: existentes, alterados e novos
+skinparam componentStyle rectangle
+component "frontend\necrãs, erros em português" as F $ALTERADO
+component "nginx" as N $EXISTE
+component "api_gateway\nrota do áudio" as G $ALTERADO
+component "ws_gateway\nfim da execução" as WS $ALTERADO
+component "users\nquota, conjuntos" as US $ALTERADO
+component "subscriptions" as SU $EXISTE
+component "img_storage\nespaço audio" as IS $ALTERADO
+package "projects" $ALTERADO {
+  component "Rotas e vídeo" as PR $ALTERADO
+  component "Gestor de execuções" as RM $NOVO
+  component "Regras das ferramentas" as RT $NOVO
+}
+queue "rabbitmq\nlimite de 3 h" as MQ $ALTERADO
+package "video_tool" $ALTERADO {
+  component "Efeitos, legendas,\nfotogramas" as EF $EXISTE
+  component "Juntar" as MG $NOVO
+  component "Áudio" as AU $NOVO
+  component "Conversão" as CV $NOVO
+}
+component "Ferramentas de imagem\nrespostas de erro" as IT $ALTERADO
+component "convert_tool\nconverter imagens" as CT $NOVO
+database "SeaweedFS" as S3 $EXISTE
+database "MongoDB" as DB $EXISTE
+folder "image_data" as VOL $EXISTE
+F --> N
+N --> G
+N --> WS
+N --> S3
+G --> PR
+G --> US
+G --> SU
+PR --> RT
+PR --> RM
+RM --> US : débito e devolução
+RM --> DB
+RM --> MQ
+PR --> IS
+IS --> S3
+MQ --> WS : ws_queue
+MQ --> EF : video_queue
+EF -[hidden]- MG
+MQ --> IT : uma fila por ferramenta
+MQ --> CT : convert_queue
+EF --> VOL
+IT --> VOL
+CT --> VOL
+PR --> VOL
+legend right
+  |= Cor |= Significado |
+  |<$EXISTE> | existe, sem alteração |
+  |<$ALTERADO> | existe, alterado |
+  |<$NOVO> | novo |
+endlegend
+@enduml

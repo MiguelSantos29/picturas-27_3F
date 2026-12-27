@@ -6,11 +6,11 @@
 | --- | --- |
 | *ID do Caso de Uso* | UC-F3-02 |
 | *Nome* | Gerir áudio (remover, substituir e extrair) |
-| *Versão* | v1.0 |
+| *Versão* | v1.1 |
 | *Autor* | Miguel Santos (PL2-G4) |
-| *Data* | 2026-12-26 |
+| *Data* | 2026-12-27 |
 | *Origem* | Base: PL2-G4/UC-VID-002 e PL2-G4/REQ-VID-AUDIO-* (remover). Ideias pontuais: PL3-G5/UC-VID-007 e PL3-G5/REQ-VID-AUD-* (substituir e extrair). |
-| *Objetivo* | Permitir ao utilizador remover o som dos vídeos, substituí-lo por um ficheiro de áudio ou extraí-lo para um ficheiro M4A. |
+| *Objetivo* | Permitir ao utilizador remover o som dos vídeos, substituí-lo por um ficheiro de áudio ou extraí-lo para um ficheiro M4A. Termos: glossário em `F3-modelos.md`. |
 | *Âmbito* | Ferramentas e processamento em lote dos projetos do PictuRAS. |
 | *Ator Principal* | Utilizador com perfil *Free* ou *Premium* e permissão de edição no projeto. |
 | *Stakeholders e Interesses* | - *Utilizador*: quer um vídeo sem som, com outra música, ou só o som do vídeo.<br> - *Sistema PictuRAS*: deve alterar o som sem alterar a imagem.<br> - *Administrador*: quer impedir ficheiros de áudio inválidos ou demasiado grandes. |
@@ -40,6 +40,10 @@
 | *FA5 – Cancelamento* | Nos passos 5 e 6, o utilizador cancela → O sistema interrompe o processamento, descarta os resultados da execução e devolve as operações (REQ-F3-COM-008, REQ-F3-COM-012, REQ-F3-COM-013). |
 | *FA6 – Projeto com imagens e vídeos* | No passo 5, o projeto também tem imagens → O sistema aplica a ferramenta só aos vídeos. As imagens seguem o seu processamento habitual. |
 | *FA7 – Perfil Premium* | No passo 4, o utilizador é Premium → O sistema não debita quota (REQ-F3-COM-023). |
+| *FA8 – Guardar num conjunto de ferramentas* | Depois do passo 3, o utilizador guarda as ferramentas num conjunto → O sistema guarda remover e extrair para todos os vídeos. Não guarda substituir e avisa o utilizador (REQ-F3-COM-031, REQ-F3-COM-032, REQ-F3-COM-033). |
+| *FA9 – Alterar ferramentas durante a execução* | Nos passos 5 e 6, o utilizador altera as ferramentas do projeto → O sistema cancela a execução e devolve as operações (REQ-F3-COM-040). |
+| *FA10 – Trocar o ficheiro de áudio* | Depois do passo 3, o utilizador escolhe outro ficheiro ou retira a ferramenta → O sistema apaga o ficheiro anterior (RN16). |
+| *FA11 – Alvo que deixa de existir* | Depois do passo 3, o utilizador elimina o vídeo a que a ferramenta se aplica, ou retira a junção quando o alvo é o vídeo final → O sistema retira a ferramenta e avisa o utilizador (REQ-F3-AUDIO-030). |
 
 ## Exceções
 
@@ -53,6 +57,8 @@
 | *Quota diária insuficiente.* | No passo 4, o sistema rejeita a execução (QUOTA_EXCEEDED, REQ-F3-COM-007). |
 | *Falha no processamento de um vídeo.* | Nos passos 5 e 6, o sistema descarta o resultado desse vídeo, devolve as suas operações e avisa o utilizador (PROCESSING_FAILED). Os outros continuam. |
 | *Outra execução em curso no projeto.* | No passo 4, o sistema rejeita a execução (PROJECT_BUSY, REQ-F3-COM-021). |
+| *Projeto sem vídeos.* | Nos passos 1 ou 3, o sistema rejeita a ferramenta (INSUFFICIENT_INPUTS). |
+| *Execução expirada.* | Nos passos 5 e 6, a execução fica sem atividade até ao prazo. Os resultados já prontos ficam; os vídeos em falta falham e as suas operações são devolvidas (PROCESSING_TIMEOUT, REQ-F3-COM-036). |
 
 ## Pós-condições
 
@@ -67,7 +73,7 @@
 | --- | --- |
 | *RN1* | Só utilizadores Free e Premium com permissão de edição podem gerir o áudio. |
 | *RN2* | A ferramenta tem três modos: remover, substituir e extrair. |
-| *RN3* | Remover e substituir aplicam-se a todos os vídeos, a um vídeo ou ao vídeo final. Extrair aplica-se a todos os vídeos ou a um vídeo. |
+| *RN3* | Remover e substituir aplicam-se a todos os vídeos, a um vídeo ou ao vídeo final. Extrair aplica-se a todos os vídeos ou a um vídeo. O vídeo final só se pode escolher quando o projeto tem juntar. |
 | *RN4* | Remover retira todas as faixas de som. Extrair usa a primeira faixa. |
 | *RN5* | Remover num vídeo sem som não altera o vídeo e não gasta quota. |
 | *RN6* | O áudio de substituição é MP3 ou M4A, com um máximo de 50 MB por omissão nos dois perfis. O valor é configurável. |
@@ -80,6 +86,8 @@
 | *RN13* | A pré-visualização de um vídeo inclui o áudio desse vídeo. O áudio do vídeo final só se ouve no resultado. |
 | *RN14* | Combinações das ferramentas F3. Permitidas: qualquer efeito de vídeo, incluindo legendas, recorte temporal e velocidade, com qualquer ferramenta F3; juntar com remover ou substituir áudio; juntar com converter; remover ou substituir áudio com converter. Não permitidas: extrair áudio com juntar, com converter ou com extrair fotogramas; extrair fotogramas com juntar, com remover ou substituir áudio ou com converter. |
 | *RN15* | Projetos: com um só vídeo, a ferramenta aplica-se a esse vídeo; com vários vídeos, aplica-se aos escolhidos e cada um tem o seu resultado; em projetos com imagens e vídeos, só afeta os vídeos. |
+| *RN16* | O ficheiro de áudio carregado é apagado quando é trocado por outro, quando a ferramenta é retirada, ou quando o projeto é apagado. Um ficheiro carregado e nunca usado é apagado com o projeto. Se uma execução o estiver a usar, só é apagado quando ela terminar. |
+| *RN17* | Uma ferramenta de áudio é retirada quando o seu alvo deixa de existir: o vídeo é eliminado ou, no caso do vídeo final, a junção é retirada. O utilizador é avisado de que a ferramenta foi retirada e porquê. |
 
 ## Assunções
 
@@ -100,13 +108,16 @@
 | *Q4* | Com juntar configurado, o áudio aplica-se antes ou depois? | Decidido: o utilizador escolhe. "Cada vídeo" é antes de juntar e "vídeo final" é depois. |
 | *Q5* | Um vídeo com várias faixas de som permite escolher uma? | Não nesta versão, como em PL2-G4/UC-VID-002 (Q2). Aplica-se a RN4. |
 | *Q6* | O que acontece aos vídeos retirados da lista de juntar? | Se o áudio se aplica ao vídeo final, os retirados mantêm o seu som. Se se aplica a todos os vídeos, também os abrange. |
+| *Q7* | Quando é apagado o ficheiro de áudio carregado? | Decidido: quando deixa de ser usado pelo projeto (RN16, REQ-F3-AUDIO-028). Se nunca chegou a ser usado, é apagado com o projeto. Mas nunca durante uma execução que o usa (REQ-F3-AUDIO-029). |
+| *Q8* | Substituir áudio pode ficar num conjunto de ferramentas? | Decidido: não, porque depende de um ficheiro do projeto. O resto do conjunto é guardado e o utilizador é avisado (REQ-F3-COM-032, REQ-F3-COM-033). |
+| *Q9* | O que acontece à ferramenta quando o vídeo a que se aplica é eliminado, ou quando a junção é retirada? | Decidido: a ferramenta é retirada, porque o seu alvo deixou de existir, e o utilizador é avisado (RN17, REQ-F3-AUDIO-030). |
 
 ## Requisitos funcionais
 
 | ID | Requisito | Prioridade | Novo/Alt | Origem | Justificação | Critério de aceitação (teste de validade) | Refinamento |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | REQ-F3-AUDIO-001 | O sistema deve permitir escolher um dos modos de áudio: remover, substituir, extrair. | Deve ter | NOVO | UC-F3-02 (Passo 1, RN2); PL3-G5/REQ-VID-AUD-001, PL3-G5/REQ-VID-AUD-013, PL3-G5/REQ-VID-AUD-014 | Junta numa ferramenta as três ações sobre o som. | **TST-AUDIO-01**: Dado um projeto com 1 vídeo, Quando o utilizador abre "Gerir áudio", Então pode escolher exatamente remover, substituir ou extrair. | Novo |
-| REQ-F3-AUDIO-002 | O sistema deve permitir escolher os vídeos a que a ferramenta de áudio se aplica. | Deve ter | NOVO | UC-F3-02 (Passo 2, FA4, FA6, RN3, RN15); PL2-G4/UC-VID-002 (passo 1) | A fase 1 tratava um vídeo de cada vez; o lote exige uma regra para vários. | **TST-AUDIO-02**: Dado V1 e V2 com som, uma imagem e remover aplicado só a V1, Quando a execução termina, Então V1 não tem som, V2 mantém o som e a imagem não é afetada. | Refinado: além de um vídeo, aceita todos os vídeos ou o vídeo final. |
+| REQ-F3-AUDIO-002 | O sistema deve permitir escolher o alvo da ferramenta de áudio: todos os vídeos, um vídeo, vídeo final. | Deve ter | NOVO | UC-F3-02 (Passo 2, FA4, FA6, RN3, RN15); PL2-G4/UC-VID-002 (passo 1) | A fase 1 tratava um vídeo de cada vez; o lote exige uma regra para vários. | **TST-AUDIO-02**: Dado V1 e V2 com som, uma imagem e remover aplicado só a V1, Quando a execução termina, Então V1 não tem som, V2 mantém o som e a imagem não é afetada. | Refinado: além de um vídeo, aceita todos os vídeos ou o vídeo final. O alvo "vídeo final" só existe com juntar e não se aplica a extrair (RN3). |
 | REQ-F3-AUDIO-003 | O sistema deve assinalar os vídeos sem som. | Deveria ter | NOVO | UC-F3-02 (Passo 1); PL2-G4/REQ-VID-AUDIO-001 | O utilizador sabe antes da execução onde a ferramenta não tem efeito. | **TST-AUDIO-03**: Dado V1 com som e V2 sem som, Quando o utilizador abre "Gerir áudio", Então só V2 tem a indicação "sem som". | Refinado: passa a informar em vez de bloquear. |
 | REQ-F3-AUDIO-004 | O sistema deve produzir um vídeo sem faixas de som no modo remover. | Deve ter | NOVO | UC-F3-02 (Passo 5, RN4); PL2-G4/REQ-VID-AUDIO-005 | É o objetivo do modo remover. | **TST-AUDIO-04**: Dado um vídeo com 2 faixas de som, Quando o modo remover termina, Então o resultado tem 0 faixas de som. | Refinado: a cópia da imagem passa para o REQ-F3-AUDIO-006; sai o AVI. |
 | REQ-F3-AUDIO-005 | O sistema deve conservar a duração, a resolução e os fps do vídeo nos modos remover e substituir. | Deve ter | NOVO | UC-F3-02 (Passo 5, Garantia de Sucesso); PL2-G4/REQ-VID-AUDIO-006 | Mudar o som não pode mudar a imagem. | **TST-AUDIO-05**: Dado um vídeo de 45,2 s 1280×720 a 30 fps, Quando o som é substituído, Então o resultado tem 45,2 s (± 0,1 s), 1280×720 e 30 fps. | Refinado: inclui substituir; a duração "exata" passa a ter tolerância. |
@@ -120,14 +131,18 @@
 | REQ-F3-AUDIO-013 | O sistema deve deixar em silêncio o tempo do vídeo que o áudio de substituição não cobre. | Deve ter | NOVO | UC-F3-02 (FA2, RN7); PL3-G5/REQ-VID-AUD-009 | Comportamento previsível, sem repetir a música. | **TST-AUDIO-13**: Dado um vídeo de 60 s e um MP3 de 30 s, Quando o modo substituir termina, Então o resultado tem 60 s, com som até aos 30 s e silêncio depois. | Novo |
 | REQ-F3-AUDIO-014 | O sistema deve cortar o áudio de substituição no fim do vídeo. | Deve ter | NOVO | UC-F3-02 (FA3, RN7); PL3-G5/REQ-VID-AUD-008 | O som não pode prolongar o vídeo. | **TST-AUDIO-14**: Dado um vídeo de 20 s e um MP3 de 180 s, Quando o modo substituir termina, Então o resultado tem 20 s (± 0,1 s). | Novo |
 | REQ-F3-AUDIO-015 | O sistema deve manter o áudio de substituição contínuo ao longo do vídeo final. | Deve ter | NOVO | UC-F3-02 (FA4, RN3); Fase 3: resulta da combinação com juntar | Permite uma só música para todos os vídeos juntos. | **TST-AUDIO-15**: Dado 3 vídeos de 20 s e um MP3 de 60 s com um tom contínuo, Quando o som do vídeo final é substituído, Então o tom não tem interrupções aos 20 s nem aos 40 s. | Novo |
-| REQ-F3-AUDIO-016 | O sistema deve rejeitar uma segunda ferramenta de áudio para o mesmo vídeo. | Deve ter | NOVO | UC-F3-02 (Exceção 3, RN8); Fase 3: as ferramentas do projeto podem repetir-se | Remover e substituir no mesmo vídeo anulam-se. | **TST-AUDIO-16**: Dado remover aplicado a todos os vídeos, Quando o utilizador acrescenta substituir para V1, Então recebe INVALID_CHAIN; Quando o acrescenta para o vídeo final, Então é aceite. | Novo |
+| REQ-F3-AUDIO-016 | O sistema deve rejeitar uma segunda ferramenta de áudio para o mesmo vídeo. | Deveria ter | NOVO | UC-F3-02 (Exceção 3, RN8); Fase 3: as ferramentas do projeto podem repetir-se | Remover e substituir no mesmo vídeo anulam-se. | **TST-AUDIO-16**: Dado remover aplicado a todos os vídeos, Quando o utilizador acrescenta substituir para V1, Então recebe INVALID_CHAIN; Quando o acrescenta para o vídeo final, Então é aceite. | Novo |
 | REQ-F3-AUDIO-017 | O sistema deve produzir um ficheiro M4A por cada vídeo com som no modo extrair. | Deve ter | NOVO | UC-F3-02 (Passo 6, RN9, RN15); PL3-G5/REQ-VID-AUD-011 | É o objetivo do modo extrair. | **TST-AUDIO-17**: Dado 3 vídeos de 10 s com som, Quando o modo extrair termina, Então há 3 ficheiros M4A de 10 s (± 0,1 s) e nenhum vídeo nos resultados. | Novo |
 | REQ-F3-AUDIO-018 | O sistema deve aplicar ao M4A o recorte temporal e a velocidade do vídeo. | Deve ter | NOVO | UC-F3-02 (Passo 5, RN9); Fase 3: extrair é o último passo e parte do vídeo editado | O utilizador espera o som do vídeo que editou. | **TST-AUDIO-18**: Dado um vídeo de 20 s recortado para 10 s com velocidade 2×, Quando o modo extrair termina, Então o M4A tem 5 s (± 0,1 s). | Novo |
-| REQ-F3-AUDIO-019 | O sistema deve dar erro a cada vídeo sem som no modo extrair. | Deve ter | NOVO | UC-F3-02 (Exceção 4); PL3-G5/REQ-VID-AUD-010 | Não existe som para extrair e o utilizador tem de saber porque falta um ficheiro. | **TST-AUDIO-19**: Dado V1 com som e V2 sem som, Quando o modo extrair termina, Então há um M4A de V1 e um erro NO_AUDIO_STREAM com o nome de V2. | Novo |
+| REQ-F3-AUDIO-019 | O sistema deve dar erro a cada vídeo sem som no modo extrair. | Deve ter | NOVO | UC-F3-02 (Exceção 4); PL3-G5/REQ-VID-AUD-010 | Não existe som para extrair e o utilizador tem de saber porque falta um ficheiro. | **TST-AUDIO-19**: Dado um utilizador Free com 5 operações, V1 com som e V2 sem som, Quando o modo extrair termina, Então há um M4A de V1, um erro NO_AUDIO_STREAM com o nome de V2 e 4 operações disponíveis. | Novo |
 | REQ-F3-AUDIO-020 | O sistema deve disponibilizar cada M4A nos resultados do projeto. | Deve ter | NOVO | UC-F3-02 (Passo 7); PL3-G5/REQ-VID-AUD-015 | O utilizador encontra o M4A no mesmo sítio dos outros resultados. | **TST-AUDIO-20**: Dado uma extração com 2 vídeos, Quando o utilizador abre os resultados, Então pode descarregar os 2 M4A em separado ou no pacote com todos. | Novo |
 | REQ-F3-AUDIO-021 | O sistema deve rejeitar a extração de áudio em conjunto com qualquer destas ferramentas: juntar, converter, extrair fotogramas. | Deve ter | NOVO | UC-F3-02 (Exceção 5, RN9, RN14); Fase 3: extrair é o último passo e não dá um vídeo | Cada uma destas ferramentas precisa de um vídeo ou é também o último passo. | **TST-AUDIO-21**: Dado um projeto com extrair áudio, Quando o utilizador tenta acrescentar juntar, converter e extrair fotogramas, um de cada vez, Então recebe INVALID_CHAIN nos três casos. | Novo |
 | REQ-F3-AUDIO-022 | O sistema deve rejeitar os modos remover e substituir numa execução com extração de fotogramas. | Deveria ter | NOVO | UC-F3-02 (Exceção 5, RN14, Q1); Fase 3: a extração de fotogramas não existia na base da fase 1 | As imagens não têm som, por isso o utilizador gastaria quota sem efeito (Q1). | **TST-AUDIO-22**: Dado um projeto com extrair fotogramas, Quando o utilizador acrescenta remover áudio, Então recebe INVALID_CHAIN e as ferramentas do projeto ficam iguais. | Novo |
 | REQ-F3-AUDIO-023 | O sistema deve contar no modo extrair só as ferramentas que alteram o som. | Deveria ter | ALT | UC-F3-02 (Passo 4, RN11, Q2); Fase 3: a regra da base conta todos os efeitos | O utilizador não paga efeitos que não se notam no M4A. | **TST-AUDIO-23**: Dado um utilizador Free com 5 operações e 1 vídeo com brilho, recorte temporal e extrair, Quando a execução começa, Então fica com 3 operações disponíveis. | Novo |
+| REQ-F3-AUDIO-028 | O sistema deve apagar o áudio de substituição que deixa de ser usado pelo projeto. | Deve ter | NOVO | UC-F3-02 (FA10, RN16, Q7); Fase 3: a base só apaga imagens e vídeos | Evita ocupar espaço e guardar ficheiros do utilizador sem necessidade. | **TST-AUDIO-28**: Dado um projeto com substituir áudio e o ficheiro a.mp3, Quando o utilizador troca a.mp3 por b.mp3, Então a.mp3 deixa de existir no armazenamento; Quando retira a ferramenta, Então b.mp3 deixa de existir. Dado um projeto com um ficheiro usado e outro carregado e nunca usado, Quando o projeto é apagado, Então os dois deixam de existir. | Novo |
+| REQ-F3-AUDIO-029 | O sistema deve conservar o áudio de substituição enquanto uma execução o usa. | Deve ter | NOVO | UC-F3-02 (RN16, Q7); Fase 3: retirar a ferramenta cancela a execução, mas o processamento demora a parar | Apagar um ficheiro em uso faria falhar o processamento. | **TST-AUDIO-29**: Dado uma execução que usa a.mp3, Quando o utilizador retira a ferramenta, Então a.mp3 existe até a execução parar e deixa de existir depois. | Novo |
+| REQ-F3-AUDIO-030 | O sistema deve retirar do projeto, com aviso ao utilizador, a ferramenta de áudio cujo alvo deixa de existir. | Deveria ter | NOVO | UC-F3-02 (FA11, RN17, Q9); Fase 3: o projeto pode mudar depois de a ferramenta ser guardada | Uma ferramenta sem alvo não tem efeito, e retirá-la sem aviso confundiria o utilizador. | **TST-AUDIO-30**: Dado remover áudio só em V1 e substituir áudio do vídeo final, Quando V1 é eliminado, Então remover áudio sai do projeto; Quando juntar é retirada, Então substituir áudio sai do projeto. Nos dois casos, o utilizador vê um aviso com o nome da ferramenta retirada e o motivo. | Novo |
+| REQ-F3-AUDIO-031 | O sistema deve rejeitar uma ferramenta de áudio num projeto sem vídeos. | Deveria ter | NOVO | UC-F3-02 (Exceção 9, RN15); Fase 3: a base aceita a ferramenta e só falha na execução | O utilizador sabe logo que a ferramenta não se aplica a imagens. | **TST-AUDIO-31**: Dado um projeto só com imagens, Quando o utilizador acrescenta remover áudio, Então recebe INSUFFICIENT_INPUTS e as ferramentas do projeto ficam iguais. | Novo |
 
 ## Requisitos não funcionais
 
@@ -135,7 +150,7 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | REQ-F3-AUDIO-024 | O sistema deve concluir a remoção do som de um vídeo H.264 de 60 s em ≤ 30 s. | Eficiência de desempenho / Desempenho | Deveria ter | NOVO | UC-F3-02 (Passo 5); PL2-G4/UC-VID-002 (A2) | **TST-AUDIO-24**: Dado um MP4 H.264 de 60 s 1920×1080 sem efeitos, Quando são feitas 20 remoções seguidas, Então pelo menos 19 terminam em ≤ 30 s. |
 | REQ-F3-AUDIO-025 | O sistema deve produzir ficheiros de som reproduzíveis nos browsers de referência. | Compatibilidade / Operacional | Deve ter | NOVO | UC-F3-02 (Passo 7); PL2-G4/REQ-VID-NFR-022 | **TST-AUDIO-25**: Dado um vídeo com som substituído e um M4A extraído, ambos de 60 s, Quando são abertos no Chrome e no Firefox, Então reproduzem do início ao fim com som. |
-| REQ-F3-AUDIO-026 | O sistema deve limitar o acesso ao áudio de substituição a quem tem acesso ao projeto. | Segurança / Segurança | Deve ter | NOVO | UC-F3-02 (Passo 2); PL2-G4/REQ-VID-NFR-015 | **TST-AUDIO-26**: Dado um áudio carregado por A, Quando B, sem acesso ao projeto, pede esse ficheiro com a sua sessão, Então o pedido é rejeitado. |
+| REQ-F3-AUDIO-026 | O sistema deve limitar o acesso ao áudio de substituição a quem tem acesso ao projeto. | Segurança / Segurança | Deve ter | NOVO | UC-F3-02 (Passo 2); PL2-G4/REQ-VID-NFR-015 | **TST-AUDIO-26**: Dado um áudio carregado por A, Quando B, sem acesso ao projeto, pede esse ficheiro com a sua sessão, Então o pedido é rejeitado com PERMISSION_DENIED. |
 | REQ-F3-AUDIO-027 | O sistema deve iniciar o áudio de substituição com um desvio ≤ 100 ms do início do vídeo. | Adequação funcional / Desempenho | Deve ter | NOVO | UC-F3-02 (RN7); Fase 3: sem número, a sincronia não se pode testar | **TST-AUDIO-27**: Dado um vídeo com um clarão aos 5 s e um áudio com um apito aos 5 s, Quando o som é substituído, Então a diferença entre clarão e apito é ≤ 100 ms. |
 
 ### Alvos MVP e valores alvo
@@ -144,7 +159,7 @@
 | --- | --- | --- | --- |
 | REQ-F3-AUDIO-024 | ≤ 30 s em 95% das remoções (a confirmar por medição). Proposta própria: a imagem não é recodificada. | ≤ 10 s em 95% das remoções (a confirmar por medição). | MP4 H.264/AAC de 60 s 1920×1080 a 30 fps, até 100 MB, perfil Free, 1 execução de cada vez. Medir do início do processamento ao resultado, sem tempo de espera. Registar a máquina. |
 | REQ-F3-AUDIO-025 | Reprodução completa no Chrome e no Firefox. | Reprodução completa no Chrome, Firefox, Safari e Edge. | MP4 com áudio vindo de MP3, MP4 com áudio vindo de M4A e um M4A extraído, 60 s cada, perfil Free. Registar as versões estáveis usadas. |
-| REQ-F3-AUDIO-026 | 0 acessos permitidos a quem não tem acesso ao projeto. | 0 acessos permitidos, com ligações temporárias que expiram em ≤ 15 min (a confirmar por medição). O prazo vem do PL2-G4. | 3 casos: outro utilizador Free, utilizador anónimo e sessão expirada. Pedir o ficheiro diretamente. |
+| REQ-F3-AUDIO-026 | 0 acessos permitidos a quem não tem acesso ao projeto. | 0 acessos permitidos, com ligações temporárias que expiram em ≤ 15 min. O prazo vem do PL2-G4; na base são 60 min. | 3 casos: outro utilizador Free, utilizador anónimo e sessão expirada. Pedir o ficheiro diretamente. |
 | REQ-F3-AUDIO-027 | ≤ 100 ms (a confirmar por medição). Proposta própria, igual ao REQ-F3-MERGE-027. | ≤ 40 ms, um fotograma a 25 fps (a confirmar por medição). | Vídeo sintético de 10 s a 25 fps, com MP3 e com M4A, perfil Free. Medir no ficheiro produzido. |
 
 ## Ideias de outras equipas

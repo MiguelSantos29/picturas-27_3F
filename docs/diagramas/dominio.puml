@@ -1,0 +1,61 @@
+@startuml dominio
+!include estilo.iuml
+title Modelo de domínio: conceitos existentes e novos
+hide circle
+hide members
+skinparam nodesep 70
+skinparam ranksep 55
+skinparam class {
+  BorderColor #555555
+}
+class "Utilizador" as U $EXISTE
+class "Perfil" as P $EXISTE
+class "Quota diária" as Q $EXISTE
+class "Projeto" as PR $EXISTE
+class "Ficheiro" as F $EXISTE
+class "Imagem" as I $EXISTE
+class "Vídeo" as V $EXISTE
+class "Ferramenta" as T $EXISTE
+class "Efeito" as E $EXISTE
+class "Ferramenta F3" as T3 $NOVO
+class "Juntar" as J $NOVO
+class "Gerir áudio" as G $NOVO
+class "Converter" as C $NOVO
+class "Áudio de substituição" as A $NOVO
+class "Conjunto de ferramentas" as S $ALTERADO
+class "Execução" as X $NOVO
+class "Falha" as L $NOVO
+class "Resultado" as R $ALTERADO
+class "Vídeo final" as VF $NOVO
+
+U "*" -- "1" P : tem >
+U "1" -- "*" Q : gasta >
+U "1" -- "*" PR : é dono de >
+U "1" -- "0..4" S : guarda >
+PR "1" *-- "*" F : contém >
+PR "1" *-- "*" T : aplica, por ordem >
+S "*" -- "2..*" T : guarda a configuração de >
+F <|-- I
+F <|-- V
+T <|-- E
+T <|-- T3
+T3 <|-- J
+T3 <|-- G
+T3 <|-- C
+J "0..1" o-- "2..*" V : lista ordenada >
+G "1" *-- "0..1" A : usa >
+PR "1" -- "*" X : é processado em >
+U "1" -- "*" X : inicia e paga >
+X "1" *-- "*" R : produz >
+X "1" *-- "*" L : regista >
+F "0..1" -- "*" R : dá origem a >
+F "0..1" -- "*" L : < refere-se a
+R <|-- VF
+VF "*" -- "2..*" V : junta >
+legend right
+  |= Cor |= Significado |
+  |<$EXISTE> | existe |
+  |<$ALTERADO> | existe, alterado |
+  |<$NOVO> | novo |
+endlegend
+@enduml
