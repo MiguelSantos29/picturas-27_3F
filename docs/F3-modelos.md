@@ -49,11 +49,11 @@ Os diagramas estão em `docs/diagramas/`: o ficheiro `.puml` é a fonte e o `.sv
 | --- | --- | --- |
 | Executar as ferramentas do projeto | Uma execução de cada vez, falhas por ficheiro, expiração | REQ-F3-COM-014, REQ-F3-COM-021, REQ-F3-COM-036 |
 | Cancelar a execução | Para o processamento e devolve tudo a quem pagou | REQ-F3-COM-008, REQ-F3-COM-009, REQ-F3-COM-012 |
-| Alterar as ferramentas do projeto | Cancela a execução em curso, exceto se já estiver a finalizar | REQ-F3-COM-040 |
+| Alterar as ferramentas do projeto | Cancela a execução que ainda não está a finalizar | REQ-F3-COM-040 |
 | Pré-visualizar um ficheiro | Inclui o áudio do vídeo; não inclui juntar nem converter | REQ-F3-COM-020 |
 | Descarregar os resultados | Nomes únicos, M4A e sem a cópia para o leitor | REQ-F3-COM-019, REQ-F3-AUDIO-020, REQ-F3-CONVERT-011 |
 | Guardar um conjunto de ferramentas | Sem referências a vídeos e sem as ferramentas que dependem de um ficheiro do projeto | REQ-F3-COM-031 a REQ-F3-COM-033 |
-| Aplicar um conjunto de ferramentas | Tudo ou nada, aplicado a todos os vídeos | REQ-F3-COM-034, REQ-F3-COM-035 |
+| Aplicar um conjunto de ferramentas | Tudo ou nada, aplicado a todos os vídeos. Um recorte ou uma velocidade de um vídeo de outro projeto são ignorados, com aviso (RC3) | REQ-F3-COM-034, REQ-F3-COM-035 |
 
 ## 3. Modelo de domínio
 
@@ -96,6 +96,7 @@ Os diagramas estão em `docs/diagramas/`: o ficheiro `.puml` é a fonte e o `.sv
 
 - As transições T14 a T17 não estão no desenho, para ele se ler bem.
 - Só pode existir uma execução nos quatro primeiros estados por projeto. Outro pedido recebe `PROJECT_BUSY`.
+- O pedido de execução só recebe 201 na T2. Na T3 recebe HTTP 503 com o código do erro.
 - Em *A finalizar* e nos estados finais, um cancelamento recebe `RUN_FINISHED` (REQ-F3-COM-038).
 - Em *A finalizar*, alterar ferramentas ou ficheiros é aceite e não cancela: a execução termina com o que tinha e a alteração conta para a seguinte (RC6). Se o projeto for apagado, os resultados que ela está a guardar também são apagados e a quota fica debitada.
 - Ao expirar (T14 e T15), as tarefas que restam são paradas e as respostas tardias são ignoradas. O prazo só é renovado pelas respostas das tarefas e pelo sinal de atividade do worker (DA-08).

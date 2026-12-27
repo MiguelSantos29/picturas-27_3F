@@ -1,6 +1,6 @@
 # Registo de IA — Documentos da fase 3
 
-Ferramenta: Claude Code (Claude Opus 5.6). Data: 27 de dezembro de 2026. Só foram escritos documentos em `docs/`, em sete voltas; a sexta foi só de leitura. O código e os testes não foram alterados. No fim da segunda, da quinta e da sétima volta foram feitos commits locais.
+Ferramenta: Claude Code (Claude Opus 5.6). Data: 27 de dezembro de 2026. Só foram escritos documentos em `docs/`, em oito voltas; a sexta foi só de leitura. O código e os testes não foram alterados. No fim da segunda, da quinta, da sétima e da oitava volta foram feitos commits locais.
 
 ## Primeiro prompt
 
@@ -345,6 +345,31 @@ A meio, o pedido teve um ajuste:
 Continua a tarefa de onde ficaste, com as mesmas instruções. Só muda isto: não uses rm. Cria uma pasta nova com D=$(mktemp -d) para os vídeos de teste, escreve sempre com o caminho completo ("$D/d01.mp4") e usa ffmpeg -y para substituir. Não precisas de limpar no fim.
 ````
 
+## Oitavo prompt
+
+Antes deste pedido, as 5 dúvidas da sétima volta foram aceites sem mudar os documentos.
+
+````markdown
+Últimas 6 correções nos documentos da fase 3. Só docs/. Não alteres código nem configuração, não toques em docs/fase1/ e não faças push. Continuam a ser 139 requisitos. As respostas às tuas 5 dúvidas anteriores são "sim" a tudo o que propuseste; na 3, a velocidade fora do intervalo continua a falhar só na execução.
+
+1. Acesso recusado. Confirma em apiGateway/auth/auth.js e em checkSharePermission: sem sessão válida, ou num projeto de outra pessoa sem partilha, o gateway responde 401; com partilha só de leitura, o projects responde 403.
+   - Contratos, secções 2 e 5.1: explica os dois casos. O 401 é o da base e não ganha código. PERMISSION_DENIED (403) é para quem tem acesso mas não pode editar.
+   - Acerta o REQ-F3-AUDIO-026, as suas condições de verificação e o TST-AUDIO-26 (secções 3.2 e 5): 401 sem partilha ou com sessão expirada; PERMISSION_DENIED com partilha só de leitura; INVALID_PARAMETERS com o audioId de A num projeto de B; recusado na leitura direta do armazenamento.
+   - Confirma que o TST-COM-02 usa partilha só de leitura.
+
+2. Arranque que falha (T3, L22). O pedido só recebe 201 depois de as tarefas estarem enviadas. Se o arranque falhar antes disso, o próprio pedido recebe o erro com HTTP 503: SOURCE_UNAVAILABLE ou, passado o prazo, PROCESSING_TIMEOUT. A execução fica Falhada e aparece também na consulta da última execução. Se a ligação cair entretanto, o ecrã lê essa consulta. Escreve-o nas secções 5.1, 5.2 e L22 dos contratos, e no TST-COM-11. O título da 5.1 passa a dizer que nada fica debitado no fim.
+
+3. Conjuntos guardados antes desta versão, ou recebidos por partilha, podem trazer um recorte ou uma velocidade com imgId. Ao aplicar, essas ferramentas são ignoradas e o utilizador é avisado; as outras são aplicadas. Acrescenta à RC3, ao REQ-F3-COM-034 e ao seu teste, ao pedido reorder nos contratos, aos avisos da secção 6.3, à DA-10 e à lista "O que muda no comportamento da base". Diz como se distingue aplicar um conjunto de reordenar as ferramentas do próprio projeto, onde o recorte e a velocidade se mantêm.
+
+4. diagramas/seq-cancelar.puml: "[ainda em curso]" passa a "[antes de finalizar]". Gera o SVG e vê-o em imagem. Procura "em curso" nos 8 documentos e corrige só onde contradiga o glossário.
+
+5. TST-CONVERT-26 e D19: os vídeos sintéticos servem para confirmar que a estimativa aparece, mas não representam vídeos reais. Usa também excertos de vídeos de samples/video, se existirem e forem adequados, e diz quantos. Acrescenta aos contratos (1.2) que os fatores são calibrados com estes vídeos antes de se medir o erro, e que a calibração e o teste não usam os mesmos excertos.
+
+6. Contratos, secção 5: uma nota curta a dizer que os erros da base que não são das ferramentas F3 ficam como estão, sem código novo: sessão (401), projeto inexistente (404), conflito de versão (409) e limite de presenças. Confirma no código o estado HTTP de cada um e o que o ecrã faz hoje.
+
+No fim: atualiza todos os sítios onde cada ponto aparece, corre a tua verificação dos documentos, acrescenta este pedido ao registo de IA e faz um só commit local em main. Não faças outra varredura geral. Devolve um resumo curto por ponto e só dúvidas novas.
+````
+
 ## O que foi feito
 
 | Ficheiro | Resumo |
@@ -379,5 +404,8 @@ Continua a tarefa de onde ficaste, com as mesmas instruções. Só muda isto: n�
 | Alguns comandos dos dados de teste não davam o indicado (D07, D14, A8) | Todos experimentados fora do repositório e confirmados com ffprobe |
 | O pedido da última execução usava um caminho que a base já usa para o ZIP | Passou para `GET .../process/run` |
 | A leitura final encontrou contradições criadas pelas correções | Corrigidas: devolução da junção em T7, T13 e T15, exemplo da estimativa, limites da velocidade e dos fotogramas, mudanças face à base |
+| Os documentos diziam que quem não tem partilha recebia PERMISSION_DENIED | Recebe o 401 da base; PERMISSION_DENIED é só para partilha de leitura |
+| Na base, `owner` sem `share` passa pela verificação do gateway | Passa a dar 401 (REQ-F3-AUDIO-026) |
+| Um conjunto antigo podia trazer o recorte de um vídeo de outro projeto | É ignorado ao aplicar, com aviso (RC3) |
 
 A verificação final foi feita com um script temporário, fora do repositório. As dúvidas da primeira volta foram decididas no segundo prompt.

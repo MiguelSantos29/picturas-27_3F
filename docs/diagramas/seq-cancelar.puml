@@ -8,7 +8,7 @@ participant users as S $ALTERADO
 participant video_tool as W $ALTERADO
 U -> F : Cancelar
 F -> P : cancelar a execução
-alt ainda em curso
+alt antes de finalizar
   P -> P : passar a "Cancelada" (uma só vez)
   P -> P : deixar o sinal de cancelamento\nna pasta da execução
   P -> S : devolver todas as operações\na quem iniciou

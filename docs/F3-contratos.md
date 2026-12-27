@@ -42,7 +42,7 @@ O número L9 foi retirado e não se volta a usar.
 
 **L13 e L14.** O prazo de uma execução (360 min) é maior do que o de uma tarefa (180 min), para a execução não expirar com uma tarefa ainda válida. O prazo só é renovado pelas respostas das tarefas e pelo sinal de atividade que o worker envia ao `projects` (secção 6.2). Um vídeo à espera na fila não dá sinal, por isso com muita fila uma execução pode expirar sem ter começado. Os valores devem ser revistos com medições. Ao expirar, o `projects` deixa o sinal de cancelamento e ignora as respostas tardias. A pasta da execução é apagada quando o worker responder ou, se ele morreu, no arranque seguinte do `projects`.
 
-**L22.** Vai do pedido aceite até as tarefas estarem enviadas. Se passar, a execução falha e devolve o que tiver sido debitado.
+**L22.** Vai da criação da execução (T1) até as tarefas estarem enviadas. O pedido só recebe 201 nesse momento. Se o arranque falhar antes, o próprio pedido recebe HTTP 503, com SOURCE_UNAVAILABLE ou, passado o prazo, com PROCESSING_TIMEOUT, e o que foi debitado é devolvido. A execução fica Falhada e aparece também na consulta da última execução. Se a ligação cair entretanto, o ecrã lê essa consulta.
 
 **L15.** Espaço estimado, em bytes:
 
@@ -78,7 +78,7 @@ Um valor por formato e por nível (REQ-F3-CONVERT-003, REQ-F3-CONVERT-027). A m�
 
 ### 1.2 Tamanho estimado de uma conversão
 
-O tamanho é calculado pelo `projects`, no pedido de estimativa (secção 6.1). Todos os fatores são propostas (a confirmar por medição; REQ-F3-CONVERT-026).
+O tamanho é calculado pelo `projects`, no pedido de estimativa (secção 6.1). Todos os fatores são propostas (a confirmar por medição; REQ-F3-CONVERT-026). São calibrados com 5 vídeos de D19 e D22 (`F3-testes.md`, secção 2) antes de se medir o erro. O erro mede-se com os outros 10: a calibração e o teste nunca usam os mesmos excertos.
 
 ```
 imagem  = taxa do original × fator × (píxeis por segundo da saída ÷ píxeis por segundo do original) × duração da saída ÷ 8
@@ -102,7 +102,9 @@ Exemplo: um MP4 de 60 s, 45 MiB e 1920×1080, para WebM média com som. Imagem: 
 
 **Comum a todas**
 - O pedido é o que a base já usa para acrescentar uma ferramenta: `POST /:user/:project/tool`, com `procedure` e `params`. Mudar uma ferramenta usa o `PUT` existente, com as mesmas validações.
-- Exige sessão, permissão de edição (PERMISSION_DENIED) e, para vídeo, perfil Free ou Premium (PROFILE_NOT_ALLOWED).
+- Exige sessão válida, permissão de edição (PERMISSION_DENIED) e, para vídeo, perfil Free ou Premium (PROFILE_NOT_ALLOWED).
+- Sem sessão válida, ou num projeto de outra pessoa sem partilha, o `api_gateway` responde 401, como na base e sem código. PERMISSION_DENIED (403) vem do `projects` e é para quem tem acesso ao projeto, mas só de leitura.
+- Na base, o `api_gateway` aceita o parâmetro `owner` com o dono de outro projeto, mesmo sem `share`, e o pedido passa como se fosse do dono (lido no código, não experimentado). Na fase 3, `owner` de outra pessoa sem `share` passa a dar 401. Sem isto o REQ-F3-AUDIO-026 não se cumpre.
 - Um campo desconhecido, em falta ou com um valor não aceite dá INVALID_PARAMETERS. Uma combinação não permitida dá INVALID_CHAIN.
 - Na configuração verifica-se a forma dos valores. No recorte: números, início ≥ 0 e fim > início. Se o recorte cabe na duração do vídeo só se verifica na execução (INVALID_TRIM). Na velocidade verifica-se se é um número; o intervalo de 0,25 a 5 verifica-se na execução, como na base (INVALID_SPEED). O número de fotogramas é verificado nos dois momentos, como na base.
 - Se os fps variarem ao longo de um vídeo e ele for recodificado, usa-se a média, como na base, e a saída tem fps constantes.
@@ -423,14 +425,14 @@ Todos com um utilizador Free com 5 operações. As regras estão em REQ-F3-COM-0
 
 O servidor envia o código; o frontend tem o texto. `{...}` são valores que vêm em `details`.
 
-### 5.1 Pedido rejeitado: nada fica debitado
+### 5.1 Pedido rejeitado: nada fica debitado no fim
 
-Só estes erros têm código HTTP: 400 pedido inválido, 403 perfil, permissão ou quota, 409 conflito de estado, 413 tamanho, 415 tipo de ficheiro, 503 originais indisponíveis, 507 disco.
+Só estes erros têm código HTTP: 400 pedido inválido, 403 perfil, permissão ou quota, 409 conflito de estado, 413 tamanho, 415 tipo de ficheiro, 503 arranque que falhou, 507 disco. No 503, a execução já tinha começado: fica Falhada e aparece também na consulta da última execução (L22).
 
 | Código | Quando acontece | Texto para o utilizador | Devolve quota | Requisito | HTTP |
 | --- | --- | --- | --- | --- | --- |
 | PROFILE_NOT_ALLOWED | Um anónimo usa uma ferramenta de vídeo | Precisas de uma conta para editar vídeo. | não se aplica | REQ-F3-COM-001 | 403 |
-| PERMISSION_DENIED | Sem acesso ou sem permissão de edição | Não tens permissão para fazer isto neste projeto. | não se aplica | REQ-F3-COM-002, REQ-F3-AUDIO-026 | 403 |
+| PERMISSION_DENIED | Tem acesso ao projeto, mas só de leitura. Sem partilha ou sem sessão, a resposta é o 401 da base (secção 5.3) | Não tens permissão para fazer isto neste projeto. | não se aplica | REQ-F3-COM-002, REQ-F3-AUDIO-026 | 403 |
 | INVALID_CHAIN | Ferramentas que não se podem combinar | Não é possível usar "{ferramenta A}" com "{ferramenta B}". Retira uma delas. | não se aplica | REQ-F3-COM-004, REQ-F3-COM-045 | 400 |
 | INVALID_PARAMETERS | Um valor não aceite | A configuração desta ferramenta não é válida. | não se aplica | REQ-F3-COM-044 | 400 |
 | INSUFFICIENT_INPUTS | Menos de 2 vídeos para juntar, ou nenhum para o áudio | São precisos pelo menos {min} vídeos para usar esta ferramenta. | não se aplica | REQ-F3-MERGE-014, REQ-F3-AUDIO-031 | 400 |
@@ -443,11 +445,12 @@ Só estes erros têm código HTTP: 400 pedido inválido, 403 perfil, permissão 
 | PRESET_TOO_SMALL | Conjunto com menos de 2 ferramentas guardáveis | Um conjunto precisa de pelo menos 2 ferramentas que se possam guardar. | não se aplica | REQ-F3-COM-032 | 400 |
 | PRESET_LIMIT | Guardar um quinto conjunto | Já tens 4 conjuntos guardados. Elimina um para guardares outro. | não se aplica | REQ-F3-COM-032 | 409 |
 | SOURCE_UNAVAILABLE | Um original não se consegue ler no arranque | Não foi possível ler os ficheiros originais. Tenta novamente. | sim, tudo | REQ-F3-COM-011 | 503 |
+| PROCESSING_TIMEOUT | O arranque passou do prazo (L22) | O processamento parou por falta de resposta. | sim, tudo | REQ-F3-COM-011 | 503 |
 | INSUFFICIENT_STORAGE | Sem espaço para a junção, antes de começar | Não há espaço suficiente para processar. Tenta mais tarde. | não se aplica | REQ-F3-MERGE-026 | 507 |
 
 ### 5.2 Falha durante a execução
 
-Estes erros chegam no evento de fim e na consulta da última execução, e não têm código HTTP. "Sim" quer dizer que devolve as operações do vídeo que falhou. Numa junção, devolve as de todos os vídeos da lista e as do vídeo final: juntar, o seu áudio e a sua conversão.
+Estes erros chegam no evento de fim e na consulta da última execução, e não têm código HTTP. Um arranque que falha está na secção 5.1, porque o próprio pedido recebe o erro. A exceção é o reinício do `projects` no arranque: a ligação cai e o ecrã lê a consulta. "Sim" quer dizer que devolve as operações do vídeo que falhou. Numa junção, devolve as de todos os vídeos da lista e as do vídeo final: juntar, o seu áudio e a sua conversão.
 
 | Código | Quando acontece | Texto para o utilizador | Devolve quota | Requisito |
 | --- | --- | --- | --- | --- |
@@ -455,7 +458,7 @@ Estes erros chegam no evento de fim e na consulta da última execução, e não 
 | NO_AUDIO_STREAM | Extrair o som de um vídeo sem som | O vídeo não tem som. | sim | REQ-F3-AUDIO-019 |
 | OUTPUT_CHECK_FAILED | O ficheiro produzido está truncado ou não abre | O resultado ficou com erros e foi descartado. | sim | REQ-F3-MERGE-022, REQ-F3-CONVERT-016 |
 | INSUFFICIENT_STORAGE | O disco acaba durante o processamento | Não há espaço suficiente para processar. Tenta mais tarde. | sim | REQ-F3-MERGE-026 |
-| PROCESSING_TIMEOUT | A execução expirou (L13) ou o arranque passou do prazo (L22) | O processamento parou por falta de resposta. | sim; no arranque, tudo | REQ-F3-COM-011, REQ-F3-COM-036 |
+| PROCESSING_TIMEOUT | A execução expirou depois de arrancar (L13) | O processamento parou por falta de resposta. | sim | REQ-F3-COM-036 |
 | PROCESSING_INTERRUPTED | O worker caiu nas 2 tentativas, ou o serviço de projetos reiniciou no arranque da execução | O processamento foi interrompido. Tenta novamente. | sim; no arranque, tudo | REQ-F3-COM-011, REQ-F3-COM-027 |
 | INVALID_VIDEO | Vídeo corrompido | O vídeo está corrompido ou não pode ser lido. | sim | REQ-F3-COM-016 |
 | INVALID_TRIM | Recorte fora da duração | O recorte está fora da duração do vídeo. | sim | REQ-F3-COM-016 |
@@ -464,6 +467,19 @@ Estes erros chegam no evento de fim e na consulta da última execução, e não 
 | UNSUPPORTED_EFFECT | Efeito que não existe para vídeo | Um dos efeitos não está disponível para este ficheiro. | sim | REQ-F3-COM-016 |
 
 Exceção: uma imagem com ferramentas de IA que falha não devolve operações (REQ-F3-COM-043).
+
+### 5.3 Erros da base sem código novo
+
+Os erros da base que não são das ferramentas F3 ficam como estão, no estado HTTP e no texto:
+
+| Situação | HTTP | O que o ecrã faz hoje |
+| --- | --- | --- |
+| Sem sessão válida, ou projeto de outra pessoa sem partilha | 401, do `api_gateway` | Ao abrir ou recarregar a página com a sessão expirada, termina-a e cria uma sessão anónima. A meio do uso, mostra um erro com o texto do servidor, em inglês |
+| Projeto inexistente | 404 nos pedidos que o alteram e nas ligações de partilha; 501 ao abrir um projeto próprio | Numa ligação de partilha: "Link de partilha inválido". Nos outros, um erro com o texto do servidor |
+| Conflito de versão | 409, com `message` e `serverVersion` | Ao mexer nas ferramentas pela barra: "Conflito de edição", e recarrega o projeto. Nos outros pedidos, o erro genérico da ação |
+| Limite de presenças (2 editores, se o dono não for Premium) | 429, com `active` e `limit` | Ao abrir um projeto partilhado: "Limite de colaboradores atingido". Nos outros pedidos, o erro genérico da ação |
+
+PROJECT_BUSY, RUN_FINISHED e PRESET_LIMIT também usam o 409. O ecrã distingue-os porque trazem `code` e o conflito de versão não.
 
 ## 6. Mensagens e interface
 
@@ -476,9 +492,9 @@ Exceção: uma imagem com ferramentas de IA que falha não devolve operações (
 | `POST /:user/:project/process/estimate` | Novo, também no `api_gateway`. Estimativa, sem debitar nem guardar nada (abaixo) |
 | `GET /:user/:project/process/run` | Novo, também no `api_gateway`. Devolve a última execução (abaixo). `GET .../process` já existe na base e continua a descarregar o ZIP |
 | `POST /:user/:project/video` | Passa a guardar também a rotação (`rotation`) e o formato de cor (`pix_fmt`). Num vídeo carregado antes, leem-se quando forem precisos |
-| `POST /:user/:project/process` | Os erros passam a ter código; a resposta aceite (201) passa a incluir `runId`. O atalho da base, que não executa quando nada mudou, só vale se as ferramentas e os ficheiros forem os mesmos: responde 201 com `completed: true` e sem `runId` |
+| `POST /:user/:project/process` | Os erros passam a ter código; a resposta aceite (201) só chega depois de as tarefas estarem enviadas e passa a incluir `runId`. Um arranque que falha responde 503 (L22). O atalho da base, que não executa quando nada mudou, só vale se as ferramentas e os ficheiros forem os mesmos: responde 201 com `completed: true` e sem `runId` |
 | `DELETE /:user/:project/process` | Qualquer pessoa com permissão de edição pode cancelar. Devolve tudo a quem pagou; RUN_FINISHED se já terminou ou está a finalizar |
-| `POST /:user/:project/reorder` | Usado também para aplicar um conjunto: valida tudo antes de mudar |
+| `POST /:user/:project/reorder` | Tem dois usos, que se distinguem pelo corpo. Uma lista de ferramentas, como na base, é reordenar as do próprio projeto: o recorte e a velocidade mantêm-se. `{ "source": "preset", "tools": [...] }` é aplicar um conjunto: ignora o recorte e a velocidade com `imgId` e devolve os seus nomes em `omitted` (RC3). Nos dois casos valida tudo antes de mudar |
 | `DELETE /:user/:project/img/:img` e `DELETE .../tool/:tool` | Se uma ferramenta de áudio ficar sem alvo, a resposta inclui `removedTools`, com o nome e o motivo, para o aviso. Só o vê quem fez a alteração. O `api_gateway`, que hoje responde 204 sem conteúdo, passa a responder 200 com o corpo quando há `removedTools` |
 | `DELETE /:user/:project` | Cancela a execução e apaga o áudio de substituição e a pasta da execução. Se ela estiver a finalizar, já não se cancela, mas os resultados que está a guardar também são apagados. Os originais e os resultados que a base deixa no armazenamento continuam lá: é uma limitação da base |
 | `GET /:user/:project/process/url` | Cada MOV traz também `player_url`, a cópia para o leitor. Um M4A tem o tipo `audio`; hoje só há imagem, vídeo e texto. O mesmo tipo vale nos resultados de um projeto partilhado (`GET /share/:shareId/project`) e no ecrã, que mostra um leitor de som |
@@ -611,8 +627,10 @@ Esboços: mostram o conteúdo, não o aspeto final. As três ferramentas aparece
 | Guardar um conjunto com ferramentas que dependem de um ficheiro do projeto | "Conjunto guardado sem Substituir áudio e Recorte temporal, porque dependem de ficheiros deste projeto." |
 | Guardar um conjunto com duas ferramentas de áudio que passariam a chocar | "Conjunto guardado sem Remover áudio e Extrair áudio, porque não podem aplicar-se as duas a todos os vídeos." |
 | Guardar um conjunto com uma ferramenta de um só vídeo | "No conjunto, Remover áudio passa a aplicar-se a todos os vídeos." |
+| Aplicar um conjunto antigo ou partilhado com um recorte ou uma velocidade de um vídeo | "Conjunto aplicado sem Recorte temporal, porque depende de um ficheiro de outro projeto." |
+| O mesmo, sem sobrar nenhuma ferramenta | "O conjunto não foi aplicado, porque todas as ferramentas dependem de ficheiros de outro projeto." |
 | Aplicar um conjunto que o projeto não aceita | O texto do erro; as ferramentas ficam como estavam |
-| Alterar ferramentas durante uma execução | "Há uma execução em curso. Se continuares, é cancelada e as operações são devolvidas." |
+| Alterar ferramentas numa execução que ainda não está a finalizar | "Este projeto está a ser processado. Se continuares, a execução é cancelada e as operações são devolvidas." |
 | O vídeo a que a ferramenta de áudio se aplicava foi eliminado | "Remover áudio foi retirada, porque o vídeo {nome} já não existe." |
 | O projeto ficou sem vídeos e havia uma ferramenta de áudio | "Remover áudio foi retirada, porque o projeto já não tem vídeos." |
 | Alterar ferramentas ou ficheiros quando a execução já está a finalizar | "A execução está a guardar os resultados. A alteração conta para a próxima." |

@@ -229,13 +229,13 @@ O slide 9, p. 6 refere também táticas de modificabilidade, segurança, testabi
 - **Alternativas.** Tratar o áudio como mais um ficheiro do projeto: rejeitada, apareceria na lista e no lote. Apagar ao fim de um prazo os ficheiros nunca usados: rejeitada, exige uma tarefa periódica para um caso raro.
 - **Boas consequências.** O lote e a lista de ficheiros não mudam.
 - **Más consequências.** Mais regras para apagar no momento certo. Um ficheiro nunca usado ocupa espaço até o projeto ser apagado.
-- **Riscos.** R11.
+- **Riscos.** R11. Na base, o parâmetro `owner` sem partilha dá acesso ao projeto de outra pessoa; o `api_gateway` passa a recusá-lo.
 - **Requisitos.** REQ-F3-AUDIO-009 a REQ-F3-AUDIO-011, REQ-F3-AUDIO-020, REQ-F3-AUDIO-026, REQ-F3-AUDIO-028, REQ-F3-AUDIO-029.
 
 ### DA-10 — Regras num só sítio e erros com código
 
 - **Contexto.** Na base, os erros são frases em inglês e o frontend compara o texto. As regras das ferramentas estão espalhadas.
-- **Decisão.** O `projects` valida combinações, limites e valores num só módulo, para o acrescentar, o reordenar, o aplicar um conjunto, a estimativa e a execução. Na configuração verifica-se a forma dos valores; um recorte fora da duração só falha na execução. O servidor envia códigos e o frontend tem todos os textos em português num só ficheiro. A causa técnica fica no registo, em inglês. O `users` limpa os conjuntos antes de os guardar, incluindo o recorte e a velocidade definidos para um vídeo.
+- **Decisão.** O `projects` valida combinações, limites e valores num só módulo, para o acrescentar, o reordenar, o aplicar um conjunto, a estimativa e a execução. Na configuração verifica-se a forma dos valores; um recorte fora da duração só falha na execução. O servidor envia códigos e o frontend tem todos os textos em português num só ficheiro. A causa técnica fica no registo, em inglês. O `users` limpa os conjuntos antes de os guardar, incluindo o recorte e a velocidade definidos para um vídeo. Os conjuntos antigos não são alterados: é o `projects` que ignora essas ferramentas ao aplicar. Sabe que é um conjunto porque o pedido `reorder` o diz (`source: "preset"`).
 - **Alternativas.** Validar só no frontend: rejeitada, um pedido direto passava. Enviar o texto já em português: rejeitada, espalha traduções por vários serviços.
 - **Boas consequências.** A mesma regra vale em todas as rotas. Os testes não dependem do texto.
 - **Más consequências.** O `AGENTS.md` pede mensagens em inglês; tem de ser atualizado para esta regra.
@@ -248,7 +248,7 @@ O slide 9, p. 6 refere também táticas de modificabilidade, segurança, testabi
 | --- | --- | --- |
 | `frontend` | Três ecrãs, confirmação com operações, progresso com a junção, fim da execução por evento, estado lido ao abrir a página, leitor de som, textos dos erros num só ficheiro | Edição atual, exportação em PDF, partilha |
 | `nginx` | Nada. O limite de 1100 MB por pedido chega para o áudio | Tudo |
-| `api_gateway` | Três rotas novas: carregar o áudio, estimativa e última execução. Ao eliminar um ficheiro ou uma ferramenta, passa a entregar o corpo da resposta (`removedTools`) | Autenticação e outras rotas |
+| `api_gateway` | Três rotas novas: carregar o áudio, estimativa e última execução. Ao eliminar um ficheiro ou uma ferramenta, passa a entregar o corpo da resposta (`removedTools`). Recusa `owner` de outra pessoa sem `share` (401) | O resto da autenticação e as outras rotas |
 | `ws_gateway` | Evento `process-finished`; etapa no progresso | Ligações e salas |
 | `projects` | Gestor de execuções, regras, carregamento do áudio, junção, nomes únicos, cópia para o leitor, resolução com a rotação, estimativa, consulta da última execução, sinal de atividade, tipo `audio` nos resultados, apagar o áudio e a pasta com o projeto | Limites no carregamento de imagens e vídeos, partilha, cadeia de imagens |
 | `users` | Débito e devolução sem repetições, com código de erro; limpeza dos conjuntos; código no limite de conjuntos | Contas, perfis, limite de 5 operações |
@@ -266,12 +266,14 @@ As execuções que estiverem a meio quando se instalar esta versão não têm re
 **O que muda no comportamento da base.** Estas mudanças também se notam em projetos sem ferramentas F3. São exceções ao REQ-F3-COM-030, todas pedidas por um requisito:
 
 - falhas, cancelamentos e expirações devolvem as operações e deixam ver os outros resultados (REQ-F3-COM-008 a REQ-F3-COM-015, REQ-F3-COM-036 a REQ-F3-COM-039, REQ-F3-COM-042);
-- uma segunda execução é rejeitada, e mudar o projeto a meio cancela a que está em curso (REQ-F3-COM-021, REQ-F3-COM-040, REQ-F3-COM-041);
+- uma segunda execução é rejeitada, e mudar o projeto cancela a que ainda não está a finalizar (REQ-F3-COM-021, REQ-F3-COM-040, REQ-F3-COM-041);
 - dois resultados com o mesmo nome passam a ter nomes diferentes (REQ-F3-COM-019);
 - a imagem de um vídeo com rotação sai correta (REQ-F3-COM-051);
 - um recorte ou uma velocidade definidos para um vídeo deixam de entrar nos conjuntos (REQ-F3-COM-032);
 - executar outra vez com as mesmas ferramentas, mas com um ficheiro novo, passa a processar (REQ-F3-COM-041);
-- uma configuração com valores não aceites é rejeitada ao guardar (REQ-F3-COM-044).
+- uma configuração com valores não aceites é rejeitada ao guardar (REQ-F3-COM-044);
+- aplicar um conjunto antigo com um recorte ou uma velocidade definidos para um vídeo ignora essas ferramentas, com aviso (REQ-F3-COM-034);
+- um pedido ao projeto de outra pessoa com `owner`, mas sem partilha, passa a dar 401 (REQ-F3-AUDIO-026).
 
 **Limitações conhecidas**
 

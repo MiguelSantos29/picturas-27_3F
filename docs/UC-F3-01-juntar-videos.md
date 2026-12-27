@@ -40,7 +40,7 @@
 | *FA3 – Projeto com imagens e vídeos* | No passo 2, o projeto também tem imagens → O sistema mostra só os vídeos na lista. As imagens seguem o seu processamento habitual. |
 | *FA4 – Cancelamento* | Nos passos 6 a 8, o utilizador cancela → O sistema interrompe o processamento, descarta os resultados da execução e devolve as operações (REQ-F3-COM-008, REQ-F3-COM-012, REQ-F3-COM-013). Se já estiver a guardar os resultados, nada muda (RUN_FINISHED, REQ-F3-COM-038). |
 | *FA5 – Perfil Premium* | No passo 5, o utilizador é Premium → O sistema aplica os limites Premium e não debita quota (REQ-F3-COM-023). |
-| *FA6 – Guardar num conjunto de ferramentas* | Depois do passo 4, o utilizador guarda as ferramentas num conjunto → O sistema guarda a junção sem a lista de vídeos. Um recorte ou uma velocidade definidos para um vídeo ficam de fora, com aviso. Ao aplicar o conjunto, a lista tem todos os vídeos do projeto de destino (REQ-F3-COM-031 a REQ-F3-COM-034). |
+| *FA6 – Guardar num conjunto de ferramentas* | Depois do passo 4, o utilizador guarda as ferramentas num conjunto → O sistema guarda a junção sem a lista de vídeos. Um recorte ou uma velocidade definidos para um vídeo ficam de fora, com aviso. Ao aplicar o conjunto, a lista tem todos os vídeos do projeto de destino, e um recorte ou uma velocidade que venham num conjunto antigo são ignorados, com aviso (REQ-F3-COM-031 a REQ-F3-COM-034). |
 | *FA7 – Alterar ferramentas durante a execução* | Nos passos 6 a 8, o utilizador altera as ferramentas do projeto → O sistema cancela a execução e devolve as operações (REQ-F3-COM-040). Se já estiver a guardar os resultados, aceita a alteração e termina com o que tinha (RC6). |
 
 ## Exceções

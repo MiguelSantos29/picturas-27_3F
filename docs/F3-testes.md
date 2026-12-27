@@ -23,7 +23,7 @@ O texto Dado/Quando/Então de cada teste está nos ficheiros de requisitos. Aqui
 
 ## 2. Dados de teste
 
-Todos os vídeos e sons são gerados com ffmpeg, sem material de terceiros. Os ficheiros ainda não estão no repositório. Todos os comandos foram experimentados uma vez fora dele, com as características reais, e confirmados com ffprobe (ffmpeg 9.0.2). "×2" quer dizer duas cópias com nomes diferentes, porque a base recusa nomes repetidos no mesmo projeto. Nos comandos, `V` e `S` abreviam `-c:v libx264 -pix_fmt yuv420p` e `-c:a aac -ac 2`.
+Todos os vídeos e sons são gerados com ffmpeg, sem material de terceiros, exceto D22. Os ficheiros ainda não estão no repositório. Todos os comandos foram experimentados uma vez fora dele, com as características reais, e confirmados com ffprobe (ffmpeg 9.0.2). "×2" quer dizer duas cópias com nomes diferentes, porque a base recusa nomes repetidos no mesmo projeto. Nos comandos, `V` e `S` abreviam `-c:v libx264 -pix_fmt yuv420p` e `-c:a aac -ac 2`.
 
 | ID | Características | Como gerar |
 | --- | --- | --- |
@@ -45,7 +45,8 @@ Todos os vídeos e sons são gerados com ffmpeg, sem material de terceiros. Os f
 | D16 | Como D02, 1920×1080 com rotação de 90° nos metadados; vê-se em 1080×1920 | `ffmpeg -display_rotation 90 -i d02.mp4 -c copy d16.mp4` |
 | D17 | 30 vídeos de 2 s 1920×1080 30 fps | como D02, com `-t 2`, em ciclo |
 | D18 | Como D01, 45,2 s | mudar `-t 45.2` |
-| D19 | 10 vídeos de 30 s 1920×1080 30 fps, sem som, com velocidades de movimento diferentes | `ffmpeg -f lavfi -i testsrc2=s=1920x1080:r=30 -t 30 -vf scroll=horizontal=0.00N V d19-N.mp4`, com N de 0 a 9 |
+| D19 | 10 vídeos de 30 s 1920×1080 30 fps, sem som, com velocidades de movimento diferentes | `ffmpeg -f lavfi -i testsrc2=s=1920x1080:r=30 -t 30 -vf scroll=horizontal=0.00N V d19-N.mp4`, com N de 0 a 9. Confirmam que a estimativa aparece e reage ao movimento, mas não representam vídeos reais |
+| D22 | 5 excertos de 30 a 35 s de um vídeo real, WebM VP9/Opus 1920×1080 25 fps, sem partes em comum | `ffmpeg -ss T -i samples/video/speech_mandela_177s_1080p.webm -t 30 -c copy d22-N.webm`, com N de 0 a 4 e T = 35 × N. O corte começa no fotograma-chave anterior. Vídeo da simpleshow foundation, CC BY 3.0. É o único real em `samples/video`; os outros são sintéticos ou curtos. É uma animação desenhada, por isso não representa bem uma filmagem |
 | D20 | D08 e D07 curto, sem som | `ffmpeg -i d08.mov -c copy -an d20.mov`, e igual para o WebM |
 | D21 | MP4 1280×720 com fps variáveis: 30 fps até aos 5 s e 15 fps depois; média de 22,7 | `ffmpeg -f lavfi -i testsrc2=s=1280x720:r=30 -t 10 -vf "select='lt(t,5)+not(mod(n,2))'" -fps_mode vfr V d21.mp4` |
 | A1, A2 | MP3 e M4A de 30 s, tom de 1000 Hz | `ffmpeg -f lavfi -i sine=f=1000:r=48000 -t 30 a1.mp3`, e igual para `a2.m4a` |
@@ -127,7 +128,7 @@ Um caso por TST. Tipo: letras da secção 1. Modo: A automático, M manual. A pr
 | TST-AUDIO-23 | REQ-F3-AUDIO-023 | U | A | 1 vídeo simulado | contar brilho, recorte e extrair | 2 | média |
 | TST-AUDIO-24 | REQ-F3-AUDIO-024 | N | A | D03 | 20 remoções seguidas | 19 em ≤ 30 s | média |
 | TST-AUDIO-25 | REQ-F3-AUDIO-025 | N | M | D03 com A1, D03 com A2, M4A | abrir no Chrome e no Firefox | reproduz tudo, com som | alta |
-| TST-AUDIO-26 | REQ-F3-AUDIO-026 | N | A | A1, utilizadores A e B, anónimo | sem acesso e com sessão expirada: carregar ou usar o áudio no projeto de A; usar o `audioId` de A num projeto de B; ler o ficheiro no armazenamento sem ligação assinada | PERMISSION_DENIED; INVALID_PARAMETERS; recusado. 0 acessos | alta |
+| TST-AUDIO-26 | REQ-F3-AUDIO-026 | N | A | A1, utilizadores A e B, anónimo | carregar e usar o áudio no projeto de A: sem partilha (também com `owner`), com sessão expirada, e com partilha só de leitura; usar o `audioId` de A num projeto de B; ler o ficheiro no armazenamento sem ligação assinada | 401; 401; PERMISSION_DENIED; INVALID_PARAMETERS; recusado. 0 acessos | alta |
 | TST-AUDIO-27 | REQ-F3-AUDIO-027 | N | A | D09, A9 | substituir e medir | ≤ 100 ms | alta |
 | TST-AUDIO-28 | REQ-F3-AUDIO-028 | I | A | A1, A2 | trocar, retirar; apagar um projeto com um áudio usado e outro nunca usado | 0 ficheiros no espaço `audio` | alta |
 | TST-AUDIO-29 | REQ-F3-AUDIO-029 | I | A | D03, A1, cópia lenta simulada | retirar a ferramenta durante a cópia; repetir depois da cópia | existe até a cópia terminar; na repetição, é apagado logo | alta |
@@ -163,7 +164,7 @@ Um caso por TST. Tipo: letras da secção 1. Modo: A automático, M manual. A pr
 | TST-CONVERT-23 | REQ-F3-CONVERT-023 | N | A | D03 | 20 conversões para WebM | 19 em ≤ 6 min | média |
 | TST-CONVERT-24 | REQ-F3-CONVERT-024 | N | M | D03 nos três formatos | abrir no Chrome e no Firefox | reproduz tudo, com som | alta |
 | TST-CONVERT-25 | REQ-F3-CONVERT-025 | N | A | D01, D08, D07 curto; sem som, D04 e D20 | 9 conversões com som, 9 sem som, e descodificar tudo | 0 erros | alta |
-| TST-CONVERT-26 | REQ-F3-CONVERT-026 | N | A | D19 | comparar o estimado com o real | 8 com erro ≤ 30% | baixa |
+| TST-CONVERT-26 | REQ-F3-CONVERT-026 | N | A | calibrar: D19 com N = 0, 3, 6 e D22 com N = 0, 3; testar: os outros 7 de D19 e 3 de D22 | acertar os fatores com os 5 primeiros; depois comparar o estimado com o real nos outros 10 | 8 com erro ≤ 30% | baixa |
 | TST-CONVERT-27 | REQ-F3-CONVERT-027 | I | A | D02 com brilho, 30 s | processar sem converter e com MP4 média | diferença ≤ 1% | média |
 
 ### 3.4 Comuns
@@ -180,7 +181,7 @@ Um caso por TST. Tipo: letras da secção 1. Modo: A automático, M manual. A pr
 | TST-COM-08 | REQ-F3-COM-008 | I | A | D03 | executar 3 operações e cancelar; repetir com relógio simulado, das 23:59 às 00:01 UTC | 5 operações; na repetição, a devolução vai para o dia anterior | alta |
 | TST-COM-09 | REQ-F3-COM-009 | I | A | utilizadores A e B | A inicia, B cancela | A recupera, B igual | média |
 | TST-COM-10 | REQ-F3-COM-010 | I | A | D01 ×2, F1 num | converter para WebM | 4 operações | alta |
-| TST-COM-11 | REQ-F3-COM-011 | I | A | armazenamento que falha, e que não responde, simulados | executar; com relógio simulado, passar os 10 min | SOURCE_UNAVAILABLE; PROCESSING_TIMEOUT; 5 operações nos dois | média |
+| TST-COM-11 | REQ-F3-COM-011 | I | A | armazenamento que falha, e que não responde, simulados | executar; com relógio simulado, passar os 10 min; repetir com a ligação cortada antes da resposta | 503 com SOURCE_UNAVAILABLE; 503 com PROCESSING_TIMEOUT; em todos, 5 operações e o erro na consulta da última execução | média |
 | TST-COM-12 | REQ-F3-COM-012 | I | A | D03 em dois projetos, 1 worker | cancelar a primeira | a segunda começa | média |
 | TST-COM-13 | REQ-F3-COM-013 | I | A | D01 ×3, com brilho | concluir uma execução; repetir e cancelar com 1 pronto | resultados anteriores | alta |
 | TST-COM-14 | REQ-F3-COM-014 | I | A | D01 ×3, F1 num, 1 worker | fazer falhar cada posição, incluindo a última | os outros 2 disponíveis | alta |
@@ -203,7 +204,7 @@ Um caso por TST. Tipo: letras da secção 1. Modo: A automático, M manual. A pr
 | TST-COM-31 | REQ-F3-COM-031 | I | A | cadeia simulada | guardar o conjunto e lê-lo; repetir com remover em V1 e em V2, e com remover em V1 e extrair em V2 | sem `order` nem `imgId`; remover uma só vez; nenhuma das duas | média |
 | TST-COM-32 | REQ-F3-COM-032 | I | A | cadeias simuladas | guardar com áudio substituído e recorte de V1; guardar sem ferramentas suficientes; guardar um quinto conjunto | 2 ferramentas; PRESET_TOO_SMALL; PRESET_LIMIT | média |
 | TST-COM-33 | REQ-F3-COM-033 | E | A | D01 ×2, A1, recorte de V1 | guardar o conjunto | aviso com o nome das duas ferramentas | média |
-| TST-COM-34 | REQ-F3-COM-034 | I | A | D01 ×2 noutro projeto | aplicar o conjunto | lista com os 2 vídeos | média |
+| TST-COM-34 | REQ-F3-COM-034 | I | A | D01 ×2 noutro projeto; conjunto antigo com brilho, contraste e um recorte com `imgId`, gravado na base de dados | aplicar cada conjunto; reordenar um projeto com recorte | lista com os 2 vídeos; brilho e contraste, com o recorte em `omitted`; ao reordenar, o recorte mantém-se | média |
 | TST-COM-35 | REQ-F3-COM-035 | I | A | projeto com 1 vídeo | aplicar um conjunto com juntar | INSUFFICIENT_INPUTS, ferramentas iguais | média |
 | TST-COM-36 | REQ-F3-COM-036 | I | A | I1, ferramenta parada, prazo de 1 min | esperar 1 min | PROCESSING_TIMEOUT, nova execução aceite | alta |
 | TST-COM-37 | REQ-F3-COM-037 | I | A | worker simulado, relógio simulado | 2 de 3 respondem e o prazo passa; o terceiro responde depois; repetir com um sinal de atividade antes do prazo | 2 resultados, 3 operações, nada muda com a resposta tardia; com o sinal, não expira | alta |
@@ -240,7 +241,7 @@ Um caso por TST. Tipo: letras da secção 1. Modo: A automático, M manual. A pr
 | L12 Tentativas | 1 interrupção: termina na segunda | 2 interrupções: PROCESSING_INTERRUPTED | não há terceira | TST-COM-27 |
 | L13 Expiração, só imagens | 29 min: em curso | 30 min: expira | 31 min: já expirou | TST-COM-36 |
 | L13 Expiração, com vídeos | 359 min: em curso | 360 min: expira | 361 min: já expirou | TST-COM-36 |
-| L22 Arranque | 9 min: em curso | 10 min: PROCESSING_TIMEOUT | 11 min: já falhou | TST-COM-11 |
+| L22 Arranque | 9 min: em curso | 10 min: 503, PROCESSING_TIMEOUT | 11 min: já falhou | TST-COM-11 |
 | L14 Tempo de uma tarefa | 2 h 55 min: 1 entrega | não se testa, porque o RabbitMQ verifica por intervalos | 3 h 10 min: segunda entrega | TST-COM-46 |
 | L15 Espaço, 198,9 MiB estimados | 198 MiB: INSUFFICIENT_STORAGE | valor calculado ao byte: aceite | 199 MiB: aceite | TST-MERGE-26 |
 | L18 Velocidade, mínimo | 0,24: INVALID_SPEED | 0,25: aceite | 0,26: aceite | TST-COM-30 |
@@ -269,9 +270,9 @@ Antes de cada medição regista-se a máquina: modelo, processador, memória, si
 | TST-MERGE-27, TST-AUDIO-27 | Instante do clarão e do apito no ficheiro produzido | 6 pontos; no áudio, MP3 e M4A | Todos ≤ 100 ms |
 | TST-MERGE-26 | Área de trabalho com tamanho fixo; espaço máximo ocupado | 3 valores de espaço livre | Rejeita abaixo, aceita no valor e acima |
 | TST-AUDIO-25, TST-CONVERT-24 | Ver e ouvir do início ao fim, com as versões dos browsers registadas | 1 por ficheiro e por browser | Todos reproduzem |
-| TST-AUDIO-26 | Pedidos ao projeto de A, `audioId` noutro projeto e leitura direta no armazenamento | 3 utilizadores sem acesso, 3 vias cada | 0 acessos |
+| TST-AUDIO-26 | Pedidos ao projeto de A, `audioId` noutro projeto e leitura direta no armazenamento | 6 casos: Free sem partilha, anónimo, sessão expirada, partilha só de leitura, `audioId` noutro projeto e leitura direta | 401 nos três primeiros, depois PERMISSION_DENIED, INVALID_PARAMETERS e recusado. 0 acessos |
 | TST-CONVERT-25 | Descodificar tudo com ffmpeg e contar os erros | 9 conversões, mais 9 sem som | 0 erros |
-| TST-CONVERT-26 | Diferença entre o tamanho mostrado e o do ficheiro | 10 vídeos | 8 com erro ≤ 30% |
+| TST-CONVERT-26 | Diferença entre o tamanho mostrado e o do ficheiro. Antes, os fatores são calibrados com outros 5 vídeos, convertidos com ffmpeg fora da aplicação | 10 vídeos: 7 sintéticos e 3 excertos reais, com os resultados registados em separado | 8 com erro ≤ 30% |
 | TST-MERGE-28 | Manual, sem rato | 2 browsers | Todas as posições se alcançam |
 | TST-COM-24 | Tempo do pedido à resposta, no browser | 20 pedidos, cada um depois de a execução anterior terminar | 19 em ≤ 2 s |
 | TST-COM-25 | Hora de chegada de cada atualização ao browser | 1 com 60 s; 1 com 600 s em Premium | Maior intervalo ≤ 5 s |
@@ -438,7 +439,7 @@ Requisito → caso de uso → componente → decisão → teste. "Comum" quer di
 | REQ-F3-COM-031 | Comum | Conjuntos | DA-10 | TST-COM-31 | por executar |
 | REQ-F3-COM-032 | Comum | Conjuntos | DA-10 | TST-COM-32 | por executar |
 | REQ-F3-COM-033 | Comum | Interface, Conjuntos | DA-10 | TST-COM-33 | por executar |
-| REQ-F3-COM-034 | UC-F3-01, UC-F3-02 | Regras das ferramentas | DA-10 | TST-COM-34 | por executar |
+| REQ-F3-COM-034 | UC-F3-01, UC-F3-02 | Regras das ferramentas, Rotas, Interface | DA-10 | TST-COM-34 | por executar |
 | REQ-F3-COM-035 | UC-F3-01, UC-F3-02 | Regras das ferramentas | DA-10 | TST-COM-35 | por executar |
 | REQ-F3-COM-036 | Comum | Gestor de execuções, Worker, Configuração | DA-08 | TST-COM-36 | por executar |
 | REQ-F3-COM-037 | UC-F3-02, UC-F3-03 | Gestor de execuções | DA-02 | TST-COM-37 | por executar |
