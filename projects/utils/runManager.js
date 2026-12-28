@@ -7,7 +7,7 @@ const { isVideoMedia, imageTools, videoPipeline, videoOutputName } = require("./
 const { dispatchProcessBatch } = require("./processBatch");
 const { RunError, START_STATUS, isDiskFull, toolErrorCode } = require("./runErrors");
 const { uniqueNames } = require("./uniqueNames");
-const { hasF3 } = require("./toolRules");
+const { hasF3, videoOperations } = require("./toolRules");
 
 const MINUTE = 60 * 1000;
 const CANCELLABLE = ["starting", "processing", "merging"];
@@ -260,7 +260,7 @@ function createRunManager({
     return project.imgs.map((img) => {
       const video = isVideoMedia(img);
       const inList = Boolean(final?.order.includes(String(img._id)));
-      const steps = video ? videoPipeline({ tools }, img._id).length : imageChain.length;
+      const steps = video ? videoOperations(tools, img) : imageChain.length;
       // Nothing to do to a video of the list, or to an image next to a phase 3 tool:
       // the copy of the original is what the merge reads, or the result. As in the base,
       // an image is left out when the pipeline only has video effects.

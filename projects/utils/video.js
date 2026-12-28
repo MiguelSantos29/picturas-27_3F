@@ -20,8 +20,8 @@ const VIDEO_TOOLS = [
 // Effects that only exist for video (images ignore them)
 const VIDEO_ONLY_TOOLS = ["trim", "speed", "subtitles", "extract_frames"];
 
-// Steps after the effects, for the project as a whole. Their rules are in toolRules.js.
-const PROJECT_TOOLS = ["merge"];
+// Phase 3 tools, which come after the effects. Their rules are in toolRules.js.
+const PROJECT_TOOLS = ["merge", "audio_remove", "audio_replace", "audio_extract"];
 
 // Effects that belong to the video they were defined on (params.imgId),
 // because their values only make sense for that video

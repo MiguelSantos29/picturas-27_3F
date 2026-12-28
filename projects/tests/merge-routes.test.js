@@ -114,7 +114,7 @@ describe('merge: configuration', { skip }, () => {
 
   // ---------------------------------------------------------------- estimate
 
-  const limits = { durationS: 60, sizeMB: 100 };
+  const limits = { durationS: 60, sizeMB: 100, audioMB: 50 };
 
   test('TST-COM-05/06/49: the estimate gives the operations without charging', async () => {
     await open({ files: [...three, 'i.png'], tools: [tool('brightness', { brightness: 1.2 })] });

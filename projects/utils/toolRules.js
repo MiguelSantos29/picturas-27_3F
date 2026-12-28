@@ -1,7 +1,7 @@
 // Rules of the phase 3 tools, in one place (DA-10): accepted values, order, combinations,
 // limits, cost, totals and what each video becomes. The routes that add, change, reorder,
-// estimate and run all use them. Audio and convert already have their place in the order
-// and in the combinations; their values are not accepted yet.
+// estimate and run all use them. Convert already has its place in the order and in the
+// combinations; its values are not accepted yet.
 // Errors are codes: the texts and the names of the tools are in the frontend.
 const { VIDEO_LIMITS, isVideoMedia, videoPipeline } = require("./video");
 
@@ -68,10 +68,15 @@ const inOrder = (tools) =>
 
 const sameOrder = (a, b) => String(a?.params?.order) === String(b.order);
 
-function mergeParams(params, imgs, before) {
-  const invalid = new RuleError("INVALID_PARAMETERS", { tool: "merge" });
+function checkFields(tool, params, accepted) {
+  const invalid = new RuleError("INVALID_PARAMETERS", { tool });
   if (!params || typeof params !== "object" || Array.isArray(params)) throw invalid;
-  if (Object.keys(params).some((name) => name !== "order")) throw invalid;
+  if (Object.keys(params).some((name) => !accepted.includes(name))) throw invalid;
+  return invalid;
+}
+
+function mergeParams(params, { imgs, before }) {
+  const invalid = checkFields("merge", params, ["order"]);
 
   const videos = imgs.filter(isVideoMedia).map((img) => String(img._id));
   const order = params.order === undefined ? videos : params.order;
@@ -84,17 +89,56 @@ function mergeParams(params, imgs, before) {
 const tooFewVideos = () => new RuleError("INSUFFICIENT_INPUTS", { tool: "merge" });
 const mergeOf = (tools) => tools.find((tool) => tool.procedure === "merge");
 
+const AUDIO_TOOLS = ["audio_remove", "audio_replace", "audio_extract"];
+const isAudio = ({ procedure }) => AUDIO_TOOLS.includes(procedure);
+
+// Checks an audio tool: all the videos, one of them or the final video (REQ-F3-AUDIO-002)
+const audioParams = (tool, targets) => (params, { imgs, tools, audios }) => {
+  const replaces = tool === "audio_replace";
+  const invalid = checkFields(tool, params, ["target", "imgId", ...(replaces ? ["audioId"] : [])]);
+  const videos = imgs.filter(isVideoMedia).map((img) => String(img._id));
+  if (videos.length === 0) throw new RuleError("INSUFFICIENT_INPUTS", { tool });
+
+  const { target = "each", imgId, audioId } = params;
+  if (!targets.includes(target)) throw invalid;
+  if (target === "final" && !mergeOf(tools)) throw invalid;
+  if (target === "one" ? !videos.includes(imgId) : imgId !== undefined) throw invalid;
+  // Only what was uploaded to this project (REQ-F3-AUDIO-026)
+  if (replaces && !audios.some((audio) => String(audio._id) === audioId && !audio.discarded)) throw invalid;
+  return { target, ...(target === "one" && { imgId }), ...(replaces && { audioId }) };
+};
+
+// Each video has at most one audio tool, and the final video is one more (REQ-F3-AUDIO-016)
+function checkAudioTargets(tools) {
+  const audio = tools.filter(isAudio);
+  const overlap = ({ params: a }, { params: b }) =>
+    a.target === "final" || b.target === "final" ? a.target === b.target
+      : a.target === "each" || b.target === "each" || a.imgId === b.imgId;
+  audio.forEach((tool, i) => {
+    const other = audio.slice(0, i).find((previous) => overlap(previous, tool));
+    if (other) throw new RuleError("INVALID_CHAIN", { tools: [other.procedure, tool.procedure] });
+  });
+  return tools;
+}
+
 // The phase 3 tools that exist, with what checks and completes their values
-const F3_TOOLS = { merge: mergeParams };
+const F3_TOOLS = {
+  merge: mergeParams,
+  audio_remove: audioParams("audio_remove", ["each", "one", "final"]),
+  audio_replace: audioParams("audio_replace", ["each", "one", "final"]),
+  audio_extract: audioParams("audio_extract", ["each", "one"]),
+};
 const isF3 = ({ procedure }) => Object.hasOwn(F3_TOOLS, procedure);
 const hasF3 = (tools) => tools.some(isF3);
 
 // Checked, completed and in the fixed order. `before` are the tools the project already
-// had. Without phase 3 tools nothing changes.
-function prepareTools(tools, imgs, before = []) {
+// had and `audios` the ones uploaded to it. Without phase 3 tools nothing changes.
+function prepareTools(tools, imgs, before = [], audios = []) {
   if (!hasF3(tools)) return tools;
   checkCombination(tools);
-  return inOrder(tools).map((tool) => (isF3(tool) ? { ...tool, params: F3_TOOLS[tool.procedure](tool.params, imgs, before) } : tool));
+  const context = { imgs, before, tools, audios };
+  return checkAudioTargets(inOrder(tools).map((tool) =>
+    (isF3(tool) ? { ...tool, params: F3_TOOLS[tool.procedure](tool.params, context) } : tool)));
 }
 
 function checkProfile(tools, profile) {
@@ -119,7 +163,64 @@ function presetTools(tools) {
   };
 }
 
+// The audio tools whose target is gone leave the project (REQ-F3-AUDIO-030). `deleted` is
+// the video that was just deleted. Returns the tools left and, for the notice, the others.
+function dropWithoutTarget(tools, imgs, deleted = null) {
+  const removed = [];
+  const reasonOf = (tool) => {
+    if (!isAudio(tool)) return null;
+    if (deleted && tool.params.imgId === String(deleted.id)) return { reason: "VIDEO_DELETED", name: deleted.name };
+    if (!imgs.some(isVideoMedia)) return { reason: "NO_VIDEOS" };
+    if (tool.params.target === "final" && !mergeOf(tools)) return { reason: "NO_FINAL_VIDEO" };
+    return null;
+  };
+  const left = tools.filter((tool) => {
+    const why = reasonOf(tool);
+    if (why) removed.push({ procedure: tool.procedure, ...why });
+    return !why;
+  });
+  return { tools: removed.length ? inOrder(left) : tools, removed };
+}
+
+const audioIds = (tools) => [...new Set(tools.map((tool) => tool.params?.audioId).filter(Boolean))].map(String);
+// Files that no tool uses any more
+const droppedAudios = (before, after) => audioIds(before).filter((id) => !audioIds(after).includes(id));
+
 // ---------------------------------------------------------------- cost and permission to copy
+
+const toolFor = (tools, wanted) => tools.find((tool) => isAudio(tool) && wanted(tool.params)) ?? null;
+// The audio tool of one video, and the one of the final video
+const audioOf = (tools, img) =>
+  toolFor(tools, ({ target, imgId }) => target === "each" || (target === "one" && imgId === String(img._id)));
+const finalAudio = (tools) => toolFor(tools, ({ target }) => target === "final");
+
+// Whether a video has sound after its own audio tool
+function hasSound(tools, img) {
+  const procedure = audioOf(tools, img)?.procedure;
+  return procedure === "audio_replace" || (procedure !== "audio_remove" && Boolean(img.video?.audio_codec));
+}
+
+// Operations of one video. Removing nothing is free (REQ-F3-AUDIO-008), and an M4A only
+// pays what changes the sound (REQ-F3-AUDIO-023). With none, nothing changes in the video.
+function videoOperations(tools, img) {
+  const pipeline = videoPipeline({ tools }, img._id);
+  const audio = audioOf(tools, img);
+  if (audio?.procedure === "audio_extract")
+    return pipeline.filter(({ procedure }) => ["trim", "speed"].includes(procedure)).length + 1;
+  const free = !audio || (audio.procedure === "audio_remove" && !img.video?.audio_codec);
+  return pipeline.length + (free ? 0 : 1);
+}
+
+// The merge and the audio of the final video
+function finalOperations(tools, imgs) {
+  const audio = finalAudio(tools);
+  const free = !audio || (audio.procedure === "audio_remove" && !mergeList(tools, imgs).some((img) => hasSound(tools, img)));
+  return mergeOps(tools) + (free ? 0 : 1);
+}
+
+const operationsOf = (tools, imgs) =>
+  sum(imgs.filter(isVideoMedia), (img) => videoOperations(tools, img)) + finalOperations(tools, imgs);
+
 
 // The merge counts one operation, whatever the number of videos
 const mergeOps = (tools) => (mergeOf(tools) ? 1 : 0);
@@ -166,7 +267,7 @@ const DURATION_EFFECTS = {
 // Duration, size and fps after the effects, as Tools/video leaves them. A trim or a speed
 // that cannot be applied is ignored: the run starts and that video fails (L4).
 function afterEffects(tools, img) {
-  const { duration, width, height, fps, audio_codec } = img.video;
+  const { duration, width, height, fps } = img.video;
   let size = { width, height };
   let seconds = duration;
   const pipeline = videoPipeline({ tools }, img._id);
@@ -188,7 +289,7 @@ function afterEffects(tools, img) {
     if (next && next.width > 0 && next.height > 0) size = next;
   }
   return {
-    img, duration: seconds, width: even(size.width), height: even(size.height), fps: fps || 25, audio: !!audio_codec,
+    img, duration: seconds, width: even(size.width), height: even(size.height), fps: fps || 25, audio: hasSound(tools, img),
   };
 }
 
@@ -241,14 +342,15 @@ function adjustments({ videos }) {
 }
 
 // Space a merge needs, in bytes (L15)
-function mergeDiskBytes(tools, imgs, { videos, totalDuration }) {
+function mergeDiskBytes(tools, imgs, { videos, totalDuration }, audios = []) {
+  const used = audios.filter((audio) => audioIds(tools).includes(String(audio._id)));
   const pixels = ({ duration, width, height, fps }) => duration * width * height * fps;
   const listed = new Set(videos.map(({ img }) => String(img._id)));
   const separate = imgs.filter((img) => isVideoMedia(img) && !listed.has(String(img._id)));
   const produced = sum(videos, pixels)
     + 0.5 * pixels({ ...videos[0], duration: totalDuration })
     + 0.5 * sum(separate, (img) => pixels(afterEffects(tools, img)));
-  return sum(imgs, originalSize) + (produced * DISK_BITS_PER_PIXEL) / 8 + DISK_MARGIN_MB * MIB;
+  return sum(imgs, originalSize) + sum(used, (audio) => audio.size_bytes) + (produced * DISK_BITS_PER_PIXEL) / 8 + DISK_MARGIN_MB * MIB;
 }
 
 function finalName(projectName) {
@@ -258,5 +360,6 @@ function finalName(projectName) {
 
 module.exports = {
   RuleError, checkProfile, prepareTools, hasF3, mergeOf, videoAdded, videoRemoved, presetTools,
+  dropWithoutTarget, audioIds, droppedAudios, audioOf, finalAudio, videoOperations, finalOperations, operationsOf,
   mergeOps, allowCopy, planMerge, adjustments, mergeDiskBytes, finalName, sizeExceeded,
 };

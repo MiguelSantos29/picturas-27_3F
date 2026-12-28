@@ -62,13 +62,12 @@ const {
   imageTools,
   videoPipeline,
   unsupportedVideoTools,
-  videoOps,
   validateFrameExtraction,
   insertPipelineTool,
 } = require("../utils/video");
 const {
   RuleError, checkProfile, prepareTools, hasF3, mergeOf, videoAdded, videoRemoved, presetTools,
-  mergeOps, planMerge, adjustments, mergeDiskBytes, finalName, sizeExceeded,
+  finalOperations, operationsOf, planMerge, adjustments, mergeDiskBytes, finalName, sizeExceeded,
 } = require("../utils/toolRules");
 const { AUDIO_LIMITS_MB, uploadAudio, readAudio } = require("../utils/audio");
 const runManager = require("../utils/runs");
@@ -1293,7 +1292,7 @@ router.post("/:user/:project/tool", checkSharePermission, requireEditPermission,
       Project.getOne(req.params.user, req.params.project)
         .then(async (project) => {
           const tool = { procedure: req.body.procedure, params: req.body.params };
-          const tools = prepareTools(insertPipelineTool(project.tools, tool), project.imgs, project.tools);
+          const tools = prepareTools(insertPipelineTool(project.tools, tool), project.imgs, project.tools, project.audios);
           await checkToolProfile(req, tools);
           const pipelineError = validateFrameExtraction(tools);
           if (pipelineError) return res.status(400).jsonp(pipelineError);
@@ -1357,7 +1356,7 @@ router.post(
           res.set("X-Project-Version", String(project.version));
           return res.status(200).jsonp({ omitted, applied: false });
         }
-        const tools = prepareTools(kept.map((tool, position) => ({ ...tool, position })), project.imgs, project.tools);
+        const tools = prepareTools(kept.map((tool, position) => ({ ...tool, position })), project.imgs, project.tools, project.audios);
         await checkToolProfile(req, tools);
         const pipelineError = validateFrameExtraction(tools);
         if (pipelineError) return res.status(400).jsonp(pipelineError);
@@ -1434,7 +1433,7 @@ async function planRun(project, callerId) {
   }
   // Each effect applied to a video counts as one operation; an AI tool is paid once
   const { adv_ops, charged, newTools } = advanced_tool_num(project);
-  return { merge, charged, newTools, operations: adv_ops + videoOps(project) + mergeOps(tools) };
+  return { merge, charged, newTools, operations: adv_ops + operationsOf(tools, project.imgs) };
 }
 
 // What a run would cost and do, without charging or saving anything. `tools` is a
@@ -1448,11 +1447,12 @@ router.post("/:user/:project/process/estimate", checkSharePermission, requireEdi
     if (sent?.some((tool) => typeof tool?.procedure !== "string")) return res.status(400).jsonp("Invalid tool");
 
     const callerId = getCallerId(req);
-    const { maxDurationS = null, maxSizeMB = null } = VIDEO_LIMITS[await profileOf(callerId)] ?? {};
-    const limits = { durationS: maxDurationS, sizeMB: maxSizeMB };
+    const profile = await profileOf(callerId);
+    const { maxDurationS = null, maxSizeMB = null } = VIDEO_LIMITS[profile] ?? {};
+    const limits = { durationS: maxDurationS, sizeMB: maxSizeMB, audioMB: AUDIO_LIMITS_MB[profile] ?? null };
     const stored = project.tools.map((tool) => tool.toObject());
     // In the order they are listed. Without tools it only gives the limits.
-    const tools = prepareTools(sent?.map((tool, position) => ({ ...tool, position })) ?? stored, project.imgs, stored);
+    const tools = prepareTools(sent?.map((tool, position) => ({ ...tool, position })) ?? stored, project.imgs, stored, project.audios);
     if (tools.length === 0) return res.status(200).jsonp({ operations: 0, limits });
 
     const { user_id, _id, imgs, chargedAdvancedTools } = project;
@@ -1491,8 +1491,8 @@ router.post("/:user/:project/process", checkSharePermission, requireEditPermissi
       chargedAdvancedTools: charged + newTools,
       project,
       ...(merge && {
-        final: { name: finalName(project.name), order: merge.videos.map(({ img }) => String(img._id)), ops: mergeOps(project.tools) },
-        diskBytes: mergeDiskBytes(project.tools, project.imgs, merge),
+        final: { name: finalName(project.name), order: merge.videos.map(({ img }) => String(img._id)), ops: finalOperations(project.tools, project.imgs) },
+        diskBytes: mergeDiskBytes(project.tools, project.imgs, merge, project.audios),
       }),
     });
     if (version !== undefined) res.set("X-Project-Version", String(version));
@@ -1558,7 +1558,7 @@ router.put(
             _id: prev_tool._id,
           };
 
-          const tools = prepareTools(project.tools.map((tool) => tool.toObject()), project.imgs, before);
+          const tools = prepareTools(project.tools.map((tool) => tool.toObject()), project.imgs, before, project.audios);
           await checkToolProfile(req, tools);
           const pipelineError = validateFrameExtraction(tools);
           if (pipelineError) return res.status(400).jsonp(pipelineError);
