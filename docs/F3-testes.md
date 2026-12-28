@@ -320,7 +320,24 @@ Estes testes usam o perfil Free e precisam de mais de 5 operações no mesmo dia
 
 Requisito → caso de uso → componente → decisão → teste. "Comum" quer dizer que o requisito vale para os três casos de uso. No resultado, **parcial** quer dizer que os passos executados passaram e que falta o que está indicado, quase sempre porque depende de uma ferramenta de outra etapa. Só "passou" fecha o requisito.
 
-Máquina das medições da etapa 2: Apple M4 Pro, 24 GB, macOS 15 (Darwin 24.6.0), Docker 28.5.1 com 12 CPU e 7,65 GiB, 1 worker. A junção de 600 s em Premium (TST-MERGE-26) chegou a 1950 MiB de memória no contentor. O limite de 2 GB do REQ-F3-MERGE-025 mede-se com 30 vídeos de 2 s, mas a margem com vídeos longos é pequena.
+Máquina das medições da etapa 2: Apple M4 Pro, 24 GB, macOS 15 (Darwin 24.6.0), Docker 28.5.1 com 12 CPU e 7,65 GiB, 1 worker. O limite de 2 GB do REQ-F3-MERGE-025 mede-se com 30 vídeos de 2 s.
+
+A primeira junção de 600 s em Premium (TST-MERGE-26: D24 ×2, 1920×1080 a 30 fps, cada um recortado para 300 s) chegou a 1950 MiB no `docker stats`, que não separa a memória dos processos da cache de ficheiros.
+
+**Medição em 4K.** Perfil Premium, 3 vídeos de 10 s com brilho, `testsrc2` com som, limite de 3 GB no worker. Na primeira tentativa, a 30 fps, os três vídeos falharam ainda nos efeitos, antes da junção: os processos chegaram a 3049 MiB e o sistema matou-os 3 vezes por falta de memória. O contentor não reiniciou. O código da base falha da mesma maneira com um só destes vídeos. O ffmpeg abria um fio por processador, cada um com imagens inteiras, e `-shortest` guardava imagens à espera do som. Os fios passaram a ter número fixo e o fim do vídeo é dado pela duração. O codificador e o CRF são os mesmos, e a semelhança (SSIM) da junção com o original ficou igual: 0,9507 antes e depois.
+
+Depois da correção (2026-12-28), com leituras do cgroup a cada 0,2 s. A memória dos processos e a cache são picos separados, por isso não se somam:
+
+| Caso | Tempo total (junção) | Processos: efeitos / junção | Cache: efeitos / junção | Pico com cache | Disco usado / estimado | Reinícios |
+| --- | --- | --- | --- | --- | --- | --- |
+| 3 × 3840×2160 a 30 fps | 60,5 s (12,2 s) | 2141 / 1895 MiB | 156 / 219 MiB | 2188 MiB | 286 / 1502 MiB | 0 |
+| 3 × 3840×2160 a 60 fps | 119,5 s (23,5 s) | 1881 / 1725 MiB | 229 / 304 MiB | 2091 MiB | 374 / 2858 MiB | 0 |
+| 1920×1080 primeiro, 2 × 3840×2160, a 30 fps | 44,5 s (7,3 s) | 1852 / 574 MiB | 138 / 154 MiB | 1982 MiB | 187 / 930 MiB | 0 |
+| 3 × 20 s, 1920×1080 a 30 fps, com brilho | 32,0 s (7,7 s) | 545 / 551 MiB | 123 / 171 MiB | 706 MiB | 199 / 814 MiB | 0 |
+| 30 × 2 s, 1920×1080 a 30 fps | 11,8 s (11,3 s) | só junção: 508 MiB | 64 MiB | 575 MiB | 89 / 811 MiB | 0 |
+| 600 s: D24 ×2, recortados para 300 s | 214,7 s (68,1 s) | 526 / 604 MiB | 1533 / 1963 MiB | 2596 MiB | 2346 / 7709 MiB | 0 |
+
+No caso de 600 s, o pico é quase todo cache, que o sistema liberta quando precisa. Os seis resultados foram abertos: resolução e fps do primeiro vídeo, 30, 60 ou 600 s certos, som estéreo a 48 kHz. Nos três casos em 4K, a cor e o tom de cada troço confirmam a ordem. O espaço usado ficou entre 11% e 30% do estimado. A estimativa de 1 bit por píxel é prudente de propósito e mantém-se: recusar cedo é melhor do que encher o disco a meio.
 
 | Requisito | Caso de uso | Componentes | Decisão | Teste | Resultado |
 | --- | --- | --- | --- | --- | --- |
@@ -348,8 +365,8 @@ Máquina das medições da etapa 2: Apple M4 Pro, 24 GB, macOS 15 (Darwin 24.6.0
 | REQ-F3-MERGE-022 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-22 | passou (2026-12-28) |
 | REQ-F3-MERGE-023 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-23 | passou (2026-12-28) |
 | REQ-F3-MERGE-024 | UC-F3-01 | Módulo juntar, Worker | DA-03 | TST-MERGE-24 | passou (2026-12-28): 20 em 20; mediana de 37 s, máximo de 38,3 s |
-| REQ-F3-MERGE-025 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-25 | passou (2026-12-28): 60,0 s; pico de 839 MiB |
-| REQ-F3-MERGE-026 | UC-F3-01 | Regras das ferramentas, Configuração | DA-04 | TST-MERGE-26 | passou (2026-12-28): 206 e 207 MiB com o espaço livre simulado; com 600 s, pico de 2,51 GB para 8,08 GB estimados |
+| REQ-F3-MERGE-025 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-25 | passou (2026-12-28): 60,0 s; pico de 839 MiB, e de 575 MiB depois da correção do 4K |
+| REQ-F3-MERGE-026 | UC-F3-01 | Regras das ferramentas, Configuração | DA-04 | TST-MERGE-26 | passou (2026-12-28): 206 e 207 MiB com o espaço livre simulado; com 600 s, pico de 2,51 GB para 8,08 GB estimados, e de 2,46 GB depois da correção do 4K |
 | REQ-F3-MERGE-027 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-27 | passou (2026-12-28): 13 ms nos 6 pontos |
 | REQ-F3-MERGE-028 | UC-F3-01 | Interface | DA-10 | TST-MERGE-28 | parcial (2026-12-28): automático, no Chromium, com 5 vídeos; falta a passagem manual em 2 browsers |
 | REQ-F3-MERGE-029 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-29 | passou (2026-12-28) |

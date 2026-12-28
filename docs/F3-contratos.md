@@ -27,7 +27,7 @@ A base comum e juntar vídeos já estão implementados; áudio e converter estã
 | L14 | Tempo máximo de uma tarefa até ser confirmada | 3 h (10 800 000 ms) | igual | `consumer_timeout` em `rabbitMQ/rabbitmq.conf` | PROCESSING_INTERRUPTED | Alterado: por omissão são 30 min | REQ-F3-COM-046 |
 | L15 | Espaço em disco livre para juntar | fórmula abaixo | igual | `MERGE_DISK_BITS_PER_PIXEL` (1), `MERGE_DISK_MARGIN_MB` (100) | INSUFFICIENT_STORAGE | Novo | REQ-F3-MERGE-026 |
 | L16 | Workers de vídeo | 1 | igual | `VIDEO_WORKERS` | — | Novo | REQ-F3-COM-048 |
-| L23 | Memória de cada réplica do `video_tool` | 3 GB (a confirmar por medição) | igual | `VIDEO_MEM_LIMIT` | PROCESSING_INTERRUPTED | Novo | REQ-F3-COM-027, REQ-F3-MERGE-025 |
+| L23 | Memória de cada réplica do `video_tool` | 3 GB (medido na etapa 2: pico de 2,29 GB em 4K) | igual | `VIDEO_MEM_LIMIT` | PROCESSING_INTERRUPTED | Novo | REQ-F3-COM-027, REQ-F3-MERGE-025 |
 | L17 | Duração da pré-visualização | 3 s | 3 s | `VIDEO_PREVIEW_SECONDS` | — | Base | REQ-F3-COM-020 |
 | L18 | Fator de velocidade | 0,25 a 5 | igual | fixo em `Tools/video/video_processor.py` | INVALID_SPEED | Base | REQ-F3-COM-016 |
 | L19 | Fotogramas extraídos por vídeo | 1 a 100 | igual | fixo em `Tools/video/frame_extraction.py` | texto da base no pedido, INVALID_EXTRACTION na execução | Base; o código de erro é novo | REQ-F3-COM-016 |
@@ -68,7 +68,7 @@ O número L9 foi retirado e não se volta a usar.
 
 **L23.** O limite vale para cada réplica. Se for atingido e o worker cair, vale a regra das 2 tentativas (L12) e o vídeo falha com PROCESSING_INTERRUPTED. Se só o ffmpeg for terminado, o worker continua e responde PROCESSING_FAILED. Os outros serviços não têm limite: o seu consumo não muda nesta fase, e um valor mal escolhido podia parar uma ferramenta de IA que hoje funciona.
 
-**L15.** Espaço estimado, em bytes:
+**L15.** A estimativa é prudente de propósito: 1 bit por píxel dá mais do que o espaço usado (com 600 s, 2,51 GB usados para 8,08 GB estimados). As medições estão na secção 6 de `F3-testes.md`. Espaço estimado, em bytes:
 
 ```
 cópias      = tamanho dos originais do projeto e do áudio de substituição, que a execução copia para a sua pasta

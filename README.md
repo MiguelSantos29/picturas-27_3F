@@ -502,8 +502,9 @@ and **PL5-G6** (count-based PNG/JPEG extraction, frame manifest with timestamps)
 ### Merge videos
 
 Choose **Juntar vídeos** in the toolbar, with a video open or in the grid of the project. The list
-starts with every video of the project: take videos out, change the order with the buttons or the keyboard, and **Guardar**. **Apply** says how
-many operations the run costs and, after confirming, gives one final video, `<project>-final.mp4`.
+starts with every video of the project: take videos out, change the order with the buttons or the
+keyboard, and **Guardar**. **Apply** says how many operations the run costs and, after confirming,
+gives one final video, `<project>-final.mp4`.
 
 - The first video of the list sets the resolution and the frame rate. The others get black bars
   when their shape is different, and silence when they have no sound; the list shows it beforehand.
