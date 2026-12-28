@@ -304,7 +304,7 @@ As execuções que estiverem a meio quando se instalar esta versão não têm re
 
 | O quê | Onde |
 | --- | --- |
-| Creditar o PL2-G4 e as equipas das ideias aceites | `AUTHORS.md` |
+| Dizer que as três ferramentas estão prontas, quando estiverem. A secção da fase 3 já credita o PL2-G4 e as equipas das ideias aceites | `AUTHORS.md` |
 | Explicar as três ferramentas ao utilizador | `README.md` |
 | Retirar `/s3-console/` da tabela de endereços, dizer que os outros portos só funcionam no próprio computador, e juntar o prazo do `nginx` e o limite de memória | `README.md` |
 | Atualizar arquitetura, filas, limites e a regra da língua das mensagens | `AGENTS.md` |

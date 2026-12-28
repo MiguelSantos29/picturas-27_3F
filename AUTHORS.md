@@ -62,10 +62,18 @@ output:
 - **PG64044** — Vítor Hugo Inácio Mina
 - **PG65418** — João Pedro Belece Bernardo
 
-## Continuation — Group PL?-?, 2026/2027
+## Phase 3 — individual work, 2026/2027
 
-That is you. Add your names here as you start working on the project:
+Integration of three video tools (merge videos, manage audio and convert format) on top of a common
+base for the runs. The common base is in place; the three tools are still in development:
 
-- **PG?????** — _name_
+- **PG63522** — José Miguel da Silva Santos
+
+The ideas come from the Phase 1 use cases of these groups:
+
+- **PL2-G4** — base of the three tools: UC-VID-012 (merge), UC-VID-002 (audio), UC-VID-011 (convert)
+- **PL5-G4** — merge: UC-VID-003
+- **PL3-G5** — audio: UC-VID-007; convert: UC-VID-004
+- **PL1-G1** — convert: UC-VID-003
 
 _Note: minor improvements and adjustments have also been introduced by the course lecturers._
