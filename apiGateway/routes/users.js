@@ -30,6 +30,8 @@ JWT structure = JWT with a user's _id information
  * Note: auth.checkToken is a midleware used to verify JWT
  */
 
+for (const name of ["user", "presetId", "shareId"]) router.param(name, auth.checkId);
+
 /**
  * Validate a user's JWT
  * Header: { "Authorization" : "JWT" }
@@ -91,7 +93,8 @@ router.post("/", function (req, res, next) {
  */
 router.post("/:email/login", function (req, res, next) {
   axios
-    .post(usersURL + `${req.params.email}/login`, req.body, {
+    // encoded: a crafted "email" must not reach the internal quota requests
+    .post(usersURL + `${encodeURIComponent(req.params.email)}/login`, req.body, {
       httpsAgent: httpsAgent,
     })
     .then((resp) => res.status(201).jsonp(resp.data))

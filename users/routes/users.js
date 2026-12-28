@@ -23,7 +23,7 @@ const httpsAgent = new https.Agent({
 const usersURL = "https://users:10001/";
 
 // URL interna do microserviço de projects
-const projects_ms = "https://projects:10002/projects/";
+const projects_ms = "https://projects:9001/";
 
 const max_free_daily_op = process.env.FREE_DAILY_OP || 5;
 

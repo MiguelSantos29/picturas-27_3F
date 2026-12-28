@@ -38,6 +38,8 @@ services:
 
   nginx:
     image: nginx:latest
+    # The only port open to other machines. Every other published port is bound to
+    # 127.0.0.1: those services trust the gateway and do not check the session.
     ports:
       - "8080:443"
     networks:
@@ -61,8 +63,8 @@ services:
       -s3.encryptVolumeData
       -master.volumeSizeLimitMB=1024
     ports:
-      - "9000:9000"
-      - "9090:8888"
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9090:8888"
     environment:
       # Admin credentials. SeaweedFS reads these when no -s3.config file is given.
       AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-admin}
@@ -80,7 +82,7 @@ services:
     depends_on:
       - seaweedfs
     ports:
-      - "11000:11000"
+      - "127.0.0.1:11000:11000"
     environment:
       S3_ENDPOINT: "seaweedfs:9000"
       S3_ACCESS_KEY: ${S3_ACCESS_KEY:-admin}
@@ -94,8 +96,8 @@ services:
       context: ./rabbitMQ
     restart: on-failure
     ports:
-      - "5672:5672"
-      - "15672:15672"
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
     environment:
       RABBITMQ_DEFAULT_USER: "user"
       RABBITMQ_DEFAULT_PASS: "password"
@@ -116,7 +118,7 @@ services:
       - elk
     command: mongod --port 27018
     ports:
-        - '27018:27018'
+        - '127.0.0.1:27018:27018'
     healthcheck:
       test: ["CMD", "mongo", "--host", "localhost", "--port", "27018", "--eval", "db.adminCommand('ping')"]
       interval: 10s
@@ -133,7 +135,7 @@ services:
       projects_mongoDB:
         condition: service_started
     ports:
-      - "9002:9001"
+      - "127.0.0.1:9002:9001"
     restart: on-failure
     environment:
       RABBITMQ_HOST: rabbitmq
@@ -155,7 +157,7 @@ services:
     restart: on-failure
     command: mongod --port 27019
     ports:
-        - '27019:27019'
+        - '127.0.0.1:27019:27019'
     healthcheck:
       test: ["CMD", "mongo", "--host", "localhost", "--port", "27019", "--eval", "db.adminCommand('ping')"]
       interval: 10s
@@ -171,7 +173,7 @@ services:
     depends_on:
       - users_mongoDB
     ports:
-      - "10001:10001"
+      - "127.0.0.1:10001:10001"
     restart: on-failure
     environment:
       - FREE_DAILY_OP=5
@@ -202,7 +204,7 @@ services:
       - subscriptions_mongoDB
       - users
     ports:
-      - "11001:11001"
+      - "127.0.0.1:11001:11001"
     restart: on-failure
     environment:
       - SECRET_KEY=card_secret_key
@@ -431,7 +433,7 @@ services:
   generative-mock:
     build: ./generative-mock
     ports:
-      - "7860:7860"
+      - "127.0.0.1:7860:7860"
     networks:
       - elk
     healthcheck:
@@ -500,7 +502,7 @@ services:
     networks:
       - elk
     ports:
-      - "4000:4000"
+      - "127.0.0.1:4000:4000"
     depends_on:
       rabbitmq:
         condition: service_healthy

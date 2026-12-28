@@ -81,8 +81,13 @@ Post answer structure in case of success
 */
 
 /**
- * Note: auth.checkToken is a midleware used to verify JWT
+ * Session checks (auth/auth.js):
+ * - checkToken: the session must be the user in the address (and `?owner=`)
+ * - checkProjectAccess: the same, or a `share` that the projects service checks
+ * - checkSession: any valid session
  */
+
+for (const name of ["user", "project", "img", "tool", "shareId"]) router.param(name, auth.checkId);
 
 // listar links de um projeto (só dono) – protegido
 router.get("/:user/:project/share", auth.checkToken, (req, res) => {
@@ -133,7 +138,7 @@ router.get("/share/:shareId", (req, res) => {
 });
 
 // obter projeto completo via shareId (PROTEGIDO – requer JWT)
-router.get("/share/:shareId/project", auth.checkToken, (req, res) => {
+router.get("/share/:shareId/project", auth.checkSession, (req, res) => {
   const callerId = req.authUserId;
 
   axios
@@ -200,7 +205,7 @@ router.get("/:user", auth.checkToken, function (req, res, next) {
  * @body Empty
  * @returns The required project
  */
-router.get("/:user/:project", auth.checkToken, function (req, res, next) {
+router.get("/:user/:project", auth.checkProjectAccess, function (req, res, next) {
   const ownerId = req.query.owner || req.params.user;
   const callerId = req.authUserId || req.params.user;
 
@@ -225,7 +230,7 @@ router.get("/:user/:project", auth.checkToken, function (req, res, next) {
  */
 router.get(
   "/:user/:project/img/:img",
-  auth.checkToken,
+  auth.checkProjectAccess,
   function (req, res, next) {
     const ownerId = req.query.owner || req.params.user;
     const callerId = req.authUserId || req.params.user;
@@ -249,7 +254,7 @@ router.get(
  * @body Empty
  * @returns The project's images
  */
-router.get("/:user/:project/imgs", auth.checkToken, function (req, res, next) {
+router.get("/:user/:project/imgs", auth.checkProjectAccess, function (req, res, next) {
   const ownerId = req.query.owner || req.params.user;
   const callerId = req.authUserId || req.params.user;
 
@@ -274,7 +279,7 @@ router.get("/:user/:project/imgs", auth.checkToken, function (req, res, next) {
  */
 router.get(
   "/:user/:project/process",
-  auth.checkToken,
+  auth.checkProjectAccess,
   function (req, res, next) {
     const ownerId = req.query.owner || req.params.user;
     const callerId = req.authUserId || req.params.user;
@@ -295,7 +300,7 @@ router.get(
 );
 
   // Cancelar processamento de um projeto
-router.delete("/:user/:project/process", auth.checkToken, (req, res) => {
+router.delete("/:user/:project/process", auth.checkProjectAccess, (req, res) => {
   const ownerId = req.query.owner || req.params.user;
   const callerId = req.authUserId || req.params.user;
 
@@ -329,7 +334,7 @@ router.delete("/:user/:project/process", auth.checkToken, (req, res) => {
  */
 router.get(
   "/:user/:project/process/url",
-  auth.checkToken,
+  auth.checkProjectAccess,
   function (req, res, next) {
     const ownerId = req.query.owner || req.params.user;
     const callerId = req.authUserId || req.params.user;
@@ -370,7 +375,7 @@ router.post("/:user", auth.checkToken, function (req, res, next) {
  */
 router.post(
   "/:user/:project/preview/:img",
-  auth.checkToken,
+  auth.checkProjectAccess,
   function (req, res, next) {
     const ownerId = req.query.owner || req.params.user;
     const callerId = req.authUserId || req.params.user;
@@ -409,7 +414,7 @@ router.post(
 router.post(
   "/:user/:project/img",
   upload.single("image"),
-  auth.checkToken,
+  auth.checkProjectAccess,
   function (req, res, next) {
     const ownerId = req.query.owner || req.params.user;
     const callerId = req.authUserId || req.params.user;
@@ -458,7 +463,7 @@ router.post(
 router.post(
   "/:user/:project/video",
   upload.single("video"),
-  auth.checkToken,
+  auth.checkProjectAccess,
   function (req, res, next) {
     const ownerId = req.query.owner || req.params.user;
     const callerId = req.authUserId || req.params.user;
@@ -503,7 +508,7 @@ router.post(
  * @body { "procedure": String, "params": Object }
  * @returns Post answer structure in case of success
  */
-router.post("/:user/:project/tool", auth.checkToken, function (req, res, next) {
+router.post("/:user/:project/tool", auth.checkProjectAccess, function (req, res, next) {
   const ownerId = req.query.owner || req.params.user;
   const callerId = req.authUserId || req.params.user;
 
@@ -537,7 +542,7 @@ router.post("/:user/:project/tool", auth.checkToken, function (req, res, next) {
  */
 router.post(
   "/:user/:project/reorder",
-  auth.checkToken,
+  auth.checkProjectAccess,
   function (req, res, next) {
     const ownerId = req.query.owner || req.params.user;
     const callerId = req.authUserId || req.params.user;
@@ -573,7 +578,7 @@ router.post(
  */
 router.post(
   "/:user/:project/process",
-  auth.checkToken,
+  auth.checkProjectAccess,
   function (req, res, next) {
     const ownerId = req.query.owner || req.params.user;
     const callerId = req.authUserId || req.params.user;
@@ -614,7 +619,7 @@ router.post(
  * @body { "name": String }
  * @returns Empty
  */
-router.put("/:user/:project", auth.checkToken, function (req, res, next) {
+router.put("/:user/:project", auth.checkProjectAccess, function (req, res, next) {
   const ownerId = req.query.owner || req.params.user;
   const callerId = req.authUserId || req.params.user;
 
@@ -645,7 +650,7 @@ router.put("/:user/:project", auth.checkToken, function (req, res, next) {
  */
 router.put(
   "/:user/:project/tool/:tool",
-  auth.checkToken,
+  auth.checkProjectAccess,
   function (req, res, next) {
     const ownerId = req.query.owner || req.params.user;
     const callerId = req.authUserId || req.params.user;
@@ -685,7 +690,7 @@ router.put(
  * @body Empty
  * @returns Empty
  */
-router.delete("/:user/:project", auth.checkToken, function (req, res, next) {
+router.delete("/:user/:project", auth.checkProjectAccess, function (req, res, next) {
   const ownerId = req.query.owner || req.params.user;
   const callerId = req.authUserId || req.params.user;
 
@@ -716,7 +721,7 @@ router.delete("/:user/:project", auth.checkToken, function (req, res, next) {
  */
 router.delete(
   "/:user/:project/img/:img",
-  auth.checkToken,
+  auth.checkProjectAccess,
   function (req, res, next) {
     const ownerId = req.query.owner || req.params.user;
     const callerId = req.authUserId || req.params.user;
@@ -753,7 +758,7 @@ router.delete(
  */
 router.delete(
   "/:user/:project/tool/:tool",
-  auth.checkToken,
+  auth.checkProjectAccess,
   function (req, res, next) {
     const ownerId = req.query.owner || req.params.user;
     const callerId = req.authUserId || req.params.user;
@@ -784,7 +789,7 @@ router.delete(
 );
 
 // limpar tools + resultados + previews
-router.post("/:user/:project/clear", auth.checkToken, (req, res) => {
+router.post("/:user/:project/clear", auth.checkProjectAccess, (req, res) => {
   const ownerId = req.query.owner || req.params.user;
   const callerId = req.authUserId || req.params.user;
 
@@ -814,7 +819,7 @@ router.post("/:user/:project/clear", auth.checkToken, (req, res) => {
 // ================== AI ASSISTANT ==================
 
 // sugestões do assistente de IA para um projeto
-router.post("/:user/:project/assistant/suggest", auth.checkToken, (req, res) => {
+router.post("/:user/:project/assistant/suggest", auth.checkProjectAccess, (req, res) => {
   const ownerId = req.query.owner || req.params.user;
   const callerId = req.authUserId || req.params.user;
 
@@ -846,7 +851,7 @@ router.post("/:user/:project/assistant/suggest", auth.checkToken, (req, res) => 
 // ================== PRESENCE (ACTIVE EDITORS) ==================
 
 // heartbeat: manter editor ativo
-router.post("/:user/:project/presence", auth.checkToken, (req, res) => {
+router.post("/:user/:project/presence", auth.checkProjectAccess, (req, res) => {
   const ownerId = req.query.owner || req.params.user;
   const callerId = req.authUserId || req.params.user;
 
@@ -868,7 +873,7 @@ router.post("/:user/:project/presence", auth.checkToken, (req, res) => {
 });
 
 // libertar slot
-router.delete("/:user/:project/presence", auth.checkToken, (req, res) => {
+router.delete("/:user/:project/presence", auth.checkProjectAccess, (req, res) => {
   const ownerId = req.query.owner || req.params.user;
   const callerId = req.authUserId || req.params.user;
 
@@ -885,7 +890,7 @@ router.delete("/:user/:project/presence", auth.checkToken, (req, res) => {
     .catch((err) => forwardAxiosError(res, err, "Error releasing presence"));
 });
 
-router.post("/:user/:project/dirty", auth.checkToken, (req, res) => {
+router.post("/:user/:project/dirty", auth.checkProjectAccess, (req, res) => {
   const ownerId = req.query.owner || req.params.user;
   const callerId = req.authUserId || req.params.user;
 

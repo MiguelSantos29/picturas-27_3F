@@ -260,7 +260,8 @@ OOM-killed.
 ## 🔌 Ports and Endpoints
 
 Everything a user needs is behind **one** address: `https://localhost:8080`. The remaining
-ports are published only for **development and debugging**.
+ports are published only for **development and debugging**, and only on `127.0.0.1`: they do not
+answer other machines, because those services do not check who is asking.
 
 ### Through the reverse proxy (HTTPS)
 
@@ -270,9 +271,12 @@ ports are published only for **development and debugging**.
 | `https://localhost:8080/api-gateway/` | REST API (API Gateway)  |
 | `https://localhost:8080/socket.io`    | WebSocket Gateway       |
 | `https://localhost:8080/s3/`          | Object storage (S3 API) |
-| `https://localhost:8080/s3-console/`  | SeaweedFS filer web UI  |
 
-### Published directly on the host
+Requests to `/api-gateway/` may take up to 11 minutes (`proxy_read_timeout` in `nginx/nginx.conf`),
+because the answer to a run only arrives when its tasks are queued. Keep it above
+`RUN_START_TIMEOUT_MIN` (10): change both together.
+
+### Published directly on the host (this computer only)
 
 | Port    | Service              | URL / Credentials                               |
 | ------- | -------------------- | ----------------------------------------------- |
