@@ -73,3 +73,32 @@ O `main` local não estava no commit pedido e o serviço `projects` reiniciava c
 Em dois testes do browser que já existiam mudou a forma, sem lhes tirar exigência: carregar em Apply passa também pela confirmação, e o teste de dois separadores exige agora que os dois acompanhem a execução.
 
 Os guiões das medições e das provas na instância eram temporários e não estão no repositório.
+
+## Revisão: decisões e medição em 4K
+
+````
+Decisões sobre as dúvidas da etapa 2:
+1. Memória: mantém-se o limite dos 30 vídeos. Regista também os 1950 MiB da junção de 600 s, com a resolução e os fps usados.
+2. Espaço: mantém 1 bit por píxel. Regista a medição e que a estimativa é prudente de propósito.
+3. Nomes na página de resultados: fica como na base.
+4. Uniformiza para "conjunto de ferramentas" (ou "conjunto", se não couber) todos os textos visíveis que dizem "Preset". Não mudes nomes no código, rotas nem dados.
+5. Juntar é do projeto inteiro, por isso tem de se poder abrir também a partir da grelha de um projeto com vídeos, sem abrir um deles. Reutiliza o mesmo ecrã e não mostres na grelha as outras ferramentas. Junta um teste do browser.
+6. As contas e os projetos de teste ficam para a etapa 3.
+7. Sim, para o f3-test-mongo, e só esse.
+
+Falta uma medição: juntar em 4K, com perfil Premium.
+- 3 vídeos 3840×2160 a 30 fps, de 10 s cada, com brilho. Repete com 60 fps e com um vídeo 1080p em primeiro lugar.
+- Regista o pico de memória, distinguindo a memória dos processos da cache de ficheiros, o tempo, o espaço usado face ao estimado e se o worker reiniciou.
+- Abre os resultados e confirma resolução, fps, duração, som e ordem.
+- Se passar de 2,5 GB ou o worker cair, reduz o consumo no merge.py (por exemplo, menos threads ou menos fotogramas em espera no codificador) sem mudar a qualidade nem subir o limite do contentor, e mede outra vez, incluindo os 60 s e os 30 vídeos.
+
+Faz commits novos no ramo f3/2-juntar, sem reescrever os que já existem, sem push nem merge. Corre os testes afetados e, no fim, todos uma vez. Devolve o que mudou, as medições e uma só lista de dúvidas.
+````
+
+| Pedido | Resultado |
+| --- | --- |
+| Textos "Preset" | `c59a6a0`. Os erros que o serviço `users` dá em inglês também passaram a ter texto em português |
+| Juntar a partir da grelha | `d5e59c4`, com teste do browser |
+| Medição em 4K | `6c28f67`. Falhou à primeira por falta de memória, nos efeitos e não na junção. Por isso a correção abrange `video_processor.py`, além de `merge.py`. As medições estão na secção 6 de `docs/F3-testes.md` |
+
+Ao procurar a causa, a IA correu algumas medições isoladas com 6 GB, demasiado para os 7,65 GiB do Docker. Passou para os 3 GB do worker e confirmou que nenhum outro serviço em execução tinha reiniciado.

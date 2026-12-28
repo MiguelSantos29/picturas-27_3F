@@ -80,7 +80,7 @@ espaço      = cópias + (intermédios + final + retirados) × 1 bit ÷ 8 + 100 
 
 Ao converter para MOV, *final* e *retirados* contam a dobrar, por causa da cópia MP4 para o leitor. Assume-se que os resultados das imagens cabem na margem de 100 MiB. O tamanho de cada imagem é guardado ao carregar (`size_bytes`); uma imagem carregada antes desta fase não o tem e conta também para a margem. *Intermédios* conta todos os vídeos da lista, por segurança, mesmo os que passam diretamente à junção.
 
-Os intermédios são quase sem perda, por isso contam por inteiro; os resultados são comprimidos e contam metade. O valor de 1 bit por píxel é uma proposta (a confirmar por medição). A conta vê cada execução sozinha: duas junções ao mesmo tempo podem passar as duas. É uma limitação assumida. Se o disco acabar a meio, a execução falha com INSUFFICIENT_STORAGE e devolve as operações.
+Os intermédios são quase sem perda, por isso contam por inteiro; os resultados são comprimidos e contam metade. O valor de 1 bit por píxel é uma proposta própria, confirmada por medição na etapa 2. A conta vê cada execução sozinha: duas junções ao mesmo tempo podem passar as duas. É uma limitação assumida. Se o disco acabar a meio, a execução falha com INSUFFICIENT_STORAGE e devolve as operações.
 
 | Exemplo | Vídeo produzido | Cópias | Espaço, com a margem de 100 |
 | --- | --- | --- | --- |
