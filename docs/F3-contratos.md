@@ -726,7 +726,7 @@ Esboços: mostram o conteúdo, não o aspeto final. As três ferramentas aparece
 
 ![Ecrã gerir áudio](diagramas/ecra-audio.svg)
 
-**Converter formato.** As predefinições só preenchem os campos. A tabela diz o que acontece a cada vídeo. O aviso aparece em cada vídeo que já está no formato escolhido e cuja conversão conta 1 operação (REQ-F3-CONVERT-005).
+**Converter formato.** As predefinições só preenchem os campos. A tabela diz o que acontece a cada vídeo. O aviso aparece em cada vídeo que já está no formato escolhido e cuja conversão conta 1 operação (REQ-F3-CONVERT-005). O esboço mostra a predefinição Web já escolhida; sem predefinição, a qualidade começa em alta.
 
 ![Ecrã converter](diagramas/ecra-converter.svg)
 

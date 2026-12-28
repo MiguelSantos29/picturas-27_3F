@@ -657,6 +657,49 @@ No fim
 - Não faças outra varredura. Devolve um resumo curto por número e só dúvidas que impeçam de implementar.
 ````
 
+## Décimo quinto prompt
+
+````markdown
+Verificação final dos diagramas e das 41 correções da fase 3. Não é para implementar: só podes mudar ficheiros em docs/, e nunca em docs/fase1/.
+
+ANTES
+- git status limpo e main em 43a7c67. Se não estiver, para e diz-me.
+- Lê por inteiro F3-modelos.md, F3-contratos.md, F3-arquitetura.md, REQ-F3-COM-comuns.md e os três UC-F3. Consulta o código sempre que um diagrama mostre algo que já existe.
+
+PARTE A: os 15 diagramas de docs/diagramas/
+Para cada um, lê o .puml, gera o SVG de novo e abre-o como imagem. Não avalies só pelo código.
+
+1. Todos: o SVG corresponde ao .puml atual; está referido no documento certo; os nomes são iguais aos do glossário e dos contratos; a legenda e as cores (existe, alterado, novo) estão certas; não há texto cortado, tapado ou ilegível numa página A4.
+2. casos-de-uso: atores e heranças, permissões do anónimo e do registado, e os casos da base afetados iguais aos dos documentos.
+3. dominio (o nosso diagrama de classes, ao nível dos conceitos): entidades, atributos, multiplicidades e sentido de cada associação contra a secção de dados dos contratos e os modelos atuais do código.
+4. componentes e deployment: cada serviço, fila, base de dados, porto, réplica e ligação contra docker-compose, nginx e as decisões DA. O que já existe confirma-se no código; o que é novo, nos documentos.
+5. estados-execucao: faz uma tabela com T1 a T18 e confirma, para cada uma, origem, destino, condição e efeito na quota. Nenhuma pode faltar, sobrar ou ter duas saídas possíveis.
+6. atividades-projeto: todos os caminhos chegam a um fim e coincidem com os estados e com os fluxos dos UC.
+7. seq-juntar, seq-juntar-falha, seq-substituir-audio, seq-converter-mov e seq-cancelar: segue cada mensagem por ordem. Confirma emissor, recetor, tipo (pedido ou resposta), nome do evento, momento do débito e da devolução, número de operações e estado final contra os contratos, os UC e os requisitos.
+8. ecra-juntar, ecra-audio, ecra-converter e ecra-execucao: campos, opções, limites, valores por omissão, textos e contas dos exemplos contra os UC e os contratos.
+9. Entre diagramas: o mesmo serviço, evento, estado ou regra não pode aparecer de duas formas diferentes.
+
+PARTE B: as 41 correções
+Vê a lista em git show 43a7c67 e em docs/ia/documentos-fase3.md. Para cada uma, abre o sítio corrigido e procura a mesma regra nos outros documentos e diagramas. Classifica como: certa, incompleta ou criou contradição. Não te fies no resumo do commit. Se não conseguires identificar alguma das 41, diz quais.
+
+CORRIGIR
+- Corrige os erros factuais, as contradições e o que não se consiga ler. Se mudares um .puml, gera o SVG e volta a vê-lo.
+- Não mudes por gosto, não redesenhes o que está certo e não cries diagramas, requisitos ou decisões novas. Zero problemas é um resultado válido.
+- Se a correção exigir uma decisão que os documentos não tomam, não decidas: põe na lista de dúvidas, com a tua recomendação.
+- Depois de corrigir, repete a verificação só nos diagramas e regras em que mexeste.
+- Não uses rm. Para temporários, usa mktemp -d.
+- Não pares a meio para perguntar.
+- Se mudares alguma coisa, atualiza o registo de IA e faz um só commit local. Sem push.
+
+NO FIM, devolve
+1. Tabela dos 15 diagramas: nome, comparado com quê, resultado (certo ou corrigido) e o que mudou.
+2. Tabela T1 a T18: certo ou corrigido.
+3. As 41 correções, uma linha cada: certa, incompleta ou criou contradição, com ficheiro e secção.
+4. Problemas encontrados, por gravidade (crítico, médio, baixo), com o ficheiro, a prova e a correção.
+5. O que não conseguiste verificar.
+6. Uma só lista numerada de dúvidas.
+````
+
 ## O que foi feito
 
 | Ficheiro | Resumo |
@@ -708,5 +751,10 @@ No fim
 | Apagar uma conta não apagava os projetos, porque o `users` chama um endereço errado | Endereço certo, com as regras de apagar um projeto (REQ-F3-AUDIO-028) |
 | Os testes que param o worker atuavam sobre o processo principal do contentor, que ignora esses sinais enviados de dentro | `init: true` no `video_tool`, a confirmar na implementação |
 | O REQ-F3-COM-050 estava ligado à DA-01, mas o mecanismo está na DA-07 | Ligado à DA-07 na arquitetura e na matriz |
+| Verificação final (décimo quinto prompt): os diagramas de componentes e de deployment não mostravam que o `users` chama o `projects` ao apagar uma conta | Ligação acrescentada; nos componentes, também as do `projects` ao MongoDB e ao armazenamento e os avisos do worker |
+| Nas sequências de juntar e de converter, o `projects` guardava diretamente no SeaweedFS | Guarda pelo `img_storage`, como no código |
+| Faltavam no diagrama de casos de uso três casos da base que os documentos mudam | Eliminar um ficheiro ou o projeto, abrir um projeto partilhado e apagar a conta |
+| O esboço da execução devolvia só "as operações deste vídeo", e os tamanhos do esboço de converter não batiam com os do esboço de juntar | Textos e contas dos exemplos acertados |
+| Componentes, domínio e atividades ficavam com letra abaixo de 6 pt numa página A4 | Disposição e letra ajustadas |
 
 A verificação final foi feita com um script temporário, fora do repositório. As dúvidas da primeira volta foram decididas no segundo prompt.

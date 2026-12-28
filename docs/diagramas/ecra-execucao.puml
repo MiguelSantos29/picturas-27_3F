@@ -8,14 +8,13 @@
 } | {+
   <b>A processar
   Passo: a juntar os vídeos
-  "██████████████░░░░░░ 70%"
+  "████████████████░░░░ 80%"
   [Cancelar a execução]
 } | {+
   <b>Terminou com falhas
   festa.mov: O vídeo está corrompido
   ou não pode ser lido.
-  As operações deste vídeo
-  foram devolvidas.
+  Foram devolvidas 3 operações.
   { [Fechar] | [Ver resultados] }
 }
 }

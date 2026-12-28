@@ -10,8 +10,8 @@ state "Concluída" as C
 state "Concluída com falhas" as CF
 state "Falhada" as X
 state "Cancelada" as K
-[*] --> I : T1 pedido aceite
-I --> P : T2 quota debitada,\ntarefas enviadas
+[*] --> I : T1 pedido válido
+I --> P : T2 quota\ndebitada,\ntarefas\nenviadas
 I --> X : T3 arranque falha
 I --> K : T4 cancelar,\nalterar ou apagar
 P --> J : T5 todos os vídeos da\nlista terminados sem falhas

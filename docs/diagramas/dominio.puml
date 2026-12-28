@@ -3,9 +3,9 @@
 title Modelo de domínio: conceitos existentes e novos
 hide circle
 hide members
-skinparam nodesep 90
-skinparam ranksep 65
-skinparam minClassWidth 190
+skinparam nodesep 65
+skinparam ranksep 60
+skinparam minClassWidth 110
 skinparam class {
   BorderColor #555555
 }
@@ -29,10 +29,11 @@ class "Falha" as L $NOVO
 class "Resultado" as R $ALTERADO
 class "Vídeo final" as VF $NOVO
 
+' Os espaços dentro das aspas afastam o número da linha
 P "1" -right- "*" U : < tem
 U "1" -right- "*" Q : gasta >
 U "1" -- "*" PR : é dono de >
-U "1" -- "0..4" S : guarda >
+U "1" -- "0..4          " S : guarda >
 PR "1" *-- "*" F : contém >
 PR "1" *-- "*" T : aplica, por ordem >
 S "*" -- "2..*   " T : guarda a configuração de >
@@ -43,16 +44,15 @@ T <|-- T3
 T3 <|-- J
 T3 <|-- G
 T3 <|-- C
-V "2..*" --o "0..1" J : < lista ordenada
+V "2..*" --o "0..1              " J : < lista ordenada
 PR "1" *-- "*" A : contém >
 G "0..1" -- "0..1" A : usa >
-PR "1            " -- "*" X : é processado em >
+PR "1" -- "*" X : é processado em >
 U "1" -- "*" X : inicia e paga >
 X "1" *-- "*" R : produz >
 X "1" *-- "*" L : regista >
 F "0..1" -- "*" R : dá origem a >
-' Os espaços só afastam o número do da linha ao lado
-F "                                                0..1" -- "*" L : < refere-se a
+F "0..1        " -- "*" L : < refere-se a
 R <|-- VF
 V "2..*" -- "*" VF : < junta
 X -[hidden]right- F

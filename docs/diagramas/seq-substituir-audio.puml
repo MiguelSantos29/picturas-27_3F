@@ -19,8 +19,8 @@ F -> P : pedir execução
 P -> P : validar e debitar
 P -> I : ler o áudio
 I --> P : cópia para a pasta da execução
-opt vídeos com efeitos
-  P -> Q : efeitos de cada vídeo
+opt vídeos com efeitos ou áudio próprio
+  P -> Q : efeitos e áudio de cada vídeo
   Q -> W : uma tarefa por vídeo
   W --> P : todos prontos
 end

@@ -1,6 +1,9 @@
 @startuml atividades-projeto
 !include estilo.iuml
 title Do pedido ao resultado
+skinparam ActivityFontSize 15
+skinparam ActivityDiamondFontSize 15
+skinparam ArrowFontSize 15
 start
 :Validar perfil, combinações, limites,
 espaço em disco e valores;

@@ -23,6 +23,9 @@ rectangle PictuRAS {
   usecase "Descarregar os resultados" as D $ALTERADO
   usecase "Guardar um conjunto\nde ferramentas" as S $ALTERADO
   usecase "Aplicar um conjunto\nde ferramentas" as Q $ALTERADO
+  usecase "Eliminar um ficheiro\nou o projeto" as L $ALTERADO
+  usecase "Abrir um projeto\npartilhado" as B $ALTERADO
+  usecase "Apagar a conta" as Z $ALTERADO
   usecase "Carregar ficheiros" as K $EXISTE
 }
 R --> J
@@ -33,9 +36,12 @@ U --> X
 U --> T
 U --> V
 U --> D
+U --> L
 U --> K
 R --> S
 R --> Q
+R --> B
+R --> Z
 note right of C : O anónimo só\nconverte imagens
 legend right
   |= Cor |= Significado |

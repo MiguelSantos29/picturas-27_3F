@@ -53,6 +53,8 @@ A arquitetura documenta-se com vistas (slide 7, p. 29).
 
 Os componentes novos vivem dentro de serviços existentes, exceto `convert_tool`. O `video_tool` tem um módulo por ferramenta (DA-01). O `projects` ganha dois módulos: o gestor de execuções (DA-02) e as regras das ferramentas (DA-10). O worker recebe cada tarefa da `video_queue` e chama os módulos de que ela precisa: efeitos, juntar, áudio e conversão. Os módulos não falam com a fila nem entre si. As respostas dos workers e o sinal de atividade voltam ao gestor de execuções pela `project_queue`.
 
+No desenho, as setas que saem do `projects` valem para o serviço todo, mesmo quando partem de um só módulo. Por exemplo, as rotas também enviam as pré-visualizações para a fila e guardam os originais, e o gestor também usa o MongoDB e faz o débito no `users`. O `frontend` aparece a chamar o `nginx`, porque o seu código corre no browser; no deployment, é o `nginx` que serve as páginas.
+
 | Componente | Onde fica | Estado |
 | --- | --- | --- |
 | Interface | `frontend/` | alterado |
@@ -81,6 +83,7 @@ Os componentes novos vivem dentro de serviços existentes, exceto `convert_tool`
 - As réplicas leem da mesma fila e cada uma trata um vídeo de cada vez.
 - Todas partilham o volume `image_data`. Por isso, réplicas em várias máquinas exigiriam um disco partilhado em rede. Fica fora do âmbito.
 - Para o desenho se ler, ficam de fora serviços da base sem alteração: `watermark_tool_ms`, `generative-mock` e `mongo-backup`.
+- A cor diz respeito ao próprio serviço. A mudança dos portos está na nota e não muda a cor. As bases de dados também ficam como existentes, embora a do `projects` ganhe a coleção `runs`.
 - As setas para o `rabbitmq` nos dois sentidos juntam o pedido e a resposta (`project_queue`).
 - Cada réplica gasta processador e memória e, com legendas, carrega o seu modelo de voz. Por isso tem um limite de memória (L23). Os outros serviços não têm, porque o seu consumo não muda nesta fase.
 

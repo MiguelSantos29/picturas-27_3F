@@ -41,7 +41,7 @@ G --> P
 G --> U
 G --> SU
 SU --> DS
-P --> U
+P <--> U
 P --> IS
 P --> DP
 U --> DU

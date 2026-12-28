@@ -6,9 +6,11 @@ participant frontend as F $ALTERADO
 participant projects as P $ALTERADO
 queue video_queue as Q $EXISTE
 participant video_tool as W $ALTERADO
+participant img_storage as I $ALTERADO
 database "SeaweedFS" as A $EXISTE
 U -> F : Aplicar (MOV, qualidade alta)
 F -> P : pedir execução
+P -> P : validar e debitar
 P -> Q : converter clip.mp4
 Q -> W : tarefa
 alt H.264/AAC sem efeitos
@@ -18,7 +20,8 @@ else não
 end
 W -> W : verificar e criar a cópia MP4
 W --> P : clip.mov e cópia para o leitor
-P -> A : guardar os dois
+P -> I : guardar os dois
+I -> A : guardar
 P --> F : fim da execução
 U -> F : abrir o resultado
 F -> A : pedir a cópia MP4

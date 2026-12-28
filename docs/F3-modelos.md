@@ -51,6 +51,9 @@ Os diagramas estão em `docs/diagramas/`: o ficheiro `.puml` é a fonte e o `.sv
 | Executar as ferramentas do projeto | Uma execução de cada vez, falhas por ficheiro, expiração | REQ-F3-COM-014, REQ-F3-COM-021, REQ-F3-COM-036 |
 | Cancelar a execução | Para o processamento e devolve tudo a quem pagou | REQ-F3-COM-008, REQ-F3-COM-009, REQ-F3-COM-012 |
 | Alterar as ferramentas do projeto | Cancela a execução que ainda não está a finalizar | REQ-F3-COM-040 |
+| Eliminar um ficheiro ou o projeto | Cancela a execução que ainda não está a finalizar. Retira, com aviso, a ferramenta de áudio que fica sem alvo. Com o projeto apagam-se os áudios | REQ-F3-COM-041, REQ-F3-AUDIO-028, REQ-F3-AUDIO-030 |
+| Apagar a conta | Apaga também os projetos, com as mesmas regras | REQ-F3-AUDIO-028 |
+| Abrir um projeto partilhado | O gateway confirma a sessão, o dono e a partilha | REQ-F3-AUDIO-026 |
 | Pré-visualizar um ficheiro | Inclui o áudio do vídeo; não inclui juntar nem converter | REQ-F3-COM-020 |
 | Descarregar os resultados | Nomes únicos, M4A e sem a cópia para o leitor | REQ-F3-COM-019, REQ-F3-AUDIO-020, REQ-F3-CONVERT-011 |
 | Guardar um conjunto de ferramentas | Sem referências a vídeos e sem as ferramentas que dependem de um ficheiro do projeto | REQ-F3-COM-031 a REQ-F3-COM-033 |
@@ -112,7 +115,7 @@ Os diagramas estão em `docs/diagramas/`: o ficheiro `.puml` é a fonte e o `.sv
 
 ## 5. Atividades: do pedido ao resultado
 
-**Para que serve:** mostra o caminho completo de um projeto, com os passos opcionais e as imagens.
+**Para que serve:** mostra o caminho normal de um projeto, com os passos opcionais e as imagens. O cancelamento, a expiração, o arranque falhado e a falha ao guardar estão na secção 4.
 
 ![Atividades](diagramas/atividades-projeto.svg)
 
@@ -123,7 +126,7 @@ Os diagramas estão em `docs/diagramas/`: o ficheiro `.puml` é a fonte e o `.sv
 
 ## 6. Sequências
 
-Para simplificar, os diagramas não mostram o `nginx` nem o `api_gateway`, por onde passam todos os pedidos do browser. Os avisos para o browser passam pelo `ws_gateway`.
+Para simplificar, os diagramas não mostram o `nginx` nem o `api_gateway`, por onde passam todos os pedidos do browser. Os avisos para o browser passam pelo `ws_gateway`. O débito é sempre feito no `users`; os diagramas 6.3 e 6.4 mostram-no só como "validar e debitar".
 
 ### 6.1 Juntar vídeos com sucesso
 

@@ -1,7 +1,7 @@
 @startuml componentes
 !include estilo.iuml
-skinparam nodesep 70
-skinparam ranksep 60
+skinparam nodesep 28
+skinparam ranksep 45
 title Vista de componentes: existentes, alterados e novos
 skinparam componentStyle rectangle
 component "frontend\necrãs, erros em português" as F $ALTERADO
@@ -11,7 +11,7 @@ component "ws_gateway\nfim da execução" as WS $ALTERADO
 component "users\nquota, conjuntos" as US $ALTERADO
 component "subscriptions" as SU $EXISTE
 component "img_storage\nespaço audio" as IS $ALTERADO
-package "projects" $ALTERADO {
+package "projects" as PJ $ALTERADO {
   component "Rotas e vídeo" as PR $ALTERADO
   component "Gestor de execuções" as RM $NOVO
   component "Regras das ferramentas" as RT $NOVO
@@ -31,22 +31,21 @@ database "MongoDB\numa base de dados por serviço" as DB $EXISTE
 folder "image_data" as VOL $EXISTE
 F --> N
 N --> G
-N -[norank]-> WS
+N --> WS
 N --> S3
 G --> PR
 G --> US
 G --> SU
 PR --> RT
 PR --> RM
-RM --> US : débito e devolução
-RM --> DB
+PR <--> US : perfil, quota e\napagar projetos
+PR --> DB
 US --> DB
 SU --> DB
-RM <--> MQ : pedidos, respostas\ne sinal de atividade
-PR --> IS
+RM <--> MQ : pedidos, respostas,\nsinal de atividade e avisos
 IS --> S3
 MQ --> WS : ws_queue
-MQ <--> WK : video_queue /\nproject_queue
+MQ <--> WK : video_queue /\nproject_queue,\nws_queue
 WK --> EF
 WK --> MG
 WK --> AU
@@ -56,9 +55,8 @@ MQ <--> CT : convert_queue /\nproject_queue
 WK --> VOL
 IT --> VOL
 CT --> VOL
-PR -[norank]-> VOL
 RM --> VOL : cópias e sinal\nde cancelamento
-RM --> IS : resultados
+RM --> IS : originais, áudio\ne resultados
 legend right
   |= Cor |= Significado |
   |<$EXISTE> | existe, sem alteração |
