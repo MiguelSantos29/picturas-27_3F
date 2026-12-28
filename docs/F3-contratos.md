@@ -767,7 +767,7 @@ Um documento por execução, no MongoDB do `projects` (DA-02). Os nomes são pro
 | `files` | Por ficheiro: `imgId`, `name`, `inList`, `jobId` (`null` se não precisar de tarefa), operações debitadas, se está pronto, falhou ou falta, e o código do erro |
 | `final` | O mesmo para o vídeo final; `null` sem juntar |
 | `charged`, `chargeDay`, `refunded`, `refundPending` | Operações debitadas, dia do débito, operações devolvidas, e se a devolução ainda está por confirmar |
-| `token` | Liga a execução aos seus resultados. É o número da execução no projeto (`activeToken`), que a base já usava |
+| `token` | Liga a execução aos seus resultados. É o número da execução no projeto (`activeToken`), que a base já usava. Só é atribuído depois de o pedido ser aceite: um pedido recusado, por PROJECT_BUSY ou por versão, não muda nada no projeto |
 | `chargedAdvancedTools` | Quantas ferramentas de IA ficam pagas com esta execução. Só passa para o projeto se ela não for cancelada nem falhar no arranque ou ao guardar |
 | `percent`, `stage` | O último progresso conhecido |
 | `error` | O código, quando a falha é do arranque ou ao guardar os resultados |

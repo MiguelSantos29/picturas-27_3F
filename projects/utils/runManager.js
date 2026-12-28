@@ -240,7 +240,13 @@ function createRunManager({
     return { jobId: file.jobId, input: file.input, output, tool: tool.procedure, params: tool.params };
   }
 
-  async function launch(run, project, signal) {
+  async function launch(registered, project, signal) {
+    // Only an accepted request takes the next number of the project: the results of
+    // the open run are published by that number, so a refused one must not move it
+    const token = await projects.nextToken(registered.ownerId, registered.projectId);
+    const run = await runs.update(registered._id, ["starting"], { $set: { token } });
+    if (!run) throw new RunError("RUN_CANCELLED");
+
     if (run.needed > 0) {
       const { charged, day } = await quota.charge(run.startedBy, run.needed, String(run._id), signal);
       const updated = await runs.update(run._id, ["starting"], { $set: { charged, chargeDay: day } });
@@ -318,9 +324,8 @@ function createRunManager({
     const described = describeFiles(project, tools, aiOpsPerImage);
     if (!described.some((file) => file.state === "missing")) return fail(400, "The project has no files to process");
 
-    const token = await projects.nextToken(ownerId, projectId);
     const run = await runs.create({
-      projectId, ownerId, startedBy, token, tools, files: described, chargedAdvancedTools,
+      projectId, ownerId, startedBy, tools, files: described, chargedAdvancedTools,
       status: "starting", open: true, startedAt: now(), lastActivityAt: now(),
       needed: described.reduce((sum, file) => sum + file.ops, 0),
     });

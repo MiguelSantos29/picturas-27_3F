@@ -289,6 +289,51 @@ describe('runs', { skip }, () => {
     assert.equal(w.left(), 4);
   });
 
+  // What a refused request must leave as it was: the open run has to reach its end
+  const refusedAndFinished = async (refuse, expected) => {
+    await open({ files: ['a.mp4', 'b.mp4'], tools: [brightness] });
+    const runId = await started();
+    const answer = { processing: await refuse() };
+    await w.reply('a.mp4');
+    w.onUpload = async () => { w.onUpload = null; answer.finalizing = await refuse(); };
+    await w.reply('b.mp4');
+    for (const [state, { status, body }] of Object.entries(answer)) {
+      assert.equal(status, 409, state);
+      expected(body, state);
+    }
+    const last = await w.lastRun();
+    assert.deepEqual([last.runId, last.status, last.refunded], [runId, 'completed', 0]);
+    assert.deepEqual(await w.results(), ['a.mp4', 'b.mp4']);
+    assert.equal(w.left(), 3);
+    assert.equal(w.finished().length, 1);
+  };
+
+  test('TST-COM-21: a request refused as busy does not harm the open run', () =>
+    refusedAndFinished(() => w.process(), (body, state) => assert.deepEqual(body, { code: 'PROJECT_BUSY' }, state)));
+
+  test('TST-COM-21: a request with another version does not harm the open run', () =>
+    refusedAndFinished(() => w.process({ version: 99 }), (body, state) => assert.ok(body.code === 'PROJECT_BUSY' || 'serverVersion' in body, state)));
+
+  test('TST-COM-21: of two requests at the same time, the accepted one reaches its end', async () => {
+    for (let round = 0; round < 5; round++) {
+      await open({ files: ['a.mp4'], tools: [brightness] });
+      const answers = await Promise.all([w.process(), w.process()]);
+      assert.deepEqual(answers.map((a) => a.status).sort(), [201, 409]);
+      await w.reply('a.mp4');
+      assert.equal((await w.lastRun()).status, 'completed', `round ${round}`);
+      assert.deepEqual(await w.results(), ['a.mp4']);
+      w.cleanup();
+    }
+  });
+
+  test('TST-COM-21: a request refused by its version changes nothing in the project', async () => {
+    await open({ files: ['a.mp4'], tools: [brightness] });
+    const before = JSON.stringify(await w.project());
+    assert.equal((await w.process({ version: 99 })).status, 409);
+    assert.equal(JSON.stringify(await w.project()), before);
+    assert.equal(await w.run(), null);
+  });
+
   test('TST-COM-22: the log has the run, the file and the cause', async (t) => {
     await open({ files: ['a.mp4'], tools: [brightness] });
     const runId = await started();

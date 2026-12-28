@@ -193,7 +193,7 @@ Um caso por TST. Tipo: letras da secção 1. Modo: A automático, M manual. A pr
 | TST-COM-18 | REQ-F3-COM-018 | I | A | D01 ×2 | executar cada ferramenta | SHA-256 igual | alta |
 | TST-COM-19 | REQ-F3-COM-019 | I | A | clip.mov, clip.webm | converter para MP4 e descarregar | clip.mp4 e clip-2.mp4 | alta |
 | TST-COM-20 | REQ-F3-COM-020 | I | A | D01 ×2 | pré-visualizar o segundo | 3 s, só esse vídeo, com brilho | média |
-| TST-COM-21 | REQ-F3-COM-021 | I | A | D03 | 2 pedidos seguidos e 2 ao mesmo tempo | 1 aceite, os outros PROJECT_BUSY | alta |
+| TST-COM-21 | REQ-F3-COM-021 | I | A | D03 | 2 pedidos seguidos e 2 ao mesmo tempo; pedir outra, e com outra versão, a processar e a finalizar | 1 aceite, os outros PROJECT_BUSY; a aceite termina Concluída, com os resultados publicados | alta |
 | TST-COM-22 | REQ-F3-COM-022 | I | A | D01 com F1 | procurar o identificador no registo | vídeo e causa | média |
 | TST-COM-23 | REQ-F3-COM-023 | I | A | Premium com 5 operações feitas | pedir 3 | aceite | alta |
 | TST-COM-24 | REQ-F3-COM-024 | N | A | D13 de 50 MB ×2, com juntar | 20 pedidos, cada um depois de a execução anterior terminar | 19 em ≤ 2 s | média |

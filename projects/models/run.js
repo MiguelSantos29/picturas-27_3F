@@ -30,7 +30,7 @@ const runSchema = new mongoose.Schema({
   startedBy: { type: String, required: true }, // started it, pays and gets the notice
   status: { type: String, enum: RUN_STATUSES, required: true },
   open: { type: Boolean, required: true },
-  token: { type: Number, required: true },     // links the run to its results
+  token: { type: Number, default: null },      // links the run to its results; null until the request is accepted
   tools: { type: Array, default: [] },
   files: { type: [fileSchema], default: [] },
   final: { type: mongoose.Schema.Types.Mixed, default: null },
