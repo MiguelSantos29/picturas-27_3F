@@ -377,7 +377,7 @@ Requisito → caso de uso → componente → decisão → teste. "Comum" quer di
 | REQ-F3-AUDIO-023 | UC-F3-02 | Regras das ferramentas | DA-10 | TST-AUDIO-23 | por executar |
 | REQ-F3-AUDIO-024 | UC-F3-02 | Módulo áudio | DA-04 | TST-AUDIO-24 | por executar |
 | REQ-F3-AUDIO-025 | UC-F3-02 | Módulo áudio | DA-05 | TST-AUDIO-25 | por executar |
-| REQ-F3-AUDIO-026 | UC-F3-02 | Rotas, Armazenamento, Configuração | DA-09 | TST-AUDIO-26 | parcial (2026-12-28): sessões, partilha, portos na configuração e consola; faltam os áudios e a tentativa a partir de outra máquina |
+| REQ-F3-AUDIO-026 | UC-F3-02 | Rotas, Armazenamento, Configuração | DA-09 | TST-AUDIO-26 | parcial (2026-12-28): sessões, partilha, `owner` alterado, portos na configuração e consola; faltam os áudios e a tentativa a partir de outra máquina |
 | REQ-F3-AUDIO-027 | UC-F3-02 | Módulo áudio | DA-05 | TST-AUDIO-27 | por executar |
 | REQ-F3-AUDIO-028 | UC-F3-02 | Armazenamento, Rotas | DA-09 | TST-AUDIO-28 | parcial (2026-12-28): pedido de apagar os projetos com a conta; faltam os áudios |
 | REQ-F3-AUDIO-029 | UC-F3-02 | Gestor de execuções, Armazenamento | DA-09 | TST-AUDIO-29 | por executar |
@@ -426,11 +426,11 @@ Requisito → caso de uso → componente → decisão → teste. "Comum" quer di
 | REQ-F3-COM-014 | Comum | Gestor de execuções | DA-02 | TST-COM-14 | parcial (2026-12-28): sem juntar |
 | REQ-F3-COM-015 | Comum | Gestor de execuções, Avisos, Rotas | DA-02 | TST-COM-15 | passou (2026-12-28) |
 | REQ-F3-COM-016 | Comum | Interface, Worker | DA-10 | TST-COM-16 | por executar |
-| REQ-F3-COM-017 | Comum | Interface, Avisos | DA-02 | TST-COM-17 | parcial (2026-12-28): com efeitos; falta a junção |
+| REQ-F3-COM-017 | Comum | Interface, Avisos | DA-02 | TST-COM-17 | parcial (2026-12-28): com efeitos e ao recarregar a meio; falta a junção |
 | REQ-F3-COM-018 | Comum | Worker, Armazenamento | DA-01 | TST-COM-18 | por executar |
 | REQ-F3-COM-019 | Comum | Gestor de execuções | DA-02 | TST-COM-19 | parcial (2026-12-28): nomes iguais com efeitos; falta converter |
 | REQ-F3-COM-020 | Comum | Worker, Rotas | DA-01 | TST-COM-20 | passou (2026-12-28) |
-| REQ-F3-COM-021 | Comum | Gestor de execuções | DA-02 | TST-COM-21 | passou (2026-12-28) |
+| REQ-F3-COM-021 | Comum | Gestor de execuções | DA-02 | TST-COM-21 | passou (2026-12-28): até ao fim da execução, e com dois separadores |
 | REQ-F3-COM-022 | Comum | Gestor de execuções | DA-02 | TST-COM-22 | passou (2026-12-28) |
 | REQ-F3-COM-023 | Comum | Quota | DA-02 | TST-COM-23 | passou (2026-12-28) |
 | REQ-F3-COM-024 | Comum | Rotas, Gestor de execuções | DA-02 | TST-COM-24 | por executar |
@@ -456,7 +456,7 @@ Requisito → caso de uso → componente → decisão → teste. "Comum" quer di
 | REQ-F3-COM-044 | Comum | Regras das ferramentas | DA-10 | TST-COM-44 | por executar |
 | REQ-F3-COM-045 | UC-F3-01, UC-F3-03 | Regras das ferramentas | DA-10 | TST-COM-45 | por executar |
 | REQ-F3-COM-046 | Comum | Fila, Worker | DA-08 | TST-COM-46 | por executar |
-| REQ-F3-COM-047 | Comum | Gestor de execuções | DA-02 | TST-COM-47 | parcial (2026-12-28): com serviços simulados, e 1 reinício real a meio dos efeitos; falta a junção |
+| REQ-F3-COM-047 | Comum | Gestor de execuções | DA-02 | TST-COM-47 | parcial (2026-12-28): com serviços simulados, 1 reinício real a meio dos efeitos e o MongoDB parado 42 s a meio; falta a junção |
 | REQ-F3-COM-048 | Comum | Configuração, Worker | DA-01 | TST-COM-48 | por executar |
 | REQ-F3-COM-049 | Comum | Interface | DA-10 | TST-COM-49 | parcial (2026-12-28): só os textos desta etapa |
 | REQ-F3-COM-050 | Comum | Worker, Configuração | DA-07 | TST-COM-50 | passou (2026-12-28) |
