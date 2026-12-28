@@ -5,7 +5,7 @@ const presetToolSchema = new mongoose.Schema(
     procedure: { type: String, required: true },
     params: { type: mongoose.Schema.Types.Mixed, required: true },
   },
-  { _id: false },
+  { _id: false, minimize: false },
 );
 
 const presetShareSchema = new mongoose.Schema(
@@ -24,7 +24,8 @@ const presetSchema = new mongoose.Schema(
     tools: { type: [presetToolSchema], default: [] },
     share: { type: presetShareSchema, default: () => ({}) },
   },
-  { timestamps: true },
+  // An empty configuration, as the one of the merge in a preset, is kept
+  { timestamps: true, minimize: false, toJSON: { minimize: false } },
 );
 
 // evitar duplicações por user (nome único por owner)

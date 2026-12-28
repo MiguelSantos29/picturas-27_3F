@@ -15,6 +15,7 @@ import {
   previewProjectImage,
   cancelProjectProcess, 
   reorderProjectTools,
+  applyPresetTools,
   listProjectShareLinks,
   createProjectShareLink,
   revokeShareLink,
@@ -420,6 +421,30 @@ export const useReorderProjectTools = (
         queryKey: ["projectResults", uid, pid, token, ownerId, shareId],
         refetchType: "all",
       });
+    },
+  });
+};
+
+export const useApplyPreset = (
+  uid: string,
+  pid: string,
+  token: string,
+  ownerId?: string,
+  shareId?: string,
+) => {
+  const qc = useQueryClient();
+  const projectKey = ["project", uid, pid, token, ownerId, shareId];
+
+  return useMutation({
+    mutationFn: (args: { tools: Omit<ProjectTool, "position">[]; projectVersion: number }) =>
+      applyPresetTools({ uid, pid, token, ownerId, shareId, ...args }),
+    onSuccess: async ({ version }) => {
+      bumpProjectVersion(qc, projectKey, version);
+      qc.invalidateQueries({
+        queryKey: ["projectResults", uid, pid, token, ownerId, shareId],
+        refetchType: "all",
+      });
+      await qc.invalidateQueries({ queryKey: projectKey, refetchType: "all" });
     },
   });
 };

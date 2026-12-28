@@ -15,6 +15,9 @@ export type UserPreset = {
   updatedAt?: string;
 };
 
+// `omitted`: tools left out because they belong to one video of the project
+export type SavedPreset = UserPreset & { omitted: string[] };
+
 export type DefaultPreset = {
   id: string;
   name: string;
@@ -36,7 +39,7 @@ export async function createPreset(args: {
   name: string;
   tools: PresetTool[];
 }) {
-  const resp = await api.post<UserPreset>(
+  const resp = await api.post<SavedPreset>(
     `/users/${args.userId}/presets`,
     { name: args.name, tools: args.tools },
     { headers: { Authorization: `Bearer ${args.token}` } },
@@ -50,7 +53,7 @@ export async function updatePreset(args: {
   presetId: string;
   patch: Partial<{ name: string; tools: PresetTool[] }>;
 }) {
-  const resp = await api.patch<UserPreset>(
+  const resp = await api.patch<SavedPreset>(
     `/users/${args.userId}/presets/${args.presetId}`,
     args.patch,
     { headers: { Authorization: `Bearer ${args.token}` } },

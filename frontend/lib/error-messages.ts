@@ -53,6 +53,8 @@ const ERROR_TEXTS: Record<string, string> = {
   INSUFFICIENT_INPUTS: "Nenhuma ferramenta se aplica aos ficheiros deste projeto.",
   "INSUFFICIENT_INPUTS:merge": "São precisos pelo menos 2 vídeos para usar esta ferramenta.",
   LIMIT_EXCEEDED: "O total é {value} {unit} e o limite do teu perfil é {max} {unit}.",
+  PRESET_TOO_SMALL: "Um conjunto precisa de pelo menos 2 ferramentas que se possam guardar.",
+  PRESET_LIMIT: "Já tens 4 conjuntos guardados. Elimina um para guardares outro.",
   UNSUPPORTED_EFFECT: "Um dos efeitos não está disponível para este ficheiro.",
 };
 
@@ -121,6 +123,24 @@ export const RUN_TEXTS = {
 export function operationsText(operations: number) {
   if (operations === 0) return "Esta execução não gasta operações.";
   return `Esta execução gasta ${operations} ${operations === 1 ? "operação" : "operações"}.`;
+}
+
+const toolList = (procedures: string[]) =>
+  procedures.map(toolName).join(", ").replace(/, ([^,]*)$/, " e $1");
+const depend = (procedures: string[]) => (procedures.length === 1 ? "depende" : "dependem");
+
+// Notices about the tools that a preset leaves out (REQ-F3-COM-033, REQ-F3-COM-034)
+export function presetSavedText(omitted: string[]) {
+  if (omitted.length === 0) return "Conjunto guardado.";
+  return `Conjunto guardado sem ${toolList(omitted)}, porque ${depend(omitted)} de ficheiros deste projeto.`;
+}
+
+export function presetAppliedText(omitted: string[], applied: boolean) {
+  if (!applied) {
+    return "O conjunto não foi aplicado, porque todas as ferramentas dependem de ficheiros de outro projeto.";
+  }
+  if (omitted.length === 0) return "Conjunto aplicado.";
+  return `Conjunto aplicado sem ${toolList(omitted)}, porque ${depend(omitted)} de um ficheiro de outro projeto.`;
 }
 
 export const MERGE_TEXTS = {

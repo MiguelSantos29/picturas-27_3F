@@ -985,6 +985,31 @@ export const processProject = async ({
     return response.headers?.["x-project-version"];
 };
 
+// The tools of a preset replace the ones of the project. `omitted` has the ones left out;
+// without any other, `applied` is false and the project stays as it was.
+export const applyPresetTools = async ({ uid, pid, tools, token, ownerId, shareId, projectVersion }: {
+  uid: string;
+  pid: string;
+  tools: Omit<ProjectTool, "position">[];
+  token: string;
+  ownerId?: string;
+  shareId?: string;
+  projectVersion: number;
+}) => {
+  const response = await api.post<{ omitted: string[]; applied: boolean }>(
+    `/projects/${pathUidFor(uid, ownerId, shareId)}/${pid}/reorder${buildQuery({ ownerId, shareId })}`,
+    { source: "preset", tools },
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "X-Project-Version": String(projectVersion),
+        "X-Op-Id": crypto.randomUUID(),
+      },
+    },
+  );
+  return { ...response.data, version: response.headers?.["x-project-version"] as string | undefined };
+};
+
 // What a run would cost and do (docs/F3-contratos.md, section 6.1)
 export interface RunEstimate {
   operations: number;

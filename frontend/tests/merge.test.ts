@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { adjustmentText, errorText, MERGE_TEXTS, operationsText } from "../lib/error-messages";
+import {
+  adjustmentText, errorText, MERGE_TEXTS, operationsText, presetAppliedText, presetSavedText,
+} from "../lib/error-messages";
 import { mergeOrder, move, runParts, toggle } from "../lib/merge";
 import type { ProjectImage } from "../lib/projects";
 
@@ -55,4 +57,13 @@ test("TST-COM-17: the merge is one more part of the progress", () => {
   assert.equal(runParts(files, [merge("v1", "v2", "v3")]), 1);
   assert.equal(runParts(files, [merge("v1", "v2")]), 2);
   assert.equal(runParts(files, [{ procedure: "trim", params: { imgId: "v1", start: 0, end: 1 } }, merge("v1", "v2", "v3")]), 2);
+});
+
+test("TST-COM-33, TST-COM-34: the notices name the tools that a preset leaves out", () => {
+  assert.equal(presetSavedText([]), "Conjunto guardado.");
+  assert.equal(presetSavedText(["trim", "speed"]),
+    "Conjunto guardado sem Recorte temporal e Velocidade, porque dependem de ficheiros deste projeto.");
+  assert.equal(presetAppliedText(["trim"], true),
+    "Conjunto aplicado sem Recorte temporal, porque depende de um ficheiro de outro projeto.");
+  assert.match(presetAppliedText(["trim"], false), /^O conjunto não foi aplicado/);
 });

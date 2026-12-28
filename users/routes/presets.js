@@ -44,6 +44,26 @@ const DEFAULT_PRESETS = [
   },
 ];
 
+const MIN_TOOLS = 2;
+const MAX_PRESETS = 4;
+
+/**
+ * A preset has no references to the videos of a project: the merge loses its list, and the
+ * trim and the speed of one video stay out (REQ-F3-COM-031, REQ-F3-COM-032).
+ * Returns the tools to save and the procedures left out.
+ */
+function toolsToSave(tools) {
+  const ofOneVideo = (t) => ["trim", "speed"].includes(t.procedure) && t.params?.imgId;
+  return {
+    tools: tools
+      .filter((t) => !ofOneVideo(t))
+      .map((t) => ({ procedure: t.procedure, params: t.procedure === "merge" ? {} : t.params })),
+    omitted: [...new Set(tools.filter(ofOneVideo).map((t) => t.procedure))],
+  };
+}
+
+const refuse = (res, status, code, details) => res.status(status).json({ code, details });
+
 /**
  * RF70: middleware de autenticação
  * - exige Authorization: Bearer <token>
@@ -108,7 +128,7 @@ router.post("/users/:user/presets", requireAuth, async function (req, res) {
       return res.status(400).jsonp("Preset name is required.");
     }
 
-    if (!Array.isArray(tools) || tools.length < 2) {
+    if (!Array.isArray(tools)) {
       return res.status(400).jsonp("A preset must include at least 2 tools.");
     }
 
@@ -119,18 +139,18 @@ router.post("/users/:user/presets", requireAuth, async function (req, res) {
       }
     }
 
-    const MAX_PRESETS = 4;
+    const saved = toolsToSave(tools);
+    if (saved.tools.length < MIN_TOOLS) return refuse(res, 400, "PRESET_TOO_SMALL", { min: MIN_TOOLS });
 
     const count = await Presets.countByUser(req.params.user);
-    if (count >= MAX_PRESETS) {
-      return res.status(409).jsonp(`Preset limit (${MAX_PRESETS}) reached.`);
-}
+    if (count >= MAX_PRESETS) return refuse(res, 409, "PRESET_LIMIT", { max: MAX_PRESETS });
+
     const created = await Presets.create(req.params.user, {
       name: name.trim(),
-      tools: tools.map((t) => ({ procedure: t.procedure, params: t.params })),
+      tools: saved.tools,
     });
 
-    return res.status(201).json(created);
+    return res.status(201).json({ ...created, omitted: saved.omitted });
   } catch (err) {
     // RNF64: duplicate name
     if (err?.code === 11000) {
@@ -152,8 +172,9 @@ router.patch("/users/:user/presets/:presetId", requireAuth, async function (req,
     const patch = {};
     if (typeof name === "string") patch.name = name.trim();
 
+    let omitted = [];
     if (typeof tools !== "undefined") {
-      if (!Array.isArray(tools) || tools.length < 2) {
+      if (!Array.isArray(tools)) {
         return res.status(400).jsonp("A preset must include at least 2 tools.");
       }
       for (const t of tools) {
@@ -161,13 +182,16 @@ router.patch("/users/:user/presets/:presetId", requireAuth, async function (req,
           return res.status(400).jsonp("Invalid tool format in preset.");
         }
       }
-      patch.tools = tools.map((t) => ({ procedure: t.procedure, params: t.params }));
+      const saved = toolsToSave(tools);
+      if (saved.tools.length < MIN_TOOLS) return refuse(res, 400, "PRESET_TOO_SMALL", { min: MIN_TOOLS });
+      patch.tools = saved.tools;
+      omitted = saved.omitted;
     }
 
     const updated = await Presets.update(req.params.user, req.params.presetId, patch);
     if (!updated) return res.status(404).jsonp("Preset not found.");
 
-    return res.status(200).json(updated);
+    return res.status(200).json({ ...updated, omitted });
   } catch (err) {
     if (err?.code === 11000) {
       return res.status(409).jsonp("A preset with that name already exists.");

@@ -6,14 +6,15 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useSession } from "@/providers/session-provider";
-import { useConfirmChange, useProjectInfo, useSetProjectTools } from "@/providers/project-provider";
+import { useConfirmChange, useProjectInfo } from "@/providers/project-provider";
 import { usePresetsQuery } from "@/lib/queries/presets";
 import { useCreatePreset } from "@/lib/mutations/presets";
-import { useReorderProjectTools } from "@/lib/mutations/projects";
+import { useApplyPreset } from "@/lib/mutations/projects";
 import { useSearchParams } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
-import { getErrorMessage } from "@/lib/error-messages";
+import { getErrorMessage, presetAppliedText, presetSavedText } from "@/lib/error-messages";
 import type { PresetTool } from "@/lib/presets";
+import type { ProjectTool } from "@/lib/projects";
 import { useDeletePreset, useSharePreset, useUpdatePreset } from "@/lib/mutations/presets";
 import { Label } from "@/components/ui/label";
 import { DialogDescription } from "@/components/ui/dialog";
@@ -22,7 +23,6 @@ export function PresetsDialog() {
   const session = useSession();
   const confirmChange = useConfirmChange();
   const project = useProjectInfo();
-  const setTools = useSetProjectTools();
   const searchParams = useSearchParams();
   const { toast } = useToast();
   const updatePreset = useUpdatePreset(session.user._id, session.token);
@@ -35,7 +35,7 @@ export function PresetsDialog() {
   const { data, isLoading } = usePresetsQuery(session.user._id, session.token);
   const createPreset = useCreatePreset(session.user._id, session.token);
 
-  const reorder = useReorderProjectTools(
+  const applyToProject = useApplyPreset(
     session.user._id,
     project._id,
     session.token,
@@ -73,15 +73,13 @@ export function PresetsDialog() {
   async function applyPreset(tools: PresetTool[]) {
     if (!(await confirmChange())) return;
 
-    // RNF60: UI update imediata (optimistic)
-    const withPositions = tools.map((t, idx) => ({ ...t, position: idx }));
-    setTools(withPositions as any);
-
-    reorder.mutate(
-      { tools: tools as any, projectVersion: project.version },
+    // O servidor pode recusar o conjunto ou deixar ferramentas de fora: a lista só muda
+    // com a resposta
+    applyToProject.mutate(
+      { tools: tools as Omit<ProjectTool, "position">[], projectVersion: project.version },
       {
-        onSuccess: () => {
-          toast({ title: "Preset aplicado." });
+        onSuccess: ({ omitted, applied }) => {
+          toast({ title: presetAppliedText(omitted, applied) });
         },
         onError: (error) => {
           const { title, description } = getErrorMessage("project-update", error);
@@ -119,18 +117,14 @@ export function PresetsDialog() {
     createPreset.mutate(
       { name: trimmed, tools: currentToolsForPreset },
       {
-        onSuccess: () => {
-          toast({ title: "Preset guardado." });
+        onSuccess: ({ omitted }) => {
+          toast({ title: presetSavedText(omitted) });
           setName("");
         },
-        onError: (error: any) => {
-          // 409 -> nome duplicado
-          const msg = typeof error?.response?.data === "string" ? error.response.data : null;
-          toast({
-            title: "Erro ao guardar preset",
-            description: msg ?? "Tenta outro nome.",
-            variant: "destructive",
-          });
+        onError: (error) => {
+          // 409 sem código -> nome duplicado
+          const { description } = getErrorMessage("project-update", error);
+          toast({ title: "Erro ao guardar preset", description, variant: "destructive" });
         },
       },
     );
@@ -158,13 +152,13 @@ export function PresetsDialog() {
     updatePreset.mutate(
         { presetId: editingId, patch },
         {
-        onSuccess: () => {
-            toast({ title: "Preset atualizado." });
+        onSuccess: ({ omitted }) => {
+            toast({ title: omitted.length > 0 ? presetSavedText(omitted) : "Preset atualizado." });
             setEditingId(null);
         },
-        onError: (error: any) => {
-            const msg = typeof error?.response?.data === "string" ? error.response.data : "Erro ao atualizar preset.";
-            toast({ title: "Erro", description: msg, variant: "destructive" });
+        onError: (error) => {
+            const { description } = getErrorMessage("project-update", error);
+            toast({ title: "Erro", description, variant: "destructive" });
         },
         },
     );
