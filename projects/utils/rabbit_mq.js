@@ -1,4 +1,5 @@
 const amqp = require('amqplib');
+const { isPassing } = require('./passingErrors');
 
 const rabbit_host = process.env.RABBITMQ_HOST;
 const rabbit_port = process.env.RABBITMQ_PORT;
@@ -10,7 +11,8 @@ const rabbit_mq_sv = `amqp://${rabbit_username}:${rabbit_password}@${rabbit_host
 
 const CONFIRM_TIMEOUT_MS = 10 * 1000;
 const RETRY_MS = 2000;
-const HANDLER_ATTEMPTS = 3;
+const MAX_RETRY_MS = 30 * 1000;
+const HANDLER_ATTEMPTS = 3; // for a message that fails by itself
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -63,14 +65,24 @@ async function send_rabbit_msg(msg, queue) {
     }
 }
 
-async function handle(callback, msg) {
-    for (let attempt = 1; attempt <= HANDLER_ATTEMPTS; attempt++) {
+// True when the message can leave the queue. While MongoDB or RabbitMQ are down it is
+// repeated for as long as needed, because an answer lost here never comes back. Any
+// other error is of the message itself, and must not block the ones behind it.
+async function handle(callback, msg, connected) {
+    let failures = 0;
+    for (let attempt = 1; ; attempt++) {
         try {
-            return await callback(msg);
+            await callback(msg);
+            return true;
         } catch (err) {
             console.error(`[rabbit] error handling a message (attempt ${attempt}):`, err);
-            if (attempt < HANDLER_ATTEMPTS) await wait(RETRY_MS);
+            if (!isPassing(err) && ++failures >= HANDLER_ATTEMPTS) {
+                console.error('[rabbit] message discarded:', String(msg.content).slice(0, 500));
+                return true;
+            }
         }
+        if (connected()) await wait(Math.min(RETRY_MS * attempt, MAX_RETRY_MS));
+        if (!connected()) return false; // RabbitMQ delivers it again
     }
 }
 
@@ -80,7 +92,8 @@ async function read_rabbit_msg(queue, callback) {
     for (;;) {
         try {
             const connection = await connect();
-            const closed = new Promise((resolve) => connection.on('close', resolve));
+            let connected = true;
+            const closed = new Promise((resolve) => connection.on('close', () => { connected = false; resolve(); }));
             const channel = await connection.createChannel();
             channel.on('error', (err) => console.error('[rabbit] channel error:', err.message));
             channel.on('close', () => connection.close().catch(() => {}));
@@ -89,7 +102,7 @@ async function read_rabbit_msg(queue, callback) {
             await channel.prefetch(1);
             await channel.consume(queue, async (msg) => {
                 if (msg === null) return connection.close().catch(() => {});
-                await handle(callback, msg);
+                if (!(await handle(callback, msg, () => connected))) return;
                 try {
                     channel.ack(msg);
                 } catch (_) {

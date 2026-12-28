@@ -569,6 +569,8 @@ PROJECT_BUSY, RUN_FINISHED, RUN_CANCELLED e PRESET_LIMIT também usam o 409, mas
 - Uma devolução que falha, ou que fica sem resposta, fica pendente no registo da execução (`refundPending`). O `projects` repete-a de minuto a minuto e também quando arranca, sempre com o mesmo `runId`. Se a conta já não existir, deixa de a repetir.
 - Em Premium, `charged` e `refunded` são 0.
 
+**Falhas passageiras.** De minuto a minuto, o `projects` retoma também as execuções a finalizar que ninguém está a guardar e fecha, com PROCESSING_INTERRUPTED e devolução, as que ficaram a iniciar para lá do prazo do arranque (L22) sem um pedido à espera. Resultados já publicados não voltam a ser guardados. Uma resposta da `project_queue` só sai da fila depois de tratada: com o MongoDB ou o RabbitMQ em baixo, é repetida até resultar; uma mensagem que falha por si, 3 vezes, é descartada e fica no registo.
+
 **Estimativa.** Pode levar `tools`, com a configuração ainda por guardar; sem ela, usa a do projeto. Valida como a execução e dá os mesmos erros, exceto os da quota e do disco. Com `tools` vazio, devolve 0 operações e os limites, em vez do erro da base: é assim que os ecrãs sabem os limites antes de haver uma ferramenta. `mode` refere-se à imagem: `unchanged` (sem alteração), `copy` (cópia, mesmo que o som seja recodificado) ou `reencode` (recodificação).
 
 Exemplo: converter para MP4 alta. V1 é um MP4 sem efeitos. V2 é um MP4 1920×1080 de 60 s e 45 MiB, com som, recortado para 30 s: 1 operação do recorte e 1 da conversão.

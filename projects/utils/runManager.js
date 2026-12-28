@@ -158,7 +158,9 @@ function createRunManager({
     if (saving.has(key)) return;
     saving.add(key);
     try {
-      let saved = false;
+      // Saving again would first delete what is already being shown
+      const published = () => projects.isPublished(run.ownerId, run.projectId, run.token);
+      let saved = await published();
       for (let attempt = 1; attempt <= saveAttempts && !saved; attempt++) {
         if (!(await projects.exists(run.ownerId, run.projectId))) break;
         if (attempt > 1) await new Promise((resolve) => setTimeout(resolve, saveRetryMs));
@@ -167,6 +169,7 @@ function createRunManager({
           saved = true;
         } catch (error) {
           log(run, "PROCESSING_INTERRUPTED", `saving results, attempt ${attempt}: ${error.message}`);
+          saved = await published();
         }
       }
 
@@ -178,9 +181,10 @@ function createRunManager({
         ? await close(run._id, ["finalizing"], "failed", { refundAll: true, error: "PROCESSING_INTERRUPTED" })
         : await close(run._id, ["finalizing"], partial ? "completed_with_failures" : "completed");
 
+      // The run is closed and will not come back here: the notice goes first
+      if (closed) await afterClose(closed);
       if (failed || !(await projects.exists(run.ownerId, run.projectId)))
         await storage.discardResults(run).catch((error) => log(run, "PROCESSING_INTERRUPTED", `discarding results: ${error.message}`));
-      if (closed) await afterClose(closed);
     } finally {
       saving.delete(key);
     }
@@ -195,10 +199,14 @@ function createRunManager({
       if (finalizing) background(finish(finalizing));
       return;
     }
-    const closed = await close(run._id, WORKING, "failed");
-    if (!closed) return;
+    // Before closing: if it fails, the run is still open and this is repeated
+    const before = await projects.getOne(run.ownerId, run.projectId);
     await settleAdvancedTools(run._id);
-    await afterClose(closed);
+    const closed = await close(run._id, WORKING, "failed");
+    if (closed) await afterClose(closed);
+    // Cancelled in the same instant: nothing stays paid
+    else if (before && (await runs.get(run._id))?.status === "cancelled")
+      await projects.setChargedAdvancedTools(run.projectId, before.chargedAdvancedTools);
   }
 
   // -------------------------------------------------------------------- start
@@ -352,8 +360,9 @@ function createRunManager({
 
     try {
       const processing = await withDeadline((signal) => launch(run, project, signal), startTimeoutMs, controller);
-      // Everything may have been answered while the last tasks were being sent
-      await advance(processing);
+      // Everything may have been answered while the last tasks were being sent. The run
+      // has started: if this fails, maintain() repeats it.
+      await advance(processing).catch((error) => log(run, "-", `could not advance: ${error.message}`));
       return { status: 201, body: { runId: String(run._id) }, version: current.version };
     } catch (error) {
       return { ...(await abortStart(run, error)), version: current.version };
@@ -484,19 +493,37 @@ function createRunManager({
     await advance(expired);
   }
 
-  // Every minute
+  // A start that no request of this process is waiting for
+  async function closeLostStart(run, cause) {
+    if (starting.has(String(run._id))) return;
+    log(run, "PROCESSING_INTERRUPTED", cause);
+    const closed = await close(run._id, ["starting"], "failed", { refundAll: true, error: "PROCESSING_INTERRUPTED" });
+    if (closed) await afterClose(closed);
+  }
+
+  // Every minute: expiry, and what a passing failure left halfway. A run that fails
+  // again does not stop the others.
   async function maintain() {
-    for (const run of await runs.find({ status: { $in: WORKING } })) await expireIfIdle(run);
-    for (const run of await runs.find({ open: false, refundPending: true })) await deliverRefund(run);
+    const each = async (filter, work) => {
+      for (const run of await runs.find(filter)) {
+        await work(run).catch((error) => log(run, "-", `maintenance: ${error.message}`));
+      }
+    };
+    await each({ status: "starting", startedAt: { $lte: new Date(now() - startTimeoutMs) } },
+      (run) => closeLostStart(run, "the start was lost"));
+    await each({ status: { $in: WORKING } }, async (run) => {
+      await expireIfIdle(run);
+      await advance(run);
+    });
+    // finish() ignores the ones that are being saved
+    await each({ status: "finalizing" }, async (run) => background(finish(run)));
+    await each({ open: false, refundPending: true }, deliverRefund);
   }
 
   // Before reading answers: what the previous process left unfinished
   async function recover(startedAt = now()) {
     for (const run of await runs.find({ status: "starting" })) {
-      if (starting.has(String(run._id))) continue; // asked for after this restart
-      log(run, "PROCESSING_INTERRUPTED", "the projects service restarted during the start");
-      const closed = await close(run._id, ["starting"], "failed", { refundAll: true, error: "PROCESSING_INTERRUPTED" });
-      if (closed) await afterClose(closed);
+      await closeLostStart(run, "the projects service restarted during the start");
     }
     for (const run of await runs.find({ status: "finalizing" })) background(finish(run));
     for (const run of await runs.find({ status: { $in: WORKING } })) await advance(run);

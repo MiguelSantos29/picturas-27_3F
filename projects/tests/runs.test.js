@@ -564,6 +564,143 @@ describe('runs', { skip }, () => {
     assert.equal(w.left(), 5);
   });
 
+  // The database fails `times` times in one call and then works again
+  const failing = (t, object, method, { times = 1, after = false, when = () => true } = {}) => {
+    const original = object[method];
+    let left = times;
+    t.mock.method(object, method, async (...args) => {
+      const fails = left > 0 && await when(...args);
+      if (fails) left--;
+      if (fails && !after) throw new Error('database down');
+      const result = await original(...args);
+      if (fails) throw new Error('database down');
+      return result;
+    });
+  };
+  const retaken = async (runId) => {
+    assert.deepEqual([(await w.lastRun()).runId, (await w.lastRun()).status], [runId, 'finalizing']);
+    await w.manager.maintain();
+    await w.idle();
+    assert.equal((await w.lastRun()).status, 'completed');
+    assert.deepEqual(await w.results(), ['a.mp4']);
+    assert.equal([...w.stored.keys()].length, 1);
+    assert.equal(w.left(), 4);
+    assert.equal(w.finished().length, 1);
+    assert.equal((await w.process()).status, 201, 'the project is free again');
+  };
+
+  test('TST-COM-47: a database failure at the end does not leave the run saving for ever', async (t) => {
+    const moments = {
+      'AI tools': () => failing(t, w.projects, 'setChargedAdvancedTools'),
+      closing: () => failing(t, w.runs, 'updateIfCharge'),
+      'reading the project': () => failing(t, w.projects, 'exists'),
+    };
+    for (const [name, fail] of Object.entries(moments)) {
+      await open({ files: ['a.mp4'], tools: [brightness] });
+      const runId = await started();
+      fail();
+      await w.reply('a.mp4');
+      await retaken(runId).catch((error) => { error.message = `${name}: ${error.message}`; throw error; });
+      t.mock.restoreAll();
+      w.cleanup();
+    }
+  });
+
+  test('TST-COM-47: results already published are not saved again nor lost', async (t) => {
+    await open({ files: ['a.mp4'], tools: [brightness] });
+    const runId = await started();
+    failing(t, w.projects, 'setChargedAdvancedTools');
+    await w.reply('a.mp4');
+    w.onUpload = async () => { throw new Error('storage down'); };
+    await retaken(runId);
+  });
+
+  test('TST-COM-47: results published in an attempt that then fails are kept', async (t) => {
+    await open({ files: ['a.mp4'], tools: [brightness] });
+    await started();
+    failing(t, w.projects, 'publishRun', { after: true });
+    let uploads = 0;
+    w.onUpload = async () => { if (++uploads > 1) throw new Error('storage down'); };
+    await w.reply('a.mp4');
+    assert.equal((await w.lastRun()).status, 'completed');
+    assert.deepEqual(await w.results(), ['a.mp4']);
+    assert.equal(w.left(), 4);
+  });
+
+  test('TST-COM-47: a run being saved is not saved twice', async () => {
+    await open({ files: ['a.mp4'], tools: [brightness] });
+    await started();
+    let uploads = 0;
+    w.onUpload = async () => { uploads++; await w.manager.maintain(); };
+    await w.reply('a.mp4');
+    assert.equal(uploads, 1);
+    assert.equal(w.finished().length, 1);
+    assert.deepEqual(await w.results(), ['a.mp4']);
+  });
+
+  test('TST-COM-47: a run whose last answer failed halfway goes on', async (t) => {
+    await open({ files: ['a.mp4'], tools: [brightness] });
+    await started();
+    failing(t, w.runs, 'update', { when: (_id, _from, change) => change.$set?.status === 'finalizing' });
+    await assert.rejects(w.reply('a.mp4'), /database down/);
+    assert.equal((await w.lastRun()).status, 'processing');
+    await w.manager.maintain();
+    await w.idle();
+    assert.equal((await w.lastRun()).status, 'completed');
+    assert.deepEqual(await w.results(), ['a.mp4']);
+  });
+
+  test('TST-COM-47: one run that cannot be read does not stop the others', async (t) => {
+    await open({ files: ['a.mp4'], tools: [brightness] });
+    const first = w;
+    await started();
+    failing(t, w.projects, 'setChargedAdvancedTools');
+    await w.reply('a.mp4');
+    const stuck = String((await w.run())._id);
+    await open({ files: ['a.mp4'], tools: [brightness] });
+    await started();
+    t.mock.restoreAll();
+    failing(t, w.projects, 'setChargedAdvancedTools');
+    await w.reply('a.mp4');
+    failing(t, w.projects, 'setChargedAdvancedTools', { times: 99, when: (project) => String(project) === first.projectId });
+    await w.manager.maintain();
+    await w.idle();
+    assert.equal((await w.lastRun()).status, 'completed');
+    assert.equal((await w.runs.get(stuck)).status, 'finalizing');
+    t.mock.restoreAll();
+    await w.manager.maintain();
+    await w.idle();
+    first.cleanup();
+    assert.equal((await w.runs.get(stuck)).status, 'completed');
+  });
+
+  test('TST-COM-11: a start that was lost is closed when its time is over (L22)', async (t) => {
+    await open({ files: ['a.mp4'], tools: [brightness] });
+    failing(t, w.projects, 'getOne', { when: async () => Boolean(await w.runs.getOpen(w.projectId)) });
+    assert.equal((await w.process()).status, 500);
+    const lost = await w.run();
+    assert.equal(lost.status, 'starting');
+    await w.manager.maintain();
+    assert.equal((await w.lastRun()).status, 'starting', 'still within its time');
+    await w.runs.set(lost._id, { startedAt: new Date(Date.now() - 2 * 60 * 1000) });
+    await w.manager.maintain();
+    const last = await w.lastRun();
+    assert.deepEqual([last.status, last.failed[0].code], ['failed', 'PROCESSING_INTERRUPTED']);
+    assert.equal(w.left(), 5);
+    assert.equal((await w.process()).status, 201);
+  });
+
+  test('TST-COM-11: a start in progress in this process is left alone', async () => {
+    await open({ files: ['a.mp4'], tools: [brightness] });
+    w.onDownload = async () => {
+      w.onDownload = null;
+      await w.runs.set((await w.run())._id, { startedAt: new Date(Date.now() - 60 * 60 * 1000) });
+      await w.manager.maintain();
+    };
+    await started();
+    assert.equal((await w.lastRun()).status, 'processing');
+  });
+
   test('TST-COM-47: after a restart, a start fails and the others go on', async () => {
     await open({ files: ['a.mp4', 'b.mp4'], tools: [brightness] });
     // The service died during the start, with the operations already charged

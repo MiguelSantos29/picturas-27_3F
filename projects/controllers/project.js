@@ -120,6 +120,9 @@ module.exports.nextToken = async (user_id, project_id) => {
   return project?.activeToken ?? 0;
 };
 
+module.exports.isPublished = async (user_id, project_id, token) =>
+  Boolean(await Project.exists({ user_id, _id: project_id, committedToken: token }));
+
 // The results of `token` replace the previous ones. Safe to repeat.
 module.exports.publishRun = async (user_id, project_id, token, tools) => {
   const project = await module.exports.getOne(user_id, project_id);

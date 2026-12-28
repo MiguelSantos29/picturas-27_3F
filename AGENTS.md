@@ -138,6 +138,8 @@ cd Tools/video && python3 -m venv .venv && .venv/bin/pip install -r requirements
   expires (`RUN_IMAGE_TIMEOUT_MIN`). A message without a parameter the tool needs kills it.
 - The users service answers some errors with non-standard 701/702 statuses. A refused charge is a
   403 with `QUOTA_EXCEEDED`.
+- Every step of `runManager.js` may be repeated: `maintain()` takes up what a passing failure left
+  halfway, and `utils/passingErrors.js` says which errors make an answer stay in the queue.
 - `proxy_read_timeout` of `/api-gateway/` must stay above `RUN_START_TIMEOUT_MIN`.
 - Image/video handling is branched in the orchestrator and PIL effects are duplicated in
   `Tools/video/effects.py`. `video_tool` handles one video at a time; `VIDEO_WORKERS` sets how
