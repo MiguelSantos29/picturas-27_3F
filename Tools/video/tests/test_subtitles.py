@@ -50,6 +50,22 @@ def test_caption_rendering_preserves_audio_and_original(sample_video, tmp_path, 
     assert not list(tmp_path.glob("captions-*"))
 
 
+def test_model_leaves_the_memory_before_ffmpeg_starts(sample_video, tmp_path, monkeypatch):
+    """In 4K the model and ffmpeg together went over the memory of the worker."""
+    steps, run = [], subprocess.run
+    monkeypatch.setattr(subtitles, "speech_model", Recognizer)
+    monkeypatch.setattr(subtitles, "_forget_model", lambda: steps.append("released"))
+
+    def watched(command, *args, **kwargs):
+        if "libx264" in command:
+            steps.append("ffmpeg")
+            assert command.count("-threads") == 2
+        return run(command, *args, **kwargs)
+    monkeypatch.setattr(subtitles.subprocess, "run", watched)
+    info = process_video(sample_video, str(tmp_path / "out.mp4"), [{"procedure": "subtitles"}])
+    assert steps == ["released", "ffmpeg"] and info["has_audio"]
+
+
 def test_order_and_preview(sample_video, tmp_path, monkeypatch):
     seen = []
     class RecordingRecognizer(Recognizer):

@@ -1,8 +1,11 @@
 """Local speech recognition and burned-in captions, inspired by PL2-G5.
 
-The model is loaded once per worker, lazily, and cached on a Docker volume.
+The files of the model are cached on a Docker volume. It is loaded for each video and
+leaves the memory before ffmpeg starts: in 4K the two together go over the worker limit.
 No speech/audio is a successful no-op; model or encoder failures are errors.
 """
+import ctypes
+import gc
 import math
 import os
 from pathlib import Path
@@ -10,6 +13,8 @@ import shutil
 import subprocess
 import tempfile
 from functools import lru_cache
+
+from video_processor import DECODER_THREADS, ENCODER_THREADS
 
 
 @lru_cache(maxsize=1)
@@ -20,6 +25,18 @@ def speech_model():
         cpu_threads=int(os.getenv("WHISPER_CPU_THREADS", "2")),
         download_root=os.getenv("WHISPER_CACHE_DIR", "/models/whisper"),
     )
+
+
+_forget_model = speech_model.cache_clear
+
+
+def release_speech_model():
+    """Gives the memory of the model back to the system, and not only to this process."""
+    _forget_model()
+    gc.collect()
+    trim = getattr(ctypes.CDLL(None), "malloc_trim", None)  # only in glibc
+    if trim:
+        trim(0)
 
 
 def timestamp(seconds):
@@ -49,6 +66,16 @@ def write_captions(segments, path, duration, progress):
     return count
 
 
+def recognize(input_path, captions, duration, progress):
+    """Writes what is said in the video. Returns the number of captions."""
+    # Detect input language; transcribe, never silently translate it.
+    segments, _ = speech_model().transcribe(
+        input_path, task="transcribe", language=None, beam_size=5,
+        vad_filter=True, condition_on_previous_text=False,
+    )
+    return write_captions(segments, captions, duration, progress)
+
+
 def caption_video(input_path, output_path, info, progress, encoding, timeout):
     """Returns False if there was nothing to write, and the output is a copy of the input."""
     if not info["has_audio"]:
@@ -57,23 +84,21 @@ def caption_video(input_path, output_path, info, progress, encoding, timeout):
         return False
 
     with tempfile.TemporaryDirectory(prefix="speech-", dir=Path(output_path).parent) as work:
-        # Detect input language; transcribe, never silently translate it.
-        segments, _ = speech_model().transcribe(
-            input_path, task="transcribe", language=None, beam_size=5,
-            vad_filter=True, condition_on_previous_text=False,
-        )
-        captions = Path(work) / "captions.srt"
-        if not write_captions(segments, captions, info["duration"], progress):
+        try:
+            count = recognize(input_path, Path(work) / "captions.srt", info["duration"], progress)
+        finally:
+            release_speech_model()
+        if not count:
             shutil.copyfile(input_path, output_path)
             progress(100)
             return False
 
         # Fixed relative filename avoids FFmpeg filter escaping of user paths.
         cmd = [
-            "ffmpeg", "-y", "-v", "error", "-i", str(Path(input_path).resolve()),
+            "ffmpeg", "-y", "-v", "error", *DECODER_THREADS, "-i", str(Path(input_path).resolve()),
             "-map", "0:v:0", "-map", "0:a:0?",
             "-vf", "subtitles=captions.srt:force_style='FontName=DejaVu Sans,FontSize=20,Outline=1,MarginV=16'",
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", encoding["crf"],
+            "-c:v", "libx264", *ENCODER_THREADS, "-preset", "veryfast", "-crf", encoding["crf"],
             "-pix_fmt", "yuv420p", *encoding["audio"], "-movflags", "+faststart",
             str(Path(output_path).resolve()),
         ]

@@ -339,6 +339,16 @@ Depois da correção (2026-12-28), com leituras do cgroup a cada 0,2 s. A memór
 
 No caso de 600 s, o pico é quase todo cache, que o sistema liberta quando precisa. Os seis resultados foram abertos: resolução e fps do primeiro vídeo, 30, 60 ou 600 s certos, som estéreo a 48 kHz. Nos três casos em 4K, a cor e o tom de cada troço confirmam a ordem. O espaço usado ficou entre 11% e 30% do estimado. A estimativa de 1 bit por píxel é prudente de propósito e mantém-se: recusar cedo é melhor do que encher o disco a meio.
 
+**Legendas em 4K.** Perfil Premium, vídeos 3840×2160 a 30 fps de 10 s, com fala em português gerada pela voz do macOS, limite de 3 GB. Na primeira medição, só com legendas, os processos chegaram a 3038 MiB e o ffmpeg foi morto. O modelo da fala passou a sair da memória antes de o ffmpeg começar (de 562 para 82 MiB; volta a carregar-se em cada vídeo, cerca de 0,6 s) e a gravação usa os mesmos fios das outras tarefas. Depois da correção (2026-12-28), sem mudar o contentor, o CRF nem o texto:
+
+| Caso | Tempo | Processos | Cache | Pico com cache | Reinícios |
+| --- | --- | --- | --- | --- | --- |
+| 1 vídeo, legendas | 57,7 s, com o carregamento inicial do modelo | 2089 MiB | 380 MiB | 2115 MiB | 0 |
+| 1 vídeo, brilho e legendas | 26,1 s | 1993 MiB | 501 MiB | 2389 MiB | 0 |
+| 3 vídeos, brilho, legendas e juntar | 88,5 s | 2047 MiB | 696 MiB | 2729 MiB | 0 |
+
+A fala foi reconhecida e as legendas veem-se nos resultados. O pico com cache da junção passa de 2,5 GB, mas a cache é libertada quando é precisa: os processos não passam de 2,04 GiB.
+
 | Requisito | Caso de uso | Componentes | Decisão | Teste | Resultado |
 | --- | --- | --- | --- | --- | --- |
 | REQ-F3-MERGE-001 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-01 | passou (2026-12-28) |

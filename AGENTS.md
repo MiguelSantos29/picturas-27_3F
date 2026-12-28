@@ -158,6 +158,6 @@ leave accounts and projects behind, so never point them at an instance with real
   `Tools/video/effects.py`. `video_tool` handles one video at a time; `VIDEO_WORKERS` sets how
   many run. It needs `init: true`: as process 1 it would ignore signals sent from inside.
 - The ffmpeg of Homebrew has no `subtitles` filter: the 6 caption tests only pass in the container.
-- In 4K each ffmpeg thread holds whole images: keep the `-threads` limits of `video_processor.py` and
-  `merge.py`, and `-shortest` only where it is. Without them the worker went over its 3 GB.
+- In 4K each ffmpeg thread holds whole images: keep the `-threads` limits of `video_processor.py`,
+  `merge.py` and `subtitles.py`, the release of the speech model before ffmpeg starts, and `-shortest` only where it is. Without them the worker went over its 3 GB.
 - The picture sets the length of a video result: shorter audio gets silence, longer audio is cut.
