@@ -162,12 +162,12 @@ async function createWorld({ files, tools, users = { ana: 'free' }, left = 5 }) 
     idle: () => service.manager.idle(),
 
     // Requests go through the routes, as the api_gateway sends them
-    async request(method, url, { as = Object.keys(people)[0], body, version } = {}) {
+    async request(method, url, { as = Object.keys(people)[0], body, version, headers } = {}) {
       const project = await w.project();
       const response = await fetch(`http://127.0.0.1:${server.address().port}/${ownerId}/${projectId}${url}`, {
         method,
         headers: {
-          'content-type': 'application/json', 'x-caller-id': people[as],
+          'content-type': 'application/json', 'x-caller-id': people[as], ...headers,
           ...(version !== null && { 'x-project-version': String(version ?? project?.version ?? 0) }),
         },
         body: body && JSON.stringify(body),

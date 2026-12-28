@@ -38,7 +38,21 @@ class ToolMSG:
     def read_msg(self, callback):
         self._rabbit_mq.read_rabbit_msg(self._queue, callback)
 
-    def send_msg(self, msg_id, resp_msg_id, timestamp, status, processingTime, new_img_uri, type="image", err_code=None, err_msg=None, og_img_uri=None):
+    @staticmethod
+    def _error_details(args):
+        """Error code, message and input path from the positional arguments of a tool.
+
+        The tools report errors as (code, message, path), some with the output
+        type before the code and one with a second message.
+        """
+        if args and isinstance(args[0], str):
+            args = args[1:]
+        if len(args) < 3 or not isinstance(args[0], int):
+            raise ValueError("An error reply needs a numeric code, a message and the input path")
+        code, *messages, og_img_uri = args
+        return code, ": ".join(str(m) for m in messages), og_img_uri
+
+    def send_msg(self, msg_id, resp_msg_id, timestamp, status, processingTime, new_img_uri, *error, type="image"):
 
         msg = {}
         
@@ -59,12 +73,11 @@ class ToolMSG:
                     }
                 }
             case "error":
-                if err_code is None or err_msg is None or og_img_uri is None:
-                    raise Exception("Make sure, in case of error status, err_code, err_msg and og_img_uri are not None")
-                
+                err_code, err_msg, og_img_uri = self._error_details(error)
+
                 msg = {
-                    "messageId": msg_id,
-                    "correlationId": resp_msg_id,
+                    "messageId": resp_msg_id,
+                    "correlationId": msg_id,
                     "timestamp": timestamp,
                     "status": status,
                     "error": {

@@ -233,6 +233,53 @@ describe('runs', { skip }, () => {
     assert.equal((await w.lastRun()).status, 'processing');
   });
 
+  test('TST-COM-28/42: a preview that fails sends a code and no internal data', async () => {
+    await open({ files: ['a.mp4', '1.png'], tools: [border] });
+    for (const [name, number, code] of [['a.mp4', 2003, 'INVALID_TRIM'], ['1.png', 2003, 'PROCESSING_FAILED']]) {
+      await w.request('POST', `/preview/${w.id(name)}`);
+      await w.fail(name, number, 'ffmpeg failed on /app/images/x.mp4', w.sent.at(-1));
+      const { errorCode, status, user, ...rest } = w.notices.at(-1);
+      assert.deepEqual([errorCode, status, user], [code, 'error', w.ownerId]);
+      assert.doesNotMatch(JSON.stringify(rest), /ffmpeg|app/);
+    }
+  });
+
+  test('TST-COM-28: every failure of a run is a code of the catalogue', async () => {
+    const codes = {
+      2000: 'PROCESSING_FAILED', 2001: 'PROCESSING_FAILED', 2002: 'UNSUPPORTED_EFFECT', 2003: 'INVALID_TRIM',
+      2004: 'INVALID_VIDEO', 2005: 'INVALID_SPEED', 2006: 'INVALID_EXTRACTION', 2007: 'NO_AUDIO_STREAM',
+      2008: 'OUTPUT_CHECK_FAILED', 2009: 'INSUFFICIENT_STORAGE', 2010: 'PROCESSING_INTERRUPTED',
+    };
+    for (const [number, code] of Object.entries(codes)) {
+      await open({ files: ['a.mp4'], tools: [brightness] });
+      await started();
+      await w.fail('a.mp4', Number(number), '/app/images/a.mp4: ffmpeg exited');
+      const [notice] = w.finished();
+      assert.deepEqual(notice.failed, [{ imgId: w.id('a.mp4'), name: 'a.mp4', code }]);
+      assert.deepEqual([notice.status, notice.refunded], ['failed', 1]);
+      assert.doesNotMatch(JSON.stringify(w.notices), /ffmpeg|\/app/);
+      w.cleanup();
+    }
+  });
+
+  test('TST-COM-42: an image that a tool cannot read fails at once', async () => {
+    await open({ files: ['1.png'], tools: [border] });
+    await started();
+    await w.fail('1.png', 1201, 'cannot identify image file');
+    const last = await w.lastRun();
+    assert.deepEqual([last.status, last.failed[0].code], ['failed', 'PROCESSING_FAILED']);
+  });
+
+  test('TST-COM-02: a read-only share cannot run nor cancel', async () => {
+    await open({ files: ['a.mp4'], tools: [brightness], users: { ana: 'free', bruno: 'free' } });
+    const project = await w.project();
+    await w.projects.addShareLinkIfVersion(w.ownerId, w.projectId, { id: 'read-1' + w.projectId, permission: 'read' }, project.version);
+    for (const method of ['POST', 'DELETE']) {
+      const answer = await w.request(method, `/process?share=read-1${w.projectId}`, { as: 'bruno', headers: { authorization: 'Bearer x' } });
+      assert.deepEqual([answer.status, answer.body], [403, { code: 'PERMISSION_DENIED' }]);
+    }
+  });
+
   test('TST-COM-21: only one run at a time', async () => {
     await open({ files: ['a.mp4'], tools: [brightness] });
     const answers = await Promise.all([w.process(), w.process()]);

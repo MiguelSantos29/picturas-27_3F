@@ -406,7 +406,7 @@ function createRunManager({
         // Nobody cancelled this run: the task lost its folder
         updated = await failFile(run, file, "PROCESSING_INTERRUPTED", "the task was discarded");
       } else if (reply.status === "error") {
-        updated = await failFile(run, file, toolErrorCode(reply.error, isVideo), reply.error?.message ?? reply.error?.msg);
+        updated = await failFile(run, file, toolErrorCode(reply.error, isVideo), reply.error?.message);
       } else if (!output?.imageURI || !files.isFilled(output.imageURI)) {
         updated = await failFile(run, file, "OUTPUT_CHECK_FAILED", `missing or empty file: ${output?.imageURI}`);
       } else if (isLast) {

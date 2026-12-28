@@ -39,7 +39,7 @@ function requireEditPermission(req, res, next) {
   // Caso B — share "edit"
   if (req.sharedPermission === "edit") return next();
 
-  return res.status(403).jsonp("Share link has no edit permission");
+  return res.status(403).jsonp({ code: "PERMISSION_DENIED" });
 }
 
 module.exports = { checkSharePermission, requireEditPermission };

@@ -65,6 +65,7 @@ const {
   insertPipelineTool,
 } = require("../utils/video");
 const runManager = require("../utils/runs");
+const { toolErrorCode } = require("../utils/runErrors");
 
 const storage = multer.memoryStorage();
 var upload = multer({ storage: storage });
@@ -212,18 +213,17 @@ async function processPreviewReply(process, reply) {
   const runnerId = process.runner_id || ownerId;
   const fail = (code, cause) => {
     console.error(`[PREVIEW] msg=${process.msg_id} project=${projectId} img=${img_id} cause=${cause}`);
-    send_msg_client_preview_error(`update-client-preview-${uuidv4()}`, new Date().toISOString(), runnerId, code, cause);
+    send_msg_client_preview_error(`update-client-preview-${uuidv4()}`, new Date().toISOString(), runnerId, code);
   };
 
   await Process.delete(ownerId, projectId, process._id);
   let sentNext = false;
   try {
     if (reply.status === "cancelled") return;
-    if (reply.status === "error") return fail(reply.error.code, reply.error.message ?? reply.error.msg);
-
     const project = await Project.getOne(ownerId, projectId);
     const img = project?.imgs.find((i) => String(i._id) === String(img_id));
     if (!img) return;
+    if (reply.status === "error") return fail(toolErrorCode(reply.error, isVideoMedia(img)), reply.error?.message);
 
     const { type, imageURI } = reply.output;
     // The video worker answers once, for the whole pipeline

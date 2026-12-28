@@ -82,14 +82,13 @@ function send_msg_client_preview(msg_id, timestamp, user, url) {
     notify(msg);
 }
 
-function send_msg_client_preview_error(msg_id, timestamp, user, error_code, error_msg) {
+function send_msg_client_preview_error(msg_id, timestamp, user, error_code) {
     const msg = {
         "messageId": msg_id,
         "timestamp": timestamp,
         "user": user,
         "status": "error",
-        "errorCode": error_code,
-        "errorMsg": error_msg
+        "errorCode": error_code
     };
 
     notify(msg);

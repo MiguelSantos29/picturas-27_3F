@@ -68,15 +68,22 @@ function process_msg() {
                 imgId: msg_content.imgId,
                 preview: msg_content.preview,
                 percent: msg_content.percent,
+                runId: msg_content.runId,
+                stage: msg_content.stage,
             });
+        }
+
+        // End of a run, only for whoever started it
+        else if (msg_content.type === "process-finished") {
+            const { projectId, runId, status, refunded, failed } = msg_content;
+            io.to(user).emit("process-finished", { projectId, runId, status, refunded, failed });
         }
 
         else if (/update-client-preview/.test(msg_id)) {
             if (status == "error") {
                 const error_code = msg_content.errorCode;
-                const error_msg = msg_content.errorMsg;
 
-                io.to(user).emit("preview-error", { error_code, error_msg }); 
+                io.to(user).emit("preview-error", { error_code });
 
                 return;
             }
@@ -87,17 +94,8 @@ function process_msg() {
         }
 
         else if (/update-client-process/.test(msg_id)) {
-
-            if (status == "error") {
-                const error_code = msg_content.errorCode;
-                const error_msg = msg_content.errorMsg;
-
-                io.to(user).emit("process-error", { error_code, error_msg }); 
-
-                return;
-            }
-
-            io.to(user).emit("process-update", msg_id);
+            const { projectId, runId, percent } = msg_content;
+            io.to(user).emit("process-update", { projectId, runId, percent });
         }
 
         else if (msg_content.type === "project-op") {
