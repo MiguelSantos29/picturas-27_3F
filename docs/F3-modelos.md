@@ -1,6 +1,6 @@
 # F3 — Modelos
 
-Vocabulário e diagramas das três ferramentas da fase 3. Os diagramas descrevem **o que se vai fazer** a partir do repositório oficial (`main`, commit `0523102`). Nada está implementado.
+Vocabulário e diagramas das três ferramentas da fase 3. Os diagramas descrevem **o que se vai fazer** a partir do repositório oficial (`main`, commit `0523102`). A base comum e juntar vídeos já estão implementados; áudio e converter ainda não.
 
 Os diagramas estão em `docs/diagramas/`: o ficheiro `.puml` é a fonte e o `.svg` é a imagem gerada. Cores: cinzento já existe, azul-claro é alterado, azul é novo.
 

@@ -2,7 +2,7 @@
 
 Limites, entradas, saídas, combinações, quota, erros e mensagens das três ferramentas da fase 3. Este ficheiro é o único sítio com os valores: os outros apontam para aqui. Os termos estão no glossário de [F3-modelos.md](F3-modelos.md).
 
-Tudo o que está marcado como *novo* ou *proposta* está por implementar. Nenhum valor foi medido, salvo indicação em contrário.
+A base comum e juntar vídeos já estão implementados; áudio e converter estão por implementar. *Novo* quer dizer que não existia na base da aplicação. Os valores medidos estão em [F3-testes.md](F3-testes.md), secção 6.
 
 ## 1. Limites
 
@@ -744,6 +744,7 @@ Esboços: mostram o conteúdo, não o aspeto final. As três ferramentas aparece
 | Situação | O que o utilizador vê |
 | --- | --- |
 | Guardar um conjunto com ferramentas que dependem de um ficheiro do projeto | "Conjunto guardado sem Substituir áudio e Recorte temporal, porque dependem de ficheiros deste projeto." |
+| O mesmo, com uma só ferramenta | "Conjunto guardado sem Recorte temporal, porque depende de ficheiros deste projeto." |
 | Guardar um conjunto com duas ferramentas de áudio que passariam a chocar | "Conjunto guardado sem Remover áudio e Extrair áudio, porque não podem aplicar-se as duas a todos os vídeos." |
 | Guardar um conjunto com uma ferramenta de um só vídeo | "No conjunto, Remover áudio passa a aplicar-se a todos os vídeos." |
 | Aplicar um conjunto antigo ou partilhado com um recorte ou uma velocidade de um vídeo | "Conjunto aplicado sem Recorte temporal, porque depende de um ficheiro de outro projeto." |
@@ -755,6 +756,7 @@ Esboços: mostram o conteúdo, não o aspeto final. As três ferramentas aparece
 | Alterar ferramentas ou ficheiros quando a execução já está a finalizar | "A execução está a guardar os resultados. A alteração conta para a próxima." |
 | Juntar foi retirada e havia uma ferramenta de áudio no vídeo final | "Substituir áudio foi retirada, porque o projeto já não tem vídeo final." |
 | Converter um vídeo que já está no formato escolhido, quando conta 1 operação | "Este vídeo já está neste formato. A conversão conta 1 operação." |
+| Confirmar uma execução sem operações a pagar, como a de ferramentas simples só com imagens | "Esta execução não gasta operações." Em Premium não aparecem as operações disponíveis |
 | Execução cancelada | "Execução cancelada. As operações foram devolvidas." |
 
 ### 6.4 Registo da execução (`runs`)

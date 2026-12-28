@@ -1,6 +1,6 @@
 # F3 — Arquitetura
 
-Como as três ferramentas da fase 3 se integram no PictuRAS. Descreve **o que se vai fazer** a partir do repositório oficial (`main`, commit de partida `0523102`). Até ao commit `32d37e6`, o meu fork só acrescenta ficheiros em `docs/`: o código é igual ao oficial. Nada está implementado.
+Como as três ferramentas da fase 3 se integram no PictuRAS. Descreve **o que se vai fazer** a partir do repositório oficial (`main`, commit de partida `0523102`). Até ao commit `32d37e6`, o meu fork só acrescenta ficheiros em `docs/`: o código é igual ao oficial. Depois disso foram implementados a base comum (etapa 1) e juntar vídeos (etapa 2); áudio e converter ainda não.
 
 Termos no glossário de [F3-modelos.md](F3-modelos.md); limites (L), erros e mensagens em [F3-contratos.md](F3-contratos.md). As referências a slides indicam o conjunto e a página, por exemplo "slide 8, p. 10". O que não tem slide é decisão ou leitura do código minha.
 

@@ -1,6 +1,6 @@
 # F3 — Plano de testes
 
-Como se testam as três ferramentas da fase 3. Os testes da base comum (etapa 1) já estão escritos nos serviços; os das três ferramentas ainda não. A coluna "Resultado" da secção 6 diz o que já foi executado e quando.
+Como se testam as três ferramentas da fase 3. Os testes da base comum (etapa 1) e de juntar vídeos (etapa 2) já estão escritos; os de áudio e de converter ainda não. A coluna "Resultado" da secção 6 diz o que já foi executado e quando.
 
 O texto Dado/Quando/Então de cada teste está nos ficheiros de requisitos. Aqui está o resto: tipo, dados, passos e resultado resumido. Limites (L) e erros em [F3-contratos.md](F3-contratos.md); decisões (DA) e componentes em [F3-arquitetura.md](F3-arquitetura.md).
 
@@ -320,38 +320,40 @@ Estes testes usam o perfil Free e precisam de mais de 5 operações no mesmo dia
 
 Requisito → caso de uso → componente → decisão → teste. "Comum" quer dizer que o requisito vale para os três casos de uso. No resultado, **parcial** quer dizer que os passos executados passaram e que falta o que está indicado, quase sempre porque depende de uma ferramenta de outra etapa. Só "passou" fecha o requisito.
 
+Máquina das medições da etapa 2: Apple M4 Pro, 24 GB, macOS 15 (Darwin 24.6.0), Docker 28.5.1 com 12 CPU e 7,65 GiB, 1 worker. A junção de 600 s em Premium (TST-MERGE-26) chegou a 1950 MiB de memória no contentor. O limite de 2 GB do REQ-F3-MERGE-025 mede-se com 30 vídeos de 2 s, mas a margem com vídeos longos é pequena.
+
 | Requisito | Caso de uso | Componentes | Decisão | Teste | Resultado |
 | --- | --- | --- | --- | --- | --- |
-| REQ-F3-MERGE-001 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-01 | por executar |
-| REQ-F3-MERGE-002 | UC-F3-01 | Interface, Regras das ferramentas | DA-10 | TST-MERGE-02 | por executar |
-| REQ-F3-MERGE-003 | UC-F3-01 | Interface, Regras das ferramentas | DA-10 | TST-MERGE-03 | por executar |
-| REQ-F3-MERGE-004 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-04 | por executar |
-| REQ-F3-MERGE-005 | UC-F3-01 | Regras das ferramentas, Interface | DA-10 | TST-MERGE-05 | por executar |
-| REQ-F3-MERGE-006 | UC-F3-01 | Interface, Regras das ferramentas | DA-10 | TST-MERGE-06 | por executar |
-| REQ-F3-MERGE-007 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-07 | por executar |
-| REQ-F3-MERGE-008 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-08 | por executar |
-| REQ-F3-MERGE-009 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-09 | por executar |
-| REQ-F3-MERGE-010 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-10 | por executar |
-| REQ-F3-MERGE-011 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-11 | por executar |
-| REQ-F3-MERGE-012 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-12 | por executar |
-| REQ-F3-MERGE-013 | UC-F3-01 | Módulo juntar, Gestor de execuções | DA-03 | TST-MERGE-13 | por executar |
-| REQ-F3-MERGE-014 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-14 | por executar |
-| REQ-F3-MERGE-015 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-15 | por executar |
-| REQ-F3-MERGE-016 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-16 | por executar |
-| REQ-F3-MERGE-017 | UC-F3-01 | Gestor de execuções | DA-03 | TST-MERGE-17 | por executar |
-| REQ-F3-MERGE-018 | UC-F3-01 | Gestor de execuções | DA-03 | TST-MERGE-18 | por executar |
-| REQ-F3-MERGE-019 | UC-F3-01 | Gestor de execuções | DA-03 | TST-MERGE-19 | por executar |
-| REQ-F3-MERGE-020 | UC-F3-01 | Gestor de execuções, Quota | DA-03 | TST-MERGE-20 | por executar |
-| REQ-F3-MERGE-021 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-21 | por executar |
-| REQ-F3-MERGE-022 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-22 | por executar |
-| REQ-F3-MERGE-023 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-23 | por executar |
-| REQ-F3-MERGE-024 | UC-F3-01 | Módulo juntar, Worker | DA-03 | TST-MERGE-24 | por executar |
-| REQ-F3-MERGE-025 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-25 | por executar |
-| REQ-F3-MERGE-026 | UC-F3-01 | Regras das ferramentas, Configuração | DA-04 | TST-MERGE-26 | por executar |
-| REQ-F3-MERGE-027 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-27 | por executar |
-| REQ-F3-MERGE-028 | UC-F3-01 | Interface | DA-10 | TST-MERGE-28 | por executar |
-| REQ-F3-MERGE-029 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-29 | por executar |
-| REQ-F3-MERGE-030 | UC-F3-01 | Gestor de execuções | DA-10 | TST-MERGE-30 | por executar |
+| REQ-F3-MERGE-001 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-01 | passou (2026-12-28) |
+| REQ-F3-MERGE-002 | UC-F3-01 | Interface, Regras das ferramentas | DA-10 | TST-MERGE-02 | passou (2026-12-28) |
+| REQ-F3-MERGE-003 | UC-F3-01 | Interface, Regras das ferramentas | DA-10 | TST-MERGE-03 | passou (2026-12-28) |
+| REQ-F3-MERGE-004 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-04 | passou (2026-12-28) |
+| REQ-F3-MERGE-005 | UC-F3-01 | Regras das ferramentas, Interface | DA-10 | TST-MERGE-05 | passou (2026-12-28) |
+| REQ-F3-MERGE-006 | UC-F3-01 | Interface, Regras das ferramentas | DA-10 | TST-MERGE-06 | passou (2026-12-28) |
+| REQ-F3-MERGE-007 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-07 | passou (2026-12-28): com D21, 22,73 fps |
+| REQ-F3-MERGE-008 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-08 | passou (2026-12-28) |
+| REQ-F3-MERGE-009 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-09 | passou (2026-12-28) |
+| REQ-F3-MERGE-010 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-10 | passou (2026-12-28) |
+| REQ-F3-MERGE-011 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-11 | passou (2026-12-28) |
+| REQ-F3-MERGE-012 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-12 | passou (2026-12-28) |
+| REQ-F3-MERGE-013 | UC-F3-01 | Módulo juntar, Gestor de execuções | DA-03 | TST-MERGE-13 | passou (2026-12-28) |
+| REQ-F3-MERGE-014 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-14 | passou (2026-12-28) |
+| REQ-F3-MERGE-015 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-15 | passou (2026-12-28) |
+| REQ-F3-MERGE-016 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-16 | passou (2026-12-28): também com ficheiros reais, 60 e 50 MB |
+| REQ-F3-MERGE-017 | UC-F3-01 | Gestor de execuções | DA-03 | TST-MERGE-17 | passou (2026-12-28) |
+| REQ-F3-MERGE-018 | UC-F3-01 | Gestor de execuções | DA-03 | TST-MERGE-18 | passou (2026-12-28) |
+| REQ-F3-MERGE-019 | UC-F3-01 | Gestor de execuções | DA-03 | TST-MERGE-19 | passou (2026-12-28) |
+| REQ-F3-MERGE-020 | UC-F3-01 | Gestor de execuções, Quota | DA-03 | TST-MERGE-20 | parcial (2026-12-28): falta repetir com áudio no vídeo final e conversão |
+| REQ-F3-MERGE-021 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-21 | passou (2026-12-28) |
+| REQ-F3-MERGE-022 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-22 | passou (2026-12-28) |
+| REQ-F3-MERGE-023 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-23 | passou (2026-12-28) |
+| REQ-F3-MERGE-024 | UC-F3-01 | Módulo juntar, Worker | DA-03 | TST-MERGE-24 | passou (2026-12-28): 20 em 20; mediana de 37 s, máximo de 38,3 s |
+| REQ-F3-MERGE-025 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-25 | passou (2026-12-28): 60,0 s; pico de 839 MiB |
+| REQ-F3-MERGE-026 | UC-F3-01 | Regras das ferramentas, Configuração | DA-04 | TST-MERGE-26 | passou (2026-12-28): 206 e 207 MiB com o espaço livre simulado; com 600 s, pico de 2,51 GB para 8,08 GB estimados |
+| REQ-F3-MERGE-027 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-27 | passou (2026-12-28): 13 ms nos 6 pontos |
+| REQ-F3-MERGE-028 | UC-F3-01 | Interface | DA-10 | TST-MERGE-28 | parcial (2026-12-28): automático, no Chromium, com 5 vídeos; falta a passagem manual em 2 browsers |
+| REQ-F3-MERGE-029 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-29 | passou (2026-12-28) |
+| REQ-F3-MERGE-030 | UC-F3-01 | Gestor de execuções | DA-10 | TST-MERGE-30 | parcial (2026-12-28): nome certo em MP4; falta converter para WebM |
 | REQ-F3-AUDIO-001 | UC-F3-02 | Interface | DA-05 | TST-AUDIO-01 | por executar |
 | REQ-F3-AUDIO-002 | UC-F3-02 | Regras das ferramentas, Módulo áudio | DA-10 | TST-AUDIO-02 | por executar |
 | REQ-F3-AUDIO-003 | UC-F3-02 | Interface | DA-10 | TST-AUDIO-03 | por executar |
@@ -410,12 +412,12 @@ Requisito → caso de uso → componente → decisão → teste. "Comum" quer di
 | REQ-F3-CONVERT-025 | UC-F3-03 | Módulo conversão | DA-04 | TST-CONVERT-25 | por executar |
 | REQ-F3-CONVERT-026 | UC-F3-03 | Interface, Regras das ferramentas | DA-10 | TST-CONVERT-26 | por executar |
 | REQ-F3-CONVERT-027 | UC-F3-03 | Módulo conversão, Worker | DA-04 | TST-CONVERT-27 | por executar |
-| REQ-F3-COM-001 | Comum | Rotas | DA-10 | TST-COM-01 | por executar |
-| REQ-F3-COM-002 | Comum | Rotas | DA-10 | TST-COM-02 | parcial (2026-12-28): executar e cancelar com partilha de leitura; falta acrescentar juntar |
-| REQ-F3-COM-003 | Comum | Regras das ferramentas | DA-03 | TST-COM-03 | por executar |
-| REQ-F3-COM-004 | Comum | Regras das ferramentas | DA-10 | TST-COM-04 | por executar |
+| REQ-F3-COM-001 | Comum | Rotas | DA-10 | TST-COM-01 | parcial (2026-12-28): com juntar; falta remover áudio |
+| REQ-F3-COM-002 | Comum | Rotas | DA-10 | TST-COM-02 | passou (2026-12-28) |
+| REQ-F3-COM-003 | Comum | Regras das ferramentas | DA-03 | TST-COM-03 | parcial (2026-12-28): efeitos e juntar; falta áudio e converter |
+| REQ-F3-COM-004 | Comum | Regras das ferramentas | DA-10 | TST-COM-04 | parcial (2026-12-28): com nomes de ferramentas simulados; falta a ferramenta de áudio |
 | REQ-F3-COM-005 | Comum | Regras das ferramentas, Quota | DA-02 | TST-COM-05 | parcial (2026-12-28): débito único por execução; falta a cadeia com áudio |
-| REQ-F3-COM-006 | Comum | Interface, Regras das ferramentas, Rotas | DA-02 | TST-COM-06 | por executar |
+| REQ-F3-COM-006 | Comum | Interface, Regras das ferramentas, Rotas | DA-02 | TST-COM-06 | passou (2026-12-28) |
 | REQ-F3-COM-007 | Comum | Quota, Gestor de execuções | DA-02 | TST-COM-07 | passou (2026-12-28) |
 | REQ-F3-COM-008 | Comum | Gestor de execuções, Quota | DA-02 | TST-COM-08 | passou (2026-12-28) |
 | REQ-F3-COM-009 | Comum | Gestor de execuções, Quota | DA-02 | TST-COM-09 | passou (2026-12-28) |
@@ -423,41 +425,41 @@ Requisito → caso de uso → componente → decisão → teste. "Comum" quer di
 | REQ-F3-COM-011 | Comum | Gestor de execuções, Configuração | DA-02 | TST-COM-11 | parcial (2026-12-28): falta a cópia do áudio |
 | REQ-F3-COM-012 | Comum | Worker, Gestor de execuções | DA-07 | TST-COM-12 | passou (2026-12-28) |
 | REQ-F3-COM-013 | Comum | Gestor de execuções | DA-02 | TST-COM-13 | passou (2026-12-28) |
-| REQ-F3-COM-014 | Comum | Gestor de execuções | DA-02 | TST-COM-14 | parcial (2026-12-28): sem juntar |
+| REQ-F3-COM-014 | Comum | Gestor de execuções | DA-02 | TST-COM-14 | parcial (2026-12-28): com efeitos e juntar; falta converter |
 | REQ-F3-COM-015 | Comum | Gestor de execuções, Avisos, Rotas | DA-02 | TST-COM-15 | passou (2026-12-28) |
 | REQ-F3-COM-016 | Comum | Interface, Worker | DA-10 | TST-COM-16 | por executar |
-| REQ-F3-COM-017 | Comum | Interface, Avisos | DA-02 | TST-COM-17 | parcial (2026-12-28): com efeitos e ao recarregar a meio; falta a junção |
-| REQ-F3-COM-018 | Comum | Worker, Armazenamento | DA-01 | TST-COM-18 | por executar |
-| REQ-F3-COM-019 | Comum | Gestor de execuções | DA-02 | TST-COM-19 | parcial (2026-12-28): nomes iguais com efeitos; falta converter |
+| REQ-F3-COM-017 | Comum | Interface, Avisos | DA-02 | TST-COM-17 | passou (2026-12-28): com a junção e com o worker terminado a meio |
+| REQ-F3-COM-018 | Comum | Worker, Armazenamento | DA-01 | TST-COM-18 | parcial (2026-12-28): recorte, brilho e juntar; faltam áudio e converter |
+| REQ-F3-COM-019 | Comum | Gestor de execuções | DA-02 | TST-COM-19 | parcial (2026-12-28): nomes iguais com efeitos e com o vídeo final; falta converter |
 | REQ-F3-COM-020 | Comum | Worker, Rotas | DA-01 | TST-COM-20 | passou (2026-12-28) |
 | REQ-F3-COM-021 | Comum | Gestor de execuções | DA-02 | TST-COM-21 | passou (2026-12-28): até ao fim da execução, e com dois separadores |
 | REQ-F3-COM-022 | Comum | Gestor de execuções | DA-02 | TST-COM-22 | passou (2026-12-28) |
 | REQ-F3-COM-023 | Comum | Quota | DA-02 | TST-COM-23 | passou (2026-12-28) |
-| REQ-F3-COM-024 | Comum | Rotas, Gestor de execuções | DA-02 | TST-COM-24 | por executar |
+| REQ-F3-COM-024 | Comum | Rotas, Gestor de execuções | DA-02 | TST-COM-24 | passou (2026-12-28): 20 em 20; no máximo 0,18 s |
 | REQ-F3-COM-025 | Comum | Worker, Avisos | DA-08 | TST-COM-25 | parcial (2026-12-28): 60 s: no máximo 1,3 s; falta 600 s em Premium |
 | REQ-F3-COM-026 | Comum | Worker, Gestor de execuções | DA-07 | TST-COM-26 | parcial (2026-12-28): 10 cancelamentos em 0,5 s ou menos e 1 na fila; falta a gravar legendas |
 | REQ-F3-COM-027 | Comum | Worker, Gestor de execuções | DA-07 | TST-COM-27 | passou (2026-12-28) |
-| REQ-F3-COM-028 | Comum | Gestor de execuções, Avisos | DA-10 | TST-COM-28 | parcial (2026-12-28): códigos nos testes; no browser só INVALID_TRIM |
-| REQ-F3-COM-029 | Comum | Configuração, Regras das ferramentas | DA-10 | TST-COM-29 | por executar |
+| REQ-F3-COM-028 | Comum | Gestor de execuções, Avisos | DA-10 | TST-COM-28 | parcial (2026-12-28): códigos nos testes; no browser, INVALID_TRIM, LIMIT_EXCEEDED e INSUFFICIENT_INPUTS |
+| REQ-F3-COM-029 | Comum | Configuração, Regras das ferramentas | DA-10 | TST-COM-29 | passou (2026-12-28): duração e tamanho em Free, duração em Premium |
 | REQ-F3-COM-030 | Comum | Worker, Rotas | DA-01 | TST-COM-30 | passou (2026-12-28) |
-| REQ-F3-COM-031 | Comum | Conjuntos | DA-10 | TST-COM-31 | por executar |
-| REQ-F3-COM-032 | Comum | Conjuntos | DA-10 | TST-COM-32 | por executar |
-| REQ-F3-COM-033 | Comum | Interface, Conjuntos | DA-10 | TST-COM-33 | por executar |
-| REQ-F3-COM-034 | UC-F3-01, UC-F3-02 | Regras das ferramentas, Rotas, Interface | DA-10 | TST-COM-34 | por executar |
-| REQ-F3-COM-035 | UC-F3-01, UC-F3-02 | Regras das ferramentas | DA-10 | TST-COM-35 | por executar |
+| REQ-F3-COM-031 | Comum | Conjuntos | DA-10 | TST-COM-31 | parcial (2026-12-28): juntar sem lista; faltam áudio e converter |
+| REQ-F3-COM-032 | Comum | Conjuntos | DA-10 | TST-COM-32 | parcial (2026-12-28): recorte, mínimo e máximo; falta substituir áudio |
+| REQ-F3-COM-033 | Comum | Interface, Conjuntos | DA-10 | TST-COM-33 | parcial (2026-12-28): aviso com o recorte; falta substituir áudio |
+| REQ-F3-COM-034 | UC-F3-01, UC-F3-02 | Regras das ferramentas, Rotas, Interface | DA-10 | TST-COM-34 | parcial (2026-12-28): juntar e conjunto antigo; falta remover áudio |
+| REQ-F3-COM-035 | UC-F3-01, UC-F3-02 | Regras das ferramentas | DA-10 | TST-COM-35 | passou (2026-12-28) |
 | REQ-F3-COM-036 | Comum | Gestor de execuções, Worker, Configuração | DA-08 | TST-COM-36 | passou (2026-12-28) |
-| REQ-F3-COM-037 | Comum | Gestor de execuções | DA-02 | TST-COM-37 | parcial (2026-12-28): sem juntar |
+| REQ-F3-COM-037 | Comum | Gestor de execuções | DA-02 | TST-COM-37 | passou (2026-12-28) |
 | REQ-F3-COM-038 | Comum | Gestor de execuções | DA-02 | TST-COM-38 | passou (2026-12-28) |
 | REQ-F3-COM-039 | Comum | Interface, Avisos, Rotas | DA-02 | TST-COM-39 | passou (2026-12-28) |
-| REQ-F3-COM-040 | Comum | Gestor de execuções, Rotas | DA-02 | TST-COM-40 | parcial (2026-12-28): falta aplicar um conjunto |
+| REQ-F3-COM-040 | Comum | Gestor de execuções, Rotas | DA-02 | TST-COM-40 | passou (2026-12-28) |
 | REQ-F3-COM-041 | UC-F3-01 | Gestor de execuções, Rotas | DA-02 | TST-COM-41 | passou (2026-12-28) |
 | REQ-F3-COM-042 | Comum | Ferramentas de imagem | DA-08 | TST-COM-42 | passou (2026-12-28) |
 | REQ-F3-COM-043 | UC-F3-03 | Gestor de execuções | DA-02 | TST-COM-43 | passou (2026-12-28) |
-| REQ-F3-COM-044 | Comum | Regras das ferramentas | DA-10 | TST-COM-44 | por executar |
-| REQ-F3-COM-045 | UC-F3-01, UC-F3-03 | Regras das ferramentas | DA-10 | TST-COM-45 | por executar |
+| REQ-F3-COM-044 | Comum | Regras das ferramentas | DA-10 | TST-COM-44 | parcial (2026-12-28): lista repetida e F1; faltam a qualidade e o alvo do áudio |
+| REQ-F3-COM-045 | UC-F3-01, UC-F3-03 | Regras das ferramentas | DA-10 | TST-COM-45 | parcial (2026-12-28): segunda ferramenta de juntar; falta converter |
 | REQ-F3-COM-046 | Comum | Fila, Worker | DA-08 | TST-COM-46 | por executar |
-| REQ-F3-COM-047 | Comum | Gestor de execuções | DA-02 | TST-COM-47 | parcial (2026-12-28): com serviços simulados, 1 reinício real a meio dos efeitos e o MongoDB parado 42 s a meio; falta a junção |
+| REQ-F3-COM-047 | Comum | Gestor de execuções | DA-02 | TST-COM-47 | parcial (2026-12-28): 3 reinícios reais a meio da junção e 1 a meio dos efeitos; faltam 1 real no arranque e o segundo a meio dos efeitos, feitos só com serviços simulados |
 | REQ-F3-COM-048 | Comum | Configuração, Worker | DA-01 | TST-COM-48 | por executar |
-| REQ-F3-COM-049 | Comum | Interface | DA-10 | TST-COM-49 | parcial (2026-12-28): só os textos desta etapa |
+| REQ-F3-COM-049 | Comum | Interface | DA-10 | TST-COM-49 | parcial (2026-12-28): os textos das etapas 1 e 2; falta a revisão manual do autor |
 | REQ-F3-COM-050 | Comum | Worker, Configuração | DA-07 | TST-COM-50 | passou (2026-12-28) |
 | REQ-F3-COM-051 | Comum | Worker, Rotas | DA-01 | TST-COM-51 | parcial (2026-12-28): com brilho; falta remover áudio |
