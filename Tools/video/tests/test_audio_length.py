@@ -142,3 +142,21 @@ def test_captions_and_extraction(tmp_path, monkeypatch, picture, sound):
                            [BRIGHT, {"procedure": "extract_frames", "params": {"count": 4, "format": "png"}}])
     step = picture / 4
     assert [f["time"] for f in result["frames"]] == pytest.approx([0, step, 2 * step, 3 * step], abs=0.05)
+
+
+def test_the_encoder_does_not_hold_images_waiting_for_the_sound(tmp_path, monkeypatch):
+    """REQ-F3-MERGE-025: with -shortest, up to 10 s of 4K images stayed in memory."""
+    commands = []
+    popen = subprocess.Popen
+    monkeypatch.setattr(video_processor.subprocess, "Popen",
+                        lambda command, *a, **k: commands.append(command) or popen(command, *a, **k))
+    source = tmp_path / "in.mp4"
+    make(source, 2, 3)
+    for tools, length in (([BRIGHT], 2), ([speed(2)], 1)):
+        commands.clear()
+        info = process_video(str(source), str(tmp_path / "out.mp4"), tools)
+        encoder = next(c for c in commands if "libx264" in c)
+        assert "-shortest" not in encoder
+        assert all("-threads" in c for c in commands if c[0] == "ffmpeg")
+        assert abs(info["video_duration"] - length) < 0.001 and info["frames"] == length * 25
+        assert abs(info["duration"] - length) < 0.04, "the sound ends with the picture"

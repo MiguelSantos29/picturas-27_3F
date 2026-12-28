@@ -61,6 +61,10 @@ DURATION_TOLERANCE_S = 0.1
 FINAL = {"crf": "23", "audio": ["-c:a", "aac", "-b:a", "128k"]}
 CAPTIONS = {"crf": "23", "audio": ["-c:a", "aac"]}  # without phase 3 tools
 INTERMEDIATE = {"crf": "12", "audio": ["-c:a", "pcm_s16le"]}
+# ffmpeg starts one thread per processor, and each one holds whole images: in 4K that alone
+# went over the memory limit of the worker. The effects set the pace, not the codec.
+DECODER_THREADS = ["-threads", "2"]
+ENCODER_THREADS = ["-threads", "4"]
 # Longest time to burn captions: as before, or up to the deadline of the task (L14)
 CAPTIONS_TIMEOUT_S = 1800
 LONG_CAPTIONS_TIMEOUT_S = 3 * 3600
@@ -285,7 +289,7 @@ def _process_video(input_path: str, output_path: str, tools: list,
     # rescale timestamps by the speed factor, then resample to the original frame rate
     # (frames are dropped when speeding up and duplicated when slowing down)
     decode_cmd = [
-        "ffmpeg", "-v", "error", "-ss", f"{start:.3f}", "-t", f"{duration:.3f}",
+        "ffmpeg", "-v", "error", *DECODER_THREADS, "-ss", f"{start:.3f}", "-t", f"{duration:.3f}",
         "-i", input_path, "-map", "0:v:0", "-an",
         "-vf", f"setpts=PTS/{speed:.6f},fps={info['fps_str']}",
         "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
@@ -358,8 +362,8 @@ def _start_encoder(input_path, out_path, size, info, start, duration, speed, err
         # same time window as the video => audio in sync with the picture
         cmd += ["-ss", f"{start:.3f}", "-t", f"{duration:.3f}", "-i", input_path,
                 "-map", "0:v:0", "-map", "1:a:0", *encoding["audio"]]
-        # silence past the end of the picture, where -shortest cuts. Without it, a
-        # short sound would end the encoder while there still are images to write
+        # silence past the end of the picture, where the result is cut. Without it, a
+        # short sound would end before the picture
         filters = [f"apad=whole_dur={duration / speed + 1:.3f}"]
         if abs(speed - 1.0) > 1e-6:
             # same speed factor on the audio => still in sync with the picture
@@ -370,9 +374,13 @@ def _start_encoder(input_path, out_path, size, info, start, duration, speed, err
     cmd += [
         # H.264/yuv420p requires even dimensions
         "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2",
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", encoding["crf"],
+        "-c:v", "libx264", *ENCODER_THREADS, "-preset", "veryfast", "-crf", encoding["crf"],
         "-pix_fmt", "yuv420p", "-movflags", "+faststart",
-        "-shortest", "-f", "mp4", out_path,
+        # -shortest keeps the images waiting in memory, up to 10 s of them: it is only for
+        # files that do not say how long their picture is, and with 1 s
+        *(["-t", f"{duration / speed:.6f}"] if info["video_duration"]
+          else ["-shortest", "-shortest_buf_duration", "1"]),
+        "-f", "mp4", out_path,
     ]
     return subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=err_file)
 

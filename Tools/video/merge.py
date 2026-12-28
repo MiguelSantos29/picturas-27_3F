@@ -12,12 +12,14 @@ import tempfile
 from fractions import Fraction
 from pathlib import Path
 
-from video_processor import (DURATION_TOLERANCE_S, FINAL, InvalidVideo, OutputCheckFailed,
-                             ProcessingError, check_output, even, probe, read_errors, throttled)
+from video_processor import (DECODER_THREADS, DURATION_TOLERANCE_S, FINAL, InvalidVideo,
+                             OutputCheckFailed, ProcessingError, check_output, even, probe, read_errors, throttled)
 
 SAMPLE_RATE = 48000
 SAMPLE_BYTES = 4  # stereo, 16 bits
 CHUNK = 1 << 20
+# Here the encoder sets the pace. More threads only take memory: 8 are as fast in 4K
+ENCODER_THREADS = ["-threads", "8"]
 
 
 def _picture_duration(path, info):
@@ -57,7 +59,7 @@ def _write_frames(video, count, fps, size, encoder, on_frame):
     width, height = size
     frame_bytes = width * height * 3 // 2
     decoder, errors = _run([
-        "ffmpeg", "-v", "error", "-i", video["uri"], "-map", "0:v:0", "-an",
+        "ffmpeg", "-v", "error", *DECODER_THREADS, "-i", video["uri"], "-map", "0:v:0", "-an",
         # from 0, so that a picture that starts late does not get ahead of its sound
         "-vf", f"fps={fps}:start_time=0,{_fit(video['info'], width, height)},setsar=1,format=yuv420p",
         "-frames:v", str(count), "-f", "rawvideo", "-",
@@ -120,8 +122,8 @@ def _start_encoder(sound, fps, size, output, errors):
     if sound:
         command += ["-f", "s16le", "-ar", str(SAMPLE_RATE), "-ac", "2", "-i", sound,
                     "-map", "0:v:0", "-map", "1:a:0", *FINAL["audio"]]
-    command += ["-c:v", "libx264", "-preset", "veryfast", "-crf", FINAL["crf"], "-pix_fmt", "yuv420p",
-                "-movflags", "+faststart", "-f", "mp4", output]
+    command += ["-c:v", "libx264", *ENCODER_THREADS, "-preset", "veryfast", "-crf", FINAL["crf"],
+                "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-f", "mp4", output]
     return subprocess.Popen(command, stdin=subprocess.PIPE, stderr=errors)
 
 
