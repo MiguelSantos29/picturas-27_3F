@@ -376,6 +376,28 @@ router.get("/:user/:project/process/run", auth.checkProjectAccess, (req, res) =>
 
 
 /**
+ * What a run would cost and do, without charging or saving anything
+ * @body { "tools": [{ "procedure": String, "params": Object }] }, optional
+ * @returns { operations, limits, totalDuration, totalBytes, adjustments }
+ */
+router.post("/:user/:project/process/estimate", auth.checkProjectAccess, (req, res) => {
+  const ownerId = req.query.owner || req.params.user;
+
+  axios
+    .post(projectsURL + `${ownerId}/${req.params.project}/process/estimate`, req.body, {
+      httpsAgent,
+      params: req.query.share ? { share: req.query.share } : undefined,
+      headers: {
+        Authorization: req.headers["authorization"],
+        "X-Caller-Id": req.authUserId,
+      },
+    })
+    .then((resp) => res.status(200).jsonp(resp.data))
+    .catch((err) => forwardAxiosError(res, err, "Error estimating the run"));
+});
+
+
+/**
  * Create new user's project
  * @body { "name": String }
  * @returns Created project's data

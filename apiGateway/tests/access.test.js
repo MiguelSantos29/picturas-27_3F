@@ -10,9 +10,11 @@ const jwt = require('jsonwebtoken');
 const express = require('express');
 
 let forwarded = [];
+let sentBody;
 let upstream = { status: 200, data: {} };
 axios.defaults.adapter = async (config) => {
   forwarded.push({ method: config.method, url: config.url, share: config.params?.share, caller: config.headers['X-Caller-Id'] });
+  sentBody = config.data;
   const response = { ...upstream, headers: {}, config };
   if (upstream.status >= 400) throw Object.assign(new Error('upstream'), { response });
   return response;
@@ -96,7 +98,7 @@ const badOwners = {
 for (const [name, owner] of Object.entries(badOwners)) {
   test(`TST-AUDIO-26: owner with ${name} and a share gets 400, reading and writing`, async () => {
     for (const [method, path] of [
-      ['GET', ''], ['DELETE', ''], ['PUT', ''], ['GET', '/process/run'], ['POST', '/process'], ['POST', '/tool'],
+      ['GET', ''], ['DELETE', ''], ['PUT', ''], ['GET', '/process/run'], ['POST', '/process'], ['POST', '/process/estimate'], ['POST', '/tool'],
       ['DELETE', '/process'], ['DELETE', `/img/${PROJECT}`], ['POST', '/presence'], ['POST', '/dirty'],
     ]) {
       assert.equal(await call(method, `/projects/${B}/${PROJECT}${path}?share=x&owner=${owner}`, token(B)), 400, `${method} ${path}`);
@@ -163,6 +165,15 @@ test('TST-AUDIO-26: the share page needs only a session; 404 and 410 come from t
     assert.equal(await call('GET', '/projects/share/link-1/project', token(B)), status);
   }
   upstream = { status: 200, data: {} };
+});
+
+test('the estimate is forwarded with the caller, the tools and the share', async () => {
+  const body = { tools: [{ procedure: 'merge', params: {} }] };
+  const path = `/projects/${B}/${PROJECT}/process/estimate?owner=${A}&share=s1`;
+  assert.equal(await call('POST', path, token(B), body), 200);
+  const [{ url, share, caller }] = forwarded;
+  assert.equal(url, `https://projects:9001/${A}/${PROJECT}/process/estimate`);
+  assert.deepEqual([share, caller, JSON.parse(sentBody)], ['s1', B, body]);
 });
 
 test('TST-COM-15: the last run needs access to the project', async () => {

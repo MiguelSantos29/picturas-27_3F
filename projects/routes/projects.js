@@ -53,6 +53,7 @@ const { requireProjectVersion } = require("../middleware/projectVersion");
 
 // Video support
 const {
+  VIDEO_LIMITS,
   isVideoFile,
   isVideoMedia,
   videoOutputName,
@@ -67,7 +68,7 @@ const {
 } = require("../utils/video");
 const {
   RuleError, checkProfile, prepareTools, hasF3, mergeOf, videoAdded, videoRemoved, presetTools,
-  mergeOps, planMerge,
+  mergeOps, planMerge, adjustments,
 } = require("../utils/toolRules");
 const runManager = require("../utils/runs");
 const { toolErrorCode } = require("../utils/runErrors");
@@ -1362,7 +1363,8 @@ async function readMissingVideoInfo(project) {
   }
 }
 
-// What a run of `project` with these tools does, or the reason to refuse it.
+// What a run of `project` with these tools does, or the reason to refuse it. The run and
+// its estimate share it: the same checks and the same number of operations.
 async function planRun(project, callerId) {
   const { tools } = project;
   const pipelineError = validateFrameExtraction(tools);
@@ -1382,6 +1384,35 @@ async function planRun(project, callerId) {
   const { adv_ops, charged, newTools } = advanced_tool_num(project);
   return { merge, charged, newTools, operations: adv_ops + videoOps(project) + mergeOps(tools) };
 }
+
+// What a run would cost and do, without charging or saving anything. `tools` is a
+// configuration not saved yet; without it, the one of the project is used.
+router.post("/:user/:project/process/estimate", checkSharePermission, requireEditPermission, async (req, res) => {
+  try {
+    const project = await Project.getOne(req.params.user, req.params.project);
+    if (!project) return res.status(404).jsonp("Project not found");
+    const sent = req.body?.tools;
+    if (sent !== undefined && !Array.isArray(sent)) return res.status(400).jsonp("Tools must be an array");
+    if (sent?.some((tool) => typeof tool?.procedure !== "string")) return res.status(400).jsonp("Invalid tool");
+
+    const callerId = getCallerId(req);
+    const { maxDurationS = null, maxSizeMB = null } = VIDEO_LIMITS[await profileOf(callerId)] ?? {};
+    const limits = { durationS: maxDurationS, sizeMB: maxSizeMB };
+    const stored = project.tools.map((tool) => tool.toObject());
+    // In the order they are listed. Without tools it only gives the limits.
+    const tools = prepareTools(sent?.map((tool, position) => ({ ...tool, position })) ?? stored, project.imgs, stored);
+    if (tools.length === 0) return res.status(200).jsonp({ operations: 0, limits });
+
+    const { user_id, _id, imgs, chargedAdvancedTools } = project;
+    const { merge, operations } = await planRun({ user_id, _id, imgs, chargedAdvancedTools, tools }, callerId);
+    return res.status(200).jsonp({
+      operations, limits,
+      ...(merge && { totalDuration: merge.totalDuration, totalBytes: merge.totalBytes, adjustments: adjustments(merge) }),
+    });
+  } catch (err) {
+    return answerError(res, err, 500, "Error estimating the run");
+  }
+});
 
 // Process a specific project
 router.post("/:user/:project/process", checkSharePermission, requireEditPermission, enforcePresenceLimit, requireProjectVersion, async (req, res) => {

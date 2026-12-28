@@ -65,6 +65,7 @@ describe('merge: configuration', { skip }, () => {
     await w.projects.updateRaw(w.ownerId, w.projectId, { $set: { sharedLinks: [{ id: 'read', permission: 'read' }] } });
     const guest = { as: 'rui', headers: { authorization: 'Bearer x' } };
     refused(await w.request('POST', '/tool?share=read', { ...guest, body: tool('merge') }), 403, 'PERMISSION_DENIED');
+    refused(await w.request('POST', '/process/estimate?share=read', { ...guest, body: {} }), 403, 'PERMISSION_DENIED');
     assert.deepEqual(await names(), []);
   });
 
@@ -109,5 +110,67 @@ describe('merge: configuration', { skip }, () => {
     const own = tool('trim', { imgId: w.id('a.mp4'), start: 0, end: 5 });
     assert.equal((await w.request('POST', '/reorder', { body: [own] })).status, 204);
     assert.deepEqual((await stored('trim')).params, own.params);
+  });
+
+  // ---------------------------------------------------------------- estimate
+
+  const limits = { durationS: 60, sizeMB: 100 };
+
+  test('TST-COM-05/06/49: the estimate gives the operations without charging', async () => {
+    await open({ files: [...three, 'i.png'], tools: [tool('brightness', { brightness: 1.2 })] });
+    const before = await w.project();
+    let answer = await w.estimate();
+    assert.deepEqual([answer.status, answer.body], [200, { operations: 3, limits }]);
+    answer = await w.estimate([]);
+    assert.deepEqual([answer.status, answer.body], [200, { operations: 0, limits }]);
+    answer = await w.estimate([tool('merge', { order: ids('c.mp4', 'a.mp4') }), tool('brightness', { brightness: 1.2 }), tool('bg_remove_ai')].slice(0, 2));
+    assert.deepEqual(answer.body, { operations: 4, limits, totalDuration: 20, totalBytes: 2 * 4059755, adjustments: [] });
+    assert.equal(w.left(), 5);
+    assert.deepEqual((await w.project()).toObject(), before.toObject());
+    assert.equal(await w.run(), null);
+  });
+
+  test('TST-MERGE-05/06: totals and adjustments of a list not saved yet', async () => {
+    await open({ files: ['a.mp4', 'b.mp4'], videos: {
+      'a.mp4': { width: 1920, height: 1080, duration: 20 },
+      'b.mp4': { width: 1080, height: 1920, fps: 25, audio_codec: null },
+    } });
+    const { body } = await w.estimate([tool('merge')]);
+    assert.deepEqual(body, {
+      operations: 1, limits, totalDuration: 30, totalBytes: 2 * 4059755,
+      adjustments: [{ imgId: w.id('b.mp4'), resolution: '1920x1080', bars: true, fps: 30, silence: true }],
+    });
+  });
+
+  test('the estimate gives the same errors as the run', async () => {
+    await open({ files: ['a.mp4', 'b.mp4', 'i.png'], videos: { 'a.mp4': { duration: 55 } } });
+    const details = { limit: 'duration', value: 65, max: 60, unit: 's' };
+    refused(await w.estimate([tool('merge')]), 400, 'LIMIT_EXCEEDED', details);
+    await add();
+    refused(await w.process(), 400, 'LIMIT_EXCEEDED', details);
+    refused(await w.estimate([tool('merge'), tool('merge')]), 400, 'INVALID_CHAIN');
+    const watermark = await w.estimate([tool('watermark')]);
+    assert.deepEqual([watermark.status, watermark.body], [400, 'Effects not available for video: watermark']);
+    assert.equal((await w.estimate('x')).status, 400);
+    assert.equal(w.left(), 5);
+  });
+
+  test('a guest is held to their own limits', async () => {
+    await open({ files: ['a.mp4', 'b.mp4'], videos: { 'a.mp4': { duration: 55 } }, users: { ana: 'premium', rui: 'free' } });
+    await w.projects.updateRaw(w.ownerId, w.projectId, { $set: { sharedLinks: [{ id: 'edit', permission: 'edit' }] } });
+    assert.equal((await w.estimate([tool('merge')])).body.limits.durationS, 600);
+    const guest = { as: 'rui', headers: { authorization: 'Bearer x' }, version: null };
+    refused(await w.request('POST', '/process/estimate?share=edit', { ...guest, body: { tools: [tool('merge')] } }), 400, 'LIMIT_EXCEEDED');
+  });
+
+  test('TST-COM-51: a video added before phase 3 is read when it is needed', async () => {
+    await open({ files: ['a.mp4', 'b.mp4'] });
+    await w.projects.setVideoInfo(w.projectId, w.id('b.mp4'), { duration: 10, width: 1920, height: 1080, fps: 30 });
+    refused(await w.estimate([tool('merge')]), 503, 'SOURCE_UNAVAILABLE'); // the stored file is not a video here
+    w.source = fs.readFileSync(path.join(__dirname, '../../samples/video/sample_6s.mov'));
+    assert.equal((await w.estimate([tool('merge')])).status, 200);
+    const { video } = (await w.project()).imgs.find((i) => String(i._id) === w.id('b.mp4'));
+    assert.equal(video.rotation, 0);
+    assert.ok(video.size_bytes > 0);
   });
 });
