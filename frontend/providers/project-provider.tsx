@@ -4,7 +4,20 @@ import {
   ProjectImage,
   SingleProject,
   ProjectToolResponse,
+  fetchLastRun,
+  isRunOpen,
 } from "@/lib/projects";
+import { RUN_TEXTS } from "@/lib/error-messages";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   createContext,
   useContext,
@@ -29,6 +42,7 @@ interface ProjectContextData {
   hasUnsavedChanges: boolean;
   setHasUnsavedChanges: (dirty: boolean) => void;
   canEdit: boolean;
+  confirmChange: () => Promise<boolean>;
 }
 
 const ProjectContext = createContext<ProjectContextData | undefined>(undefined);
@@ -173,6 +187,26 @@ export function ProjectProvider({
   }, [hasUnsavedChanges, canEdit]); // intencional: só reage ao toggle true/false
   // ---------------------------------------------------------------------------
 
+  // Changing the tools or deleting files cancels a run in progress: ask first
+  const [askChange, setAskChange] = useState<((ok: boolean) => void) | null>(null);
+
+  async function confirmChange() {
+    const run = await fetchLastRun(
+      session.user._id, project._id, session.token, ownerId, shareId,
+    ).catch(() => null);
+    if (!isRunOpen(run)) return true;
+    if (run?.status === "finalizing") {
+      toast({ title: RUN_TEXTS.confirmTitle, description: RUN_TEXTS.changeWhileSaving });
+      return true;
+    }
+    return new Promise<boolean>((resolve) => setAskChange(() => resolve));
+  }
+
+  function answerChange(ok: boolean) {
+    askChange?.(ok);
+    setAskChange(null);
+  }
+
   const seenOps = useRef<Set<string>>(new Set());
   const applyingRemote = useRef(false);
 
@@ -291,6 +325,7 @@ export function ProjectProvider({
         preview,
         hasUnsavedChanges,
         canEdit,
+        confirmChange,
         setHasUnsavedChanges: (dirty: boolean) => {
           if (!canEdit) return;
           setHasUnsavedChanges(dirty);
@@ -298,6 +333,20 @@ export function ProjectProvider({
       }}
     >
       {children}
+      <AlertDialog open={askChange !== null} onOpenChange={(open) => !open && answerChange(false)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{RUN_TEXTS.confirmTitle}</AlertDialogTitle>
+            <AlertDialogDescription>{RUN_TEXTS.confirmChange}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{RUN_TEXTS.goBack}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => answerChange(true)}>
+              {RUN_TEXTS.confirm}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </ProjectContext.Provider>
   );
 }
@@ -343,6 +392,15 @@ export function useUnsavedChanges() {
     hasUnsavedChanges: context.hasUnsavedChanges,
     setHasUnsavedChanges: context.setHasUnsavedChanges,
   };
+}
+
+// Resolves to false when the user prefers to keep the run in progress
+export function useConfirmChange() {
+  const context = useContext(ProjectContext);
+  if (context === undefined) {
+    throw new Error("useConfirmChange() must be used within a ProjectProvider");
+  }
+  return context.confirmChange;
 }
 
 export function useCanEditProject() {

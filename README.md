@@ -533,6 +533,14 @@ Python tools have no bind mount — rebuild them after every change:
 docker compose up -d --build border_tool
 ```
 
+### Testing the frontend
+
+The progress of a run and the texts of the errors have unit tests, which run in the built image:
+
+```bash
+docker compose run --rm --no-deps frontend bun test tests
+```
+
 ### Testing the video worker
 
 The tests run on the host, with no image to build. They only need Python 3.11+ and

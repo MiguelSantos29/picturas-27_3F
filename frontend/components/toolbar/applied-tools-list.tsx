@@ -3,7 +3,7 @@
 import { DndContext, closestCenter, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, arrayMove, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { SortableToolItem } from "./sortable-tool-item";
-import { useProjectInfo, useSetProjectTools, useCurrentImage } from "@/providers/project-provider";
+import { useProjectInfo, useSetProjectTools, useCurrentImage, useConfirmChange } from "@/providers/project-provider";
 import { useSession } from "@/providers/session-provider";
 import {
   useReorderProjectTools,
@@ -21,6 +21,7 @@ import { useQueryClient } from "@tanstack/react-query";
 export function AppliedToolsList() {
   const project = useProjectInfo();
   const setTools = useSetProjectTools();
+  const confirmChange = useConfirmChange();
   const session = useSession();
   const searchParams = useSearchParams();
   const mode = searchParams.get("mode") ?? "edit";
@@ -84,7 +85,7 @@ export function AppliedToolsList() {
     qc.removeQueries({ queryKey: resultsQueryKey });
   }
 
-  function handleDragEnd(event: any) {
+  async function handleDragEnd(event: any) {
     const { active, over } = event;
     if (!over || active.id === over.id) return;
 
@@ -97,6 +98,8 @@ export function AppliedToolsList() {
       ...t,
       position: index,
     }));
+
+    if (!(await confirmChange())) return;
 
     // update UI immediately
     setTools(withPositions);
@@ -130,7 +133,8 @@ export function AppliedToolsList() {
     );
   }
 
-  function handleRemove(id: string) {
+  async function handleRemove(id: string) {
+    if (!(await confirmChange())) return;
     const opId = crypto.randomUUID();
     deleteTool.mutate(
       {
@@ -158,7 +162,7 @@ export function AppliedToolsList() {
     );
   }
 
-  function handleUndo() {
+  async function handleUndo() {
     if (tools.length === 0) {
       toast({
         title: "Nada para reverter",
@@ -166,6 +170,8 @@ export function AppliedToolsList() {
       });
       return;
     }
+
+    if (!(await confirmChange())) return;
 
     const lastTool = tools[tools.length - 1];
     const opId = crypto.randomUUID();
@@ -200,7 +206,7 @@ export function AppliedToolsList() {
     );
   }
 
-  function handleReset() {
+  async function handleReset() {
     if (tools.length === 0) {
       toast({
         title: "Nada para limpar",
@@ -208,6 +214,8 @@ export function AppliedToolsList() {
       });
       return;
     }
+
+    if (!(await confirmChange())) return;
 
     const ids = tools.map((t) => t._id);
     const opId = crypto.randomUUID();

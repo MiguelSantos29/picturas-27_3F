@@ -18,6 +18,7 @@ import {
 } from "@/lib/mutations/projects";
 import type { ProjectToolResponse } from "@/lib/projects";
 import { getErrorMessage } from "@/lib/error-messages";
+import { useConfirmChange } from "@/providers/project-provider";
 import { AiSuggestionEditor } from "@/components/assistant/ai-suggestion-editor";
 
 export type Suggestion = {
@@ -39,6 +40,7 @@ export function AiAssistantDialog(props: {
   currentImgId?: string
 }) {
   const { toast } = useToast();
+  const confirmChange = useConfirmChange();
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -96,7 +98,9 @@ export function AiAssistantDialog(props: {
     );
   };
 
-  const onApplySuggestion = (s: Suggestion) => {
+  const onApplySuggestion = async (s: Suggestion) => {
+    if (!(await confirmChange())) return;
+
     const toolsNoId = s.tools.map(({ _id, ...rest }, i) => ({
       ...rest,
       position: i,

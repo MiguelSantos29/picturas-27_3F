@@ -5,6 +5,8 @@ import {
   getProjectImages,
   ProjectImage,
   fetchProjectResults,
+  fetchLastRun,
+  isRunOpen,
 } from "../projects";
 import io from "socket.io-client";
 import { listProjectShareLinks, fetchSharedProject } from "../projects";
@@ -58,11 +60,27 @@ export const useGetProjectImages = (
   });
 };
 
+// Last run of the project, read again while it is open: the events may be lost, and
+// they only reach whoever started it
+export const useGetLastRun = (
+  uid: string,
+  pid: string,
+  token: string,
+  ownerId?: string,
+  shareId?: string,
+) => {
+  return useQuery({
+    queryKey: ["projectRun", uid, pid, token, ownerId, shareId],
+    queryFn: () => fetchLastRun(uid, pid, token, ownerId, shareId),
+    refetchInterval: (query) => (isRunOpen(query.state.data) ? 5000 : false),
+  });
+};
+
 export const useGetSocket = (token: string) => {
   return useQuery({
     queryKey: ["socket", token],
     queryFn: () =>
-      io("https://localhost:8080", {
+      io(window.location.origin, {
         transports: ["websocket"],
         secure: true,
         rejectUnauthorized: false,

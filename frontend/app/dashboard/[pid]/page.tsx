@@ -32,7 +32,7 @@ import {
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu"; // shadcn / radix menu
 import { useToast } from "@/hooks/use-toast";
-import { ProjectImage, isVideo } from "@/lib/projects";
+import { ProjectImage, ProjectRun, isVideo } from "@/lib/projects";
 import { Progress } from "@/components/ui/progress";
 import { Card } from "@/components/ui/card";
 import { Transition } from "@headlessui/react";
@@ -42,7 +42,9 @@ import { ModeToggle } from "@/components/project-page/mode-toggle";
 import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useUpdateSession } from "@/lib/mutations/session";
-import { getErrorMessage } from "@/lib/error-messages";
+import { errorCode, getErrorMessage, RUN_TEXTS } from "@/lib/error-messages";
+import { useProjectRun } from "@/hooks/use-project-run";
+import { RunFailuresDialog } from "@/components/project-page/run-failures-dialog";
 import { PresetsDialog } from "@/components/presets/presets-dialog";
 import { AiAssistantDialog } from "@/components/assistant/ai-assistant-dialog";
 
@@ -86,19 +88,11 @@ export default function Project({
   const sidebar = useSidebar();
   const isMobile = useIsMobile();
   const [currentImage, setCurrentImage] = useState<ProjectImage | null>(null);
-  const [processing, setProcessing] = useState<boolean>(false);
-  const [processingProgress, setProcessingProgress] = useState<number>(0);
-  const [processingSteps, setProcessingSteps] = useState<number>(1);
-  // Progress of each video being edited, as a percentage
-  const [videoProgress, setVideoProgress] = useState<Record<string, number>>({});
   const [waitingForPreview, setWaitingForPreview] = useState<string>("");
   const [canEdit, setCanEdit] = useState(true);
 
   // estado para saber se o link de partilha foi revogado
   const [shareRevoked, setShareRevoked] = useState(false);
-
-  // flag para ignorar updates depois de cancelar
-  const ignoreUpdatesRef = useRef(false);
 
   // início do processamento
   const processStartTimeRef = useRef<number | null>(null);
@@ -106,30 +100,8 @@ export default function Project({
   // se um processamento envolve ferramentas de IA ou não
   const processIsAiRef = useRef<boolean>(false);
 
-  // Each image goes through each image tool (trim is video-only);
-  // each video is processed in one go by the video worker (a single step).
   const projectImgs = project.data?.imgs ?? [];
-  const projectVideos = projectImgs.filter((i) => isVideo(i));
-  const imageToolCount = (project.data?.tools ?? []).filter(
-    (t) => !["trim", "speed", "subtitles", "extract_frames"].includes(t.procedure),
-  ).length;
-  const totalProcessingSteps =
-    imageToolCount * (projectImgs.length - projectVideos.length) + projectVideos.length;
-  const hasVideos = projectVideos.length > 0;
-
-  // A single progress bar that combines the image steps with the real
-  // progress of each video (a video only counts as one step when it finishes)
-  const videosDone = projectVideos.filter((v) => (videoProgress[v._id] ?? 0) >= 100).length;
-  const imageStepsDone = Math.max(0, processingSteps - 1 - videosDone);
-  const videoFraction = projectVideos.reduce(
-    (acc, v) => acc + (videoProgress[v._id] ?? 0) / 100,
-    0,
-  );
-  const displayedProgress = !hasVideos
-    ? processingProgress
-    : totalProcessingSteps > 0
-      ? Math.min(100, Math.round(((imageStepsDone + videoFraction) * 100) / totalProcessingSteps))
-      : 0;
+  const hasVideos = projectImgs.some((i) => isVideo(i));
   const projectResults = useGetProjectResults(
     session.user._id,
     pid,
@@ -297,172 +269,62 @@ useEffect(() => {
   };
 }, [socket.data, pid, qc, session.user._id, session.token, ownerId, shareId, toast]);
 
-useEffect(() => {
-  function onProcessUpdate(msgId: string) {
-    // se já cancelámos ou já não estamos em processamento, ignora tudo
-    if (ignoreUpdatesRef.current || !processing) return;
+const showResults = () => {
+  const params = new URLSearchParams();
+  params.set("mode", "results");
+  params.set("view", "grid");
 
-    setProcessingSteps((prev) => {
-      const nextSteps = prev + 1;
+  const ownerFromQuery = searchParams.get("owner");
+  const shareFromQuery = searchParams.get("share");
 
-      const progress =
-        totalProcessingSteps > 0
-          ? Math.min(Math.round(((nextSteps - 1) * 100) / totalProcessingSteps), 100)
-          : 100;
+  if (ownerFromQuery) params.set("owner", ownerFromQuery);
+  if (shareFromQuery) params.set("share", shareFromQuery);
 
-      setProcessingProgress(progress);
+  router.push(`?${params.toString()}`);
+};
 
-      if (nextSteps - 1 >= totalProcessingSteps) {
-        setTimeout(() => {
-          if (ignoreUpdatesRef.current) {
-            // cancelar medição
-            processStartTimeRef.current = null;
-            processIsAiRef.current = false;
-            return;
-          }
+const showCancelled = () =>
+  toast({ title: RUN_TEXTS.cancelled, description: RUN_TEXTS.refunded });
 
-          const startedAt = processStartTimeRef.current;
-          const isAiProcess = processIsAiRef.current;
+// A execução terminou: resultados, operações disponíveis e aviso do que aconteceu
+const handleRunEnd = async (ended: ProjectRun) => {
+  const startedAt = processStartTimeRef.current;
+  const isAiProcess = processIsAiRef.current;
+  processStartTimeRef.current = null;
+  processIsAiRef.current = false;
 
-          // limpar medição
-          processStartTimeRef.current = null;
-          processIsAiRef.current = false;
+  // avisar o ProjectProvider que o Apply terminou
+  setWaitingForPreview("__APPLY_DONE__");
+  if (!isMobile) sidebar.setOpen(true);
 
-          projectResults.refetch().then(() => {
-            if (ignoreUpdatesRef.current) return;
+  // voltar a ir buscar a sessão para atualizar remaining_operations
+  updateSession.mutate({ userId: session.user._id, token: session.token });
 
-            setProcessing(false);
-            if (!isMobile) sidebar.setOpen(true);
-            setProcessingProgress(0);
-            setProcessingSteps(1);
-    setVideoProgress({});
+  if (ended.status === "cancelled") return showCancelled();
+  if (ended.status === "failed") return;
 
-            // avisar o ProjectProvider que o Apply terminou
-            setWaitingForPreview("__APPLY_DONE__");
+  await projectResults.refetch();
+  showResults();
 
-            const params = new URLSearchParams();
-            params.set("mode", "results");
-            params.set("view", "grid");
-            
-            const ownerFromQuery = searchParams.get("owner");
-            const shareFromQuery = searchParams.get("share");  
+  if (ended.status !== "completed" || startedAt === null || hasVideos) return;
 
-            if (ownerFromQuery) params.set("owner", ownerFromQuery);
-            if (shareFromQuery) params.set("share", shareFromQuery); 
-
-            router.push(`?${params.toString()}`);
-
-            if (startedAt != null) {
-              const durationMs = performance.now() - startedAt;
-              const seconds = durationMs / 1000;
-              const perStep =
-                totalProcessingSteps > 0
-                  ? durationMs / totalProcessingSteps
-                  : undefined;
-
-              console.log(
-                `[Perf] Processamento ${
-                  isAiProcess ? "IA" : "normal"
-                } concluído em ${seconds.toFixed(2)}s (${totalProcessingSteps} passos${
-                  perStep ? ` ~${perStep.toFixed(0)}ms/pass` : ""
-                })`,
-              );
-
-              // limiares diferentes: 5s filtros normais, 60s IA
-              const NORMAL_THRESHOLD_MS = 5000; // 5s
-              const AI_THRESHOLD_MS = 60000; // 60s
-
-              const threshold = isAiProcess
-                ? AI_THRESHOLD_MS
-                : NORMAL_THRESHOLD_MS;
-
-              if (durationMs > threshold && !hasVideos) {
-                toast({
-                  title: isAiProcess
-                    ? "Processamento de IA demorado"
-                    : "Processamento demorado",
-                  description: isAiProcess
-                    ? `Este processamento com ferramentas de IA demorou ${seconds.toFixed(
-                        1,
-                      )} segundos. Isto ainda está dentro do limite aceitável para IA (até 1 minuto), mas foi mais lento do que o esperado.`
-                    : `Este processamento demorou ${seconds.toFixed(
-                        1,
-                      )} segundos, acima do objetivo de 5 segundos para filtros normais.`,
-                });
-              }
-            }
-          });
-        }, 2000);
-      }
-
-      return nextSteps;
-    });
-  }
-
-  function onProcessError(payload: { error_code: string; error_msg: string }) {
-    if (processStartTimeRef.current !== null) {
-      const durationMs = performance.now() - processStartTimeRef.current;
-      console.error(
-        `[Perf] Processamento ${
-          processIsAiRef.current ? "IA" : "normal"
-        } falhou após ${(durationMs / 1000).toFixed(2)}s (código ${
-          payload?.error_code ?? "N/A"
-        })`,
-      );
-      processStartTimeRef.current = null;
-      processIsAiRef.current = false;
-    }
-
-    console.error("process-error", payload);
-    setProcessing(false);
-    setProcessingProgress(0);
-    setProcessingSteps(1);
-    setVideoProgress({});
+  // limiares diferentes: 5s filtros normais, 60s IA
+  const seconds = (performance.now() - startedAt) / 1000;
+  if (seconds > (isAiProcess ? 60 : 5)) {
     toast({
-      title: "Falha no processamento",
-      description:
-        payload?.error_msg ||
-        "Ocorreu um erro ao processar o projeto. Tenta novamente.",
-      variant: "destructive",
+      title: isAiProcess ? "Processamento de IA demorado" : "Processamento demorado",
+      description: isAiProcess
+        ? `Este processamento com ferramentas de IA demorou ${seconds.toFixed(1)} segundos, mais do que o esperado (até 1 minuto).`
+        : `Este processamento demorou ${seconds.toFixed(1)} segundos, acima do objetivo de 5 segundos para filtros normais.`,
     });
   }
+};
 
-  function onVideoProgress(payload: { imgId: string; percent: number; preview?: boolean }) {
-    if (ignoreUpdatesRef.current || !processing || payload?.preview) return;
-    setVideoProgress((prev) => ({ ...prev, [payload.imgId]: payload.percent }));
-  }
-
-  let active = true;
-
-  if (active && socket.data) {
-    socket.data.on("process-update", onProcessUpdate);
-    socket.data.on("process-error", onProcessError);
-    socket.data.on("video-progress", onVideoProgress);
-  }
-
-  return () => {
-    active = false;
-    if (socket.data) {
-      socket.data.off("process-update", onProcessUpdate);
-      socket.data.off("process-error", onProcessError);
-      socket.data.off("video-progress", onVideoProgress);
-    }
-  };
-}, [
-  pid,
-  qc,
-  router,
-  session.token,
-  session.user._id,
-  socket.data,
-  totalProcessingSteps,
-  sidebar,
-  isMobile,
-  projectResults,
-  toast,
-  processing,
-  hasVideos,
-]);
+const run = useProjectRun(
+  { uid: session.user._id, pid, token: session.token, ownerId, shareId },
+  projectImgs.length,
+  handleRunEnd,
+);
 
 if (project.isError) {
   // caso especial: projeto aberto via link de partilha
@@ -565,68 +427,28 @@ if (project.isError) {
     );
 
 const handleCancel = () => {
-  // ignorar updates vindos do socket
-  ignoreUpdatesRef.current = true;
-
-  // cancelar medição de tempo e tipo
-  processStartTimeRef.current = null;
-  processIsAiRef.current = false;
-
-  // parar tudo no UI
-  setProcessing(false);
-  setProcessingProgress(0);
-  setProcessingSteps(1);
-    setVideoProgress({});
-
-  // reabrir a sidebar em desktop 
-  if (!isMobile) {
-    sidebar.setOpen(true);
-  }
-
   // limpar estado de preview (se alguma tool estava a fazer preview)
   setWaitingForPreview("");
 
-  // cancelar no backend
-  cancelProcess.mutate(
-    {
-      projectVersion: project.data.version
+  // O ecrã só muda quando o servidor confirma. Durante o arranque, a resposta ao
+  // pedido de execução também diz que foi cancelada.
+  cancelProcess.mutate(undefined, {
+    onSuccess: () => run.refetch(),
+    onError: (error) => {
+      run.refetch();
+      const { title, description } = getErrorMessage("project-cancel-process", error);
+      toast({ title, description, variant: "destructive" });
     },
-    {
-      onSuccess: () => {
-
-      qc.invalidateQueries({
-        queryKey: ["projectImages", session.user._id, pid, session.token, ownerId, shareId],
-        refetchType: "all",
-      });
-
-        // voltar a ir buscar a sessão para atualizar remaining_operations
-        updateSession.mutate({
-          userId: session.user._id,
-          token: session.token,
-        });
-
-        toast({
-          title: "Processamento cancelado",
-          description:
-            "O processamento deste projeto foi cancelado. Podes ajustar as ferramentas e voltar a tentar.",
-        });
-      },
-      
-      onError: (error) => {
-        const { title, description } = getErrorMessage(
-          "project-cancel-process",
-          error,
-        );
-        toast({
-          title,
-          description,
-          variant: "destructive",
-        });
-      },
-    },
-  );
+  });
 };
-  
+
+  const runLabel =
+    run.status === "finalizing"
+      ? RUN_TEXTS.finalizing
+      : run.status === "processing" || run.status === "merging"
+        ? RUN_TEXTS.processing
+        : RUN_TEXTS.starting;
+
   return (
     <ProjectProvider
       project={project.data}
@@ -670,8 +492,8 @@ const handleCancel = () => {
                     onClick={() => {
                       // começa a contar o tempo
                       processStartTimeRef.current = performance.now();
-                      setProcessing(true);
-                      
+                      run.begin();
+
                       const aiProcedures = [
                         "bg_remove_ai",
                         "cut_ai",
@@ -692,59 +514,27 @@ const handleCancel = () => {
                           projectVersion: project.data.version
                         },
                         {
-                          onSuccess: async (result) => {
-                            ignoreUpdatesRef.current = false;
-                            if (result.completed) {
+                          onSuccess: async ({ runId }) => {
+                            await run.started(runId);
+                            // Nada mudou desde a última execução
+                            if (!runId) {
+                              processStartTimeRef.current = null;
                               await projectResults.refetch();
-                              setProcessing(false);
-                              setProcessingProgress(0);
-                              setProcessingSteps(1);
-                              setVideoProgress({});
-                              processStartTimeRef.current = null;
-                              processIsAiRef.current = false;
-                              setWaitingForPreview("__APPLY_DONE__");
-                              if (!isMobile) sidebar.setOpen(true);
-                              const params = new URLSearchParams(searchParams.toString());
-                              params.set("mode", "results");
-                              params.set("view", "grid");
-                              router.push(`?${params.toString()}`);
-                            } else {
-                              setProcessing(true);
+                              showResults();
                             }
-
-                            updateSession.mutate({
-                              userId: session.user._id,
-                              token: session.token,
-                            });
                           },
-                          onError: (error: unknown) => {
-                            setProcessing(false);
-                            setProcessingProgress(0);
-                            setProcessingSteps(1);
-                            setVideoProgress({});
-                            if (processStartTimeRef.current !== null) {
-                              const durationMs =
-                                performance.now() - processStartTimeRef.current;
-                              console.error(
-                                `[Perf] Processamento ${
-                                  processIsAiRef.current ? "IA" : "normal"
-                                } falhou logo no arranque após ${
-                                  (durationMs / 1000).toFixed(2)
-                                }s`,
-                              );
-                              processStartTimeRef.current = null;
-                              processIsAiRef.current = false;
-                            }
+                          onError: async (error: unknown) => {
+                            processStartTimeRef.current = null;
+                            processIsAiRef.current = false;
+                            const code = errorCode(error);
+                            await run.rejected(code !== undefined);
 
+                            if (code === "RUN_CANCELLED") return showCancelled();
                             const { title, description } = getErrorMessage(
                               "project-process",
                               error,
                             );
-                            toast({
-                              title,
-                              description,
-                              variant: "destructive",
-                            });
+                            toast({ title, description, variant: "destructive" });
                           },
                         },
                       );
@@ -892,7 +682,7 @@ const handleCancel = () => {
       </div>
       </div>
       <Transition
-        show={processing}
+        show={run.busy}
         enter="transition-opacity ease-in duration-300"
         enterFrom="opacity-0"
         enterTo="opacity-100"
@@ -903,28 +693,31 @@ const handleCancel = () => {
         <div className="absolute top-0 left-0 h-screen w-screen bg-black/70 z-50 flex justify-center items-center">
           <Card className="p-4 flex flex-col justify-center items-center gap-4">
             <div className="flex gap-2 items-center text-lg font-semibold">
-              <h1>Processing</h1>
+              <h1>{runLabel}</h1>
               <LoaderCircle className="size-[1em] animate-spin" />
             </div>
-            <Progress value={displayedProgress} className="w-96" />
-            {hasVideos && (
-              <span className="text-xs text-muted-foreground">{displayedProgress}%</span>
-            )}
+            <Progress value={run.percent} className="w-96" />
+            <span className="text-xs text-muted-foreground">{run.percent}%</span>
 
             <Button
               variant="outline"
-              disabled={cancelProcess.isPending}
+              disabled={cancelProcess.isPending || run.status === "finalizing"}
               onClick={handleCancel}
             >
               {cancelProcess.isPending ? (
                 <LoaderCircle className="size-[1em] animate-spin" />
               ) : (
-                "Cancelar"
+                RUN_TEXTS.cancel
               )}
             </Button>
           </Card>
         </div>
       </Transition>
+      <RunFailuresDialog
+        run={run.notice}
+        onClose={run.closeNotice}
+        onSeeResults={showResults}
+      />
     </ProjectProvider>
   );
 }

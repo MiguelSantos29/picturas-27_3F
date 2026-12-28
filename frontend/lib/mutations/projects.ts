@@ -435,11 +435,9 @@ export const useCancelProjectProcess = (
   const projectKey = ["project", uid, pid, token, ownerId, shareId];
 
   return useMutation({
-    mutationFn: (args: { projectVersion: number }) =>
-      cancelProjectProcess({ uid, pid, token, ownerId, shareId, projectVersion: args.projectVersion }),
+    mutationFn: () => cancelProjectProcess({ uid, pid, token, ownerId, shareId }),
 
-    onSuccess: (newVersionHeader) => {
-      bumpProjectVersion(qc, projectKey, newVersionHeader);
+    onSuccess: () => {
       qc.invalidateQueries({ queryKey: projectKey, refetchType: "all" });
       qc.invalidateQueries({
         queryKey: ["projectResults", uid, pid, token, ownerId, shareId],

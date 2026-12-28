@@ -6,7 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useSession } from "@/providers/session-provider";
-import { useProjectInfo, useSetProjectTools } from "@/providers/project-provider";
+import { useConfirmChange, useProjectInfo, useSetProjectTools } from "@/providers/project-provider";
 import { usePresetsQuery } from "@/lib/queries/presets";
 import { useCreatePreset } from "@/lib/mutations/presets";
 import { useReorderProjectTools } from "@/lib/mutations/projects";
@@ -20,6 +20,7 @@ import { DialogDescription } from "@/components/ui/dialog";
 
 export function PresetsDialog() {
   const session = useSession();
+  const confirmChange = useConfirmChange();
   const project = useProjectInfo();
   const setTools = useSetProjectTools();
   const searchParams = useSearchParams();
@@ -69,7 +70,9 @@ export function PresetsDialog() {
     return project.tools.map((t) => ({ procedure: t.procedure, params: t.params }));
   }, [project.tools]);
 
-  function applyPreset(tools: PresetTool[]) {
+  async function applyPreset(tools: PresetTool[]) {
+    if (!(await confirmChange())) return;
+
     // RNF60: UI update imediata (optimistic)
     const withPositions = tools.map((t, idx) => ({ ...t, position: idx }));
     setTools(withPositions as any);

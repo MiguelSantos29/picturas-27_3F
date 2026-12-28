@@ -27,6 +27,68 @@ type ErrorInfo = {
   description: string;
 };
 
+// Texts of the error codes sent by the server (docs/F3-contratos.md, section 5)
+const ERROR_TEXTS: Record<string, string> = {
+  PERMISSION_DENIED: "Não tens permissão para fazer isto neste projeto.",
+  QUOTA_EXCEEDED:
+    "Esta execução precisa de {needed} operações e tens {available} disponíveis hoje.",
+  PROJECT_BUSY: "Este projeto já está a ser processado. Espera que termine ou cancela.",
+  RUN_FINISHED: "A execução já terminou ou está a guardar os resultados.",
+  RUN_CANCELLED: "Execução cancelada. As operações foram devolvidas.",
+  SOURCE_UNAVAILABLE: "Não foi possível ler os ficheiros do projeto. Tenta novamente.",
+  PROCESSING_TIMEOUT: "O processamento parou por falta de resposta.",
+  PROCESSING_INTERRUPTED: "O processamento foi interrompido. Tenta novamente.",
+  INSUFFICIENT_STORAGE: "Não há espaço suficiente para processar. Tenta mais tarde.",
+  PROCESSING_FAILED: "Não foi possível processar o ficheiro.",
+  NO_AUDIO_STREAM: "O vídeo não tem som.",
+  OUTPUT_CHECK_FAILED: "O resultado ficou com erros e foi descartado.",
+  INVALID_VIDEO: "O vídeo está corrompido ou não pode ser lido.",
+  INVALID_TRIM: "O recorte não é válido para a duração deste vídeo.",
+  INVALID_SPEED: "A velocidade está fora dos valores permitidos.",
+  INVALID_EXTRACTION:
+    "Não é possível extrair essas imagens deste vídeo (máximo de 100).",
+  UNSUPPORTED_EFFECT: "Um dos efeitos não está disponível para este ficheiro.",
+};
+
+export function errorText(code: string, details: Record<string, unknown> = {}) {
+  const text = ERROR_TEXTS[code] ?? ERROR_TEXTS.PROCESSING_FAILED;
+  return text.replace(/\{(\w+)\}/g, (_, name) => String(details[name] ?? "?"));
+}
+
+// Code of a rejected request. The errors of the base have none.
+export function errorCode(error: unknown): string | undefined {
+  return axios.isAxiosError(error) ? error.response?.data?.code : undefined;
+}
+
+export function refundText(refunded: number) {
+  if (refunded <= 0) return null;
+  return refunded === 1
+    ? "Foi devolvida 1 operação."
+    : `Foram devolvidas ${refunded} operações.`;
+}
+
+// Other texts about runs
+export const RUN_TEXTS = {
+  starting: "A iniciar",
+  processing: "A processar",
+  finalizing: "A guardar os resultados",
+  cancel: "Cancelar a execução",
+  cancelled: "Execução cancelada",
+  refunded: "As operações foram devolvidas.",
+  withFailures: "Terminou com falhas",
+  failed: "A execução falhou",
+  close: "Fechar",
+  seeResults: "Ver resultados",
+  confirmTitle: "Execução em curso",
+  confirmChange:
+    "Este projeto está a ser processado. Se continuares, a execução é cancelada e as operações são devolvidas.",
+  confirm: "Continuar",
+  goBack: "Voltar",
+  changeWhileSaving:
+    "A execução está a guardar os resultados. A alteração conta para a próxima.",
+  previewFailed: "Falha na pré-visualização",
+};
+
 export function getErrorMessage(
   context: ErrorContext,
   error?: unknown,
@@ -40,23 +102,18 @@ export function getErrorMessage(
     };
   }
 
-  // 2) Mensagem vinda do backend (string simples)
-  const backendMsg =
-    axios.isAxiosError(error) && typeof error.response?.data === "string"
-      ? error.response?.data
-      : undefined;
+  // 2) Código ou mensagem (string simples) vindos do backend
+  const data = axios.isAxiosError(error) ? error.response?.data : undefined;
+  const backendMsg: string | undefined =
+    typeof data?.code === "string"
+      ? errorText(data.code, data.details)
+      : typeof data === "string"
+        ? data
+        : undefined;
 
-  // Exemplos de códigos / mensagens do backend que já vi no código
-  if (backendMsg === "No more daily_operations available") {
-    return {
-      title: "Limite diário atingido",
-      description:
-        "Atingiste o limite diário de operações avançadas. Volta a tentar amanhã ou faz upgrade para Premium.",
-    };
+  if (data?.code === "QUOTA_EXCEEDED") {
+    return { title: "Limite diário atingido", description: backendMsg! };
   }
-
-  // Ir acrescentando aqui outros códigos específicos do backend
-  // if (backendMsg === "Invalid credentials") { ... }
 
   // 3) Contextos específicos
   switch (context) {
@@ -188,57 +245,4 @@ export function getErrorMessage(
           "Algo correu mal. Tenta novamente ou volta a tentar mais tarde.",
       };
   }
-}
-
-// Códigos de erro que vêm das tools de IA (bg_remove_ai, cut_ai, upgrade_ai, obj_ai, people_ai, text_ai)
-// Por agora podes ter mensagens genéricas e depois refinas se o prof pedir algo mais específico
-export function getAiErrorMessage(
-  code?: number,
-  backendMsg?: string,
-): ErrorInfo {
-  if (code != null) {
-    switch (code) {
-      case 1100: // bg_remove_ai wrong_procedure
-      case 1101: // bg_remove_ai error_processing
-        return {
-          title: "Erro na remoção de fundo",
-          description:
-            "Não foi possível remover o fundo desta imagem. Tenta novamente ou experimenta outra imagem.",
-        };
-
-      case 1800: // upgrade_ai wrong_procedure
-      case 1801: // upgrade_ai error_processing
-        return {
-          title: "Erro na melhoria da imagem",
-          description:
-            "Não foi possível melhorar esta imagem. Verifica o formato/tamanho e tenta novamente.",
-        };
-
-      case 2000: // cut_ai wrong_procedure
-      case 2001: // cut_ai error_processing
-        return {
-          title: "Erro no corte inteligente",
-          description:
-            "Não foi possível calcular o corte inteligente para esta imagem. Tenta novamente ou ajusta a imagem original.",
-        };
-
-      case 2100: // obj_ai wrong_procedure
-      case 2101: // obj_ai error_processing
-        return {
-          title: "Erro na deteção de objetos",
-          description:
-            "Não foi possível detetar objetos na imagem. Tenta novamente ou usa outra imagem com mais contraste.",
-        };
-
-      // Se tiveres códigos extra dos outros serviços (people_ai, text_ai), vais só acrescentando aqui.
-    }
-  }
-
-  // fallback genérico
-  return {
-    title: "Falha na IA",
-    description:
-      backendMsg ??
-      "Não foi possível aplicar a ferramenta de IA. Tenta novamente. Se o problema continuar, verifica a tua ligação à internet ou volta a tentar mais tarde.",
-  };
 }

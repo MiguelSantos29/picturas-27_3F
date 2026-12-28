@@ -16,6 +16,7 @@ import {
   useProjectInfo,
   useUnsavedChanges,
   useCanEditProject,
+  useConfirmChange,
 } from "@/providers/project-provider";
 import {
   useAddProjectTool,
@@ -76,6 +77,7 @@ export function ToolbarButton({
   const { setHasUnsavedChanges } = useUnsavedChanges();
   const { toast } = useToast();
   const canEdit = useCanEditProject();
+  const confirmChange = useConfirmChange();
 
   const socket = useGetSocket(session.token);
   const searchParams = useSearchParams();
@@ -157,9 +159,10 @@ export function ToolbarButton({
 
   useEffect(() => () => clearPreviewTimer(), []);
 
-  function handleDeleteTool() {
+  async function handleDeleteTool() {
     if (!canEdit) return;
     if (!prevTool) return;
+    if (!(await confirmChange())) return;
 
     deleteTool.mutate(
       { toolId: prevTool._id, projectVersion: project.version },
@@ -214,9 +217,10 @@ export function ToolbarButton({
     );
   }
 
-  function handleAddTool(runPreview?: boolean) {
+  async function handleAddTool(runPreview?: boolean) {
     
     if (!canEdit) return;
+    if (!(await confirmChange())) return;
     const afterSuccess = () => {
       setHasUnsavedChanges(false); // acabou de guardar
       if (runPreview) handlePreview();

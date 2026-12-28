@@ -612,7 +612,7 @@ Exemplo: juntar V1 (20 s, 1920×1080 a 30 fps, com som) e V2 (10 s, 1080×1920 a
 | `failed` | Falhada |
 | `cancelled` | Cancelada |
 
-`stage` é `effects`, `merge` ou `null`. `percent` vem das respostas das tarefas e do último sinal de atividade, por isso pode ter até 1 min de atraso. `imgId` e `name` são `null` quando a falha não é de um ficheiro, por exemplo no arranque, ao guardar os resultados ou numa junção sem vídeo culpado.
+`stage` é `effects`, `merge` ou `null`. `percent` vem das respostas das tarefas e do último sinal de atividade, por isso pode ter até 1 min de atraso. Enquanto a execução está em curso, o ecrã de quem a iniciou repete a consulta de 5 em 5 s, para não depender só dos eventos, e junta-lhe a percentagem de cada vídeo que recebe do worker. `imgId` e `name` são `null` quando a falha não é de um ficheiro, por exemplo no arranque, ao guardar os resultados ou numa junção sem vídeo culpado.
 
 ### 6.2 Mensagens entre serviços
 

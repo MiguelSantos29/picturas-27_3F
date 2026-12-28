@@ -917,7 +917,7 @@ export const processProject = async ({
   try {
     const query = buildQuery({ ownerId, shareId });
     const pathUid = pathUidFor(uid, ownerId, shareId);
-    const response = await api.post<string | { completed: boolean }>(
+    const response = await api.post<{ completed: boolean; runId?: string }>(
       `/projects/${pathUid}/${pid}/process${query}`,
       { runnerUserId },   // importante
       { 
@@ -934,23 +934,12 @@ export const processProject = async ({
 
     return {
       version: response.headers?.["x-project-version"],
-      completed: typeof response.data === "object" && response.data.completed === true,
+      // Without a runId nothing had changed since the last run
+      runId: response.data?.runId,
     };
 
     } catch (error: unknown) {
-      if (axios.isAxiosError(error)) {
-        const backendMsg = error.response?.data;
-
-        // Caso de limite diário – mantemos esta mensagem especial, porque o frontend sabe tratá-la em getErrorMessage.
-        if (backendMsg === "No more daily_operations available") {
-          throw new Error("No more daily_operations available");
-        }
-
-        // Para o resto, relançamos o próprio erro Axios. O frontend vai usar getErrorMessage para o traduzir.
-        throw error;
-      }
-
-      // Se for outro tipo de erro, relança como está
+      // O frontend usa getErrorMessage para o traduzir.
       throw error;
     }
   };
@@ -996,38 +985,67 @@ export const processProject = async ({
     return response.headers?.["x-project-version"];
 };
 
+// Last run of a project (docs/F3-contratos.md, section 6.1)
+export interface ProjectRun {
+  runId: string;
+  status:
+    | "starting"
+    | "processing"
+    | "merging"
+    | "finalizing"
+    | "completed"
+    | "completed_with_failures"
+    | "failed"
+    | "cancelled";
+  stage: string | null;
+  percent: number;
+  refunded: number;
+  // `name` is null when the whole run failed
+  failed: { imgId: string | null; name: string | null; code: string }[];
+  startedByMe: boolean;
+}
+
+export const isRunOpen = (run: ProjectRun | null | undefined) =>
+  !!run && ["starting", "processing", "merging", "finalizing"].includes(run.status);
+
+export const fetchLastRun = async (
+  uid: string,
+  pid: string,
+  token: string,
+  ownerId?: string,
+  shareId?: string,
+): Promise<ProjectRun | null> => {
+  const pathUid = pathUidFor(uid, ownerId, shareId);
+  const response = await api.get<ProjectRun | { runId: null }>(
+    `/projects/${pathUid}/${pid}/process/run${buildQuery({ ownerId, shareId })}`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  return response.data.runId ? (response.data as ProjectRun) : null;
+};
+
 export const cancelProjectProcess = async ({
   uid,
   pid,
   token,
   ownerId,
   shareId,
-  projectVersion,
 }: {
   uid: string;
   pid: string;
   token: string;
   ownerId?: string;
   shareId?: string;
-  projectVersion: number;
 }) => {
   const query = buildQuery({ ownerId, shareId });
 
   const response = await api.delete(
-    `/projects/${uid}/${pid}/process${query}`,
-    {
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "X-Project-Version": String(projectVersion),
-      },
-    },
+    `/projects/${pathUidFor(uid, ownerId, shareId)}/${pid}/process${query}`,
+    { headers: { Authorization: `Bearer ${token}` } },
   );
 
   if (response.status < 200 || response.status >= 300) {
     throw new Error("Failed to cancel project processing");
   }
-
-  return response.headers?.["x-project-version"];
 };
 
 export const assistantSuggest = async (params: {

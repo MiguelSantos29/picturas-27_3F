@@ -16,7 +16,7 @@ import TextAITool from "./text-ai-tool";
 import UpgradeAITool from "./upgrade-ai-tool";
 import { useClearProjectTools } from "@/lib/mutations/projects";
 import { useSession } from "@/providers/session-provider";
-import { useProjectInfo } from "@/providers/project-provider";
+import { useConfirmChange, useProjectInfo } from "@/providers/project-provider";
 import { Button } from "../ui/button";
 import { AppliedToolsList } from "./applied-tools-list";
 import {
@@ -46,6 +46,7 @@ export function Toolbar() {
   const disabled = view === "grid" || mode === "results";
 
   const project = useProjectInfo();
+  const confirmChange = useConfirmChange();
   const session = useSession();
 
   // Projects with videos only show the effects the video worker supports
@@ -117,12 +118,13 @@ export function Toolbar() {
           <DialogFooter>
             <Button
               variant="destructive"
-              onClick={() => {
+              onClick={async () => {
+                setOpen(false);
+                if (!(await confirmChange())) return;
                 clearTools.mutate({
                   toolIds: project.tools.map((t) => t._id),
                   projectVersion: project.version,
                 });
-                setOpen(false);
               }}
             >
               Clear

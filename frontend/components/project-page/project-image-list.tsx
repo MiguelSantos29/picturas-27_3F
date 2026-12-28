@@ -26,7 +26,7 @@ import * as ProjectTypes from "@/lib/projects";
 import { ProjectImage } from "./project-image";
 import { useQueryClient } from "@tanstack/react-query";
 import ProjectText from "./project-text";
-import { getAiErrorMessage } from "@/lib/error-messages"; 
+import { errorText, RUN_TEXTS } from "@/lib/error-messages";
 import { usePreview } from "@/providers/project-provider";
 
 export function ProjectImageList({
@@ -75,42 +75,15 @@ useEffect(() => {
   let active = true;
 
   if (active && socket.data) {
-    socket.data.on("preview-error", (msg: string) => {
+    socket.data.on("preview-error", ({ error_code }: { error_code: string }) => {
       if (!active) return;
-
-      try {
-        const msg_content = JSON.parse(msg) as {
-          error_code?: number;
-          error_msg?: string;
-        };
-
-        const error_code = msg_content.error_code;
-        const error_msg = msg_content.error_msg;
-
-        console.error("preview-error", error_code, error_msg);
-
-        const { title, description } = getAiErrorMessage(
-          error_code,
-          error_msg,
-        );
-
-        toast({
-          title,
-          description,
-          variant: "destructive",
-        });
-      } catch (e) {
-
-        const { title, description } = getAiErrorMessage();
-        toast({
-          title,
-          description,
-          variant: "destructive",
-        });
-      } finally {
-          // preview falhou → limpa o estado de preview “em curso”
-          preview.setWaiting("");
-      }
+      toast({
+        title: RUN_TEXTS.previewFailed,
+        description: errorText(error_code),
+        variant: "destructive",
+      });
+      // preview falhou → limpa o estado de preview “em curso”
+      preview.setWaiting("");
     });
 
       socket.data.on("preview-ready", (msg: string) => {
