@@ -194,6 +194,14 @@ const audioOf = (tools, img) =>
   toolFor(tools, ({ target, imgId }) => target === "each" || (target === "one" && imgId === String(img._id)));
 const finalAudio = (tools) => toolFor(tools, ({ target }) => target === "final");
 
+// What the worker does to the sound: nothing at all without an audio tool. `uriOf` gives
+// the copy of a replacement audio.
+function audioField(tool, uriOf) {
+  if (!tool) return {};
+  const mode = tool.procedure.replace("audio_", "");
+  return { audio: { mode, ...(mode === "replace" && { uri: uriOf(tool.params.audioId) }) } };
+}
+
 // Whether a video has sound after its own audio tool
 function hasSound(tools, img) {
   const procedure = audioOf(tools, img)?.procedure;
@@ -360,6 +368,6 @@ function finalName(projectName) {
 
 module.exports = {
   RuleError, checkProfile, prepareTools, hasF3, mergeOf, videoAdded, videoRemoved, presetTools,
-  dropWithoutTarget, audioIds, droppedAudios, audioOf, finalAudio, videoOperations, finalOperations, operationsOf,
+  dropWithoutTarget, audioIds, droppedAudios, audioOf, finalAudio, audioField, videoOperations, finalOperations, operationsOf,
   mergeOps, allowCopy, planMerge, adjustments, mergeDiskBytes, finalName, sizeExceeded,
 };

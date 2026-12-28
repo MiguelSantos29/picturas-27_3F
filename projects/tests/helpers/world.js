@@ -202,6 +202,9 @@ async function createWorld({ files, tools = [], users = { ana: 'free' }, left = 
     estimate: (tools, options) => w.request('POST', '/process/estimate', { body: { tools }, version: null, ...options }),
     process: (options) => w.request('POST', '/process', options),
     cancel: (options) => w.request('DELETE', '/process', { version: null, ...options }),
+    // The project as the share page reads it
+    shared: async (shareId) => (await fetch(`http://127.0.0.1:${server.address().port}/share/${shareId}/project`,
+      { headers: { 'x-caller-id': ownerId, authorization: 'Bearer x' } })).json(),
     // What users asks for when an account is deleted
     deleteAccount: () => fetch(`http://127.0.0.1:${server.address().port}/${ownerId}`, { method: 'DELETE' }),
     lastRun: async (options) => (await w.request('GET', '/process/run', options)).body,

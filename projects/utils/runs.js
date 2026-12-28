@@ -16,7 +16,7 @@ const { persistFrameResults } = require("./frameResults");
 const { send_msg_tool, send_msg_video, send_msg_client, send_msg_run_finished } = require("./project_msg");
 const { createRunManager } = require("./runManager");
 const { copyAudio } = require("./audioFiles");
-const { allowCopy, audioOf, finalAudio } = require("./toolRules");
+const { allowCopy, audioOf, finalAudio, audioField } = require("./toolRules");
 
 const MINUTE = 60 * 1000;
 const minutes = (name, fallback) => Number(process.env[name] || fallback) * MINUTE;
@@ -79,19 +79,13 @@ const storage = {
     (await Result.getAllByToken(ownerId, projectId, token)).length > 0,
 };
 
-// What the worker does to the sound: nothing at all without an audio tool
-function audioField(run, tool) {
-  if (!tool) return {};
-  const mode = tool.procedure.replace("audio_", "");
-  return { audio: { mode, ...(mode === "replace" && { uri: files.audioUri(run, tool.params.audioId) }) } };
-}
-
 // Resolves when RabbitMQ has the task
 function sendTask({ jobId, input, output, tool, params, video, merge }) {
   if (merge) {
     const { run, inputs } = merge;
+    const uriOf = (id) => files.audioUri(run, id);
     return send_msg_video(jobId, {
-      mode: "merge", runId: String(run._id), jobId, inputs, ...audioField(run, finalAudio(run.tools)),
+      mode: "merge", runId: String(run._id), jobId, inputs, ...audioField(finalAudio(run.tools), uriOf),
       output: { format: "mp4", quality: "medium", allowCopy: false, uri: output },
       progress: { user: run.startedBy, projectId: String(run.projectId), imgId: null },
     });
@@ -99,7 +93,7 @@ function sendTask({ jobId, input, output, tool, params, video, merge }) {
   if (!video) return send_msg_tool(jobId, new Date().toISOString(), input, output, tool, params);
   const { run, file, tools } = video;
   const imgId = String(file.imgId);
-  const audio = audioField(run, audioOf(run.tools, { _id: imgId }));
+  const audio = audioField(audioOf(run.tools, { _id: imgId }), (id) => files.audioUri(run, id));
   const extracts = audio.audio?.mode === "extract";
   return send_msg_video(jobId, {
     mode: "effects", runId: String(run._id), jobId, imgId, input, tools, ...audio, preview: false,

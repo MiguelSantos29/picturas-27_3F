@@ -67,7 +67,7 @@ const {
 } = require("../utils/video");
 const {
   RuleError, checkProfile, prepareTools, hasF3, mergeOf, videoAdded, videoRemoved, presetTools,
-  dropWithoutTarget, droppedAudios, finalOperations, operationsOf, planMerge, adjustments, mergeDiskBytes, finalName, sizeExceeded,
+  audioOf, audioField, dropWithoutTarget, droppedAudios, finalOperations, operationsOf, planMerge, adjustments, mergeDiskBytes, finalName, sizeExceeded,
 } = require("../utils/toolRules");
 const { AUDIO_LIMITS_MB, uploadAudio, readAudio } = require("../utils/audio");
 const audioFiles = require("../utils/audioFiles");
@@ -547,7 +547,7 @@ router.get("/share/:shareId/project", requireAuth,async (req, res) => {
             _id: String(r._id),
             result_id: String(r._id),
             og_img_id: r.img_id,
-            media_type: r.type === "video" ? "video" : "image",
+            media_type: ["video", "audio"].includes(r.type) ? r.type : "image",
             name: r.file_name,
             url,
           });
@@ -948,8 +948,12 @@ router.post("/:user/:project/preview/:img", checkSharePermission, requireEditPer
       const img = project.imgs.filter((i) => i._id == req.params.img)[0];
 
       const orderedTools = [...project.tools].sort((a,b) => a.position - b.position);
-      // The merge does not change the preview of a video
-      const cacheKey = makePreviewCacheKey(img.og_sha256, orderedTools.filter((tool) => tool.procedure !== "merge"));
+      // The merge and the audio of the final video do not change the preview of a video
+      const cacheKey = makePreviewCacheKey(img.og_sha256,
+        orderedTools.filter((tool) => tool.procedure !== "merge" && tool.params?.target !== "final"));
+      // Extracting shows the video with its own sound (REQ-F3-COM-020)
+      const own = previewIsVideo ? audioOf(orderedTools, img) : null;
+      const audioTool = own?.procedure === "audio_extract" ? null : own;
 
       console.log(
         `[T-03][PREVIEW] req user=${ownerId} project=${req.params.project} img=${req.params.img} key=${cacheKey.slice(0,8)} tools=${orderedTools.length}`
@@ -1044,6 +1048,17 @@ router.post("/:user/:project/preview/:img", checkSharePermission, requireEditPer
 
       const new_img_uri = `${folder}/${path.basename(img.new_uri)}`;
 
+      const audio = audioField(audioTool, () => `${folder}/src/audio`);
+      if (audio.audio?.uri) {
+        try {
+          await audioFiles.copyAudio(project, audioTool.params.audioId, audio.audio.uri);
+        } catch (err) {
+          console.error(`[PREVIEW] project=${req.params.project} audio cannot be copied:`, err.message);
+          removePreviewFolder({ new_img_uri });
+          return res.status(503).jsonp({ code: "SOURCE_UNAVAILABLE" });
+        }
+      }
+
       const process = {
         user_id: ownerId,        
         runner_id: runnerUserId,  
@@ -1063,7 +1078,7 @@ router.post("/:user/:project/preview/:img", checkSharePermission, requireEditPer
             await send_msg_video(msg_id, {
               mode: "effects", preview: true, previewId, jobId: msg_id, imgId: req.params.img,
               input: og_img_uri,
-              tools: videoPipeline(project, req.params.img),
+              tools: videoPipeline(project, req.params.img), ...audio,
               output: { format: "mp4", quality: "medium", allowCopy: false, uri: new_img_uri },
               progress: { user: runnerUserId, projectId: req.params.project, imgId: req.params.img },
             });
