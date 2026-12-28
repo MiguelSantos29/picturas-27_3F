@@ -5,8 +5,8 @@ const h = require("../helpers");
 const procedures = async (project) => (await project.get()).tools.map((tool) => tool.procedure);
 
 async function openPresets(page, tab) {
-  await page.getByRole("button", { name: "Presets" }).click();
-  const dialog = page.getByRole("dialog", { name: "Presets" });
+  await page.getByRole("button", { name: "Conjuntos" }).click();
+  const dialog = page.getByRole("dialog", { name: "Conjuntos de ferramentas" });
   if (tab) await dialog.getByRole("tab", { name: tab }).click();
   return dialog;
 }
@@ -25,9 +25,13 @@ test("TST-COM-33 to TST-COM-35: save a preset, apply it to another project, and 
 
   let page = await browser.open(source);
   let dialog = await openPresets(page);
-  await dialog.getByPlaceholder("Nome do preset").fill("viagem");
+  await dialog.getByPlaceholder("Nome do conjunto").fill("viagem");
   await dialog.getByRole("button", { name: "Guardar" }).click();
   await page.getByText("Conjunto guardado sem Recorte temporal, porque depende de ficheiros deste projeto.").first().waitFor();
+
+  await dialog.getByPlaceholder("Nome do conjunto").fill("viagem");
+  await dialog.getByRole("button", { name: "Guardar" }).click();
+  await page.getByText("Já tens um conjunto com esse nome.").first().waitFor();
 
   page = await browser.open(target);
   dialog = await openPresets(page, "Meus Filtros");

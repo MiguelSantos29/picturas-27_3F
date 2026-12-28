@@ -12,7 +12,7 @@ import { useCreatePreset } from "@/lib/mutations/presets";
 import { useApplyPreset } from "@/lib/mutations/projects";
 import { useSearchParams } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
-import { getErrorMessage, presetAppliedText, presetSavedText } from "@/lib/error-messages";
+import { getErrorMessage, presetAppliedText, presetErrorText, presetSavedText } from "@/lib/error-messages";
 import type { PresetTool } from "@/lib/presets";
 import type { ProjectTool } from "@/lib/projects";
 import { useDeletePreset, useSharePreset, useUpdatePreset } from "@/lib/mutations/presets";
@@ -63,8 +63,8 @@ export function PresetsDialog() {
   const createPlaceholder = !hasMinTools
     ? "Seleciona ≥2 ferramentas para criar"
     : maxReached
-      ? "Limite de 4 presets atingido"
-      : "Nome do preset…";
+      ? "Limite de 4 conjuntos atingido"
+      : "Nome do conjunto…";
 
   const currentToolsForPreset: PresetTool[] = useMemo(() => {
     return project.tools.map((t) => ({ procedure: t.procedure, params: t.params }));
@@ -93,7 +93,7 @@ export function PresetsDialog() {
       if (maxReached) {
         toast({
           title: "Limite atingido",
-          description: "Já tens 4 presets guardados. Elimina um para poderes criar outro.",
+          description: "Já tens 4 conjuntos guardados. Elimina um para poderes criar outro.",
           variant: "destructive",
         });
         return;
@@ -101,8 +101,8 @@ export function PresetsDialog() {
 
       if (!hasMinTools) {
         toast({
-          title: "Preset indisponível",
-          description: "Seleciona pelo menos 2 ferramentas antes de guardar um preset.",
+          title: "Conjunto indisponível",
+          description: "Seleciona pelo menos 2 ferramentas antes de guardar um conjunto.",
           variant: "destructive",
         });
         return;
@@ -110,7 +110,7 @@ export function PresetsDialog() {
 
     const trimmed = name.trim();
     if (!trimmed) {
-      toast({ title: "Nome em falta", description: "Escolhe um nome para o preset.", variant: "destructive" });
+      toast({ title: "Nome em falta", description: "Escolhe um nome para o conjunto.", variant: "destructive" });
       return;
     }
 
@@ -122,9 +122,8 @@ export function PresetsDialog() {
           setName("");
         },
         onError: (error) => {
-          // 409 sem código -> nome duplicado
-          const { description } = getErrorMessage("project-update", error);
-          toast({ title: "Erro ao guardar preset", description, variant: "destructive" });
+          const description = presetErrorText(error, "Não foi possível guardar o conjunto.");
+          toast({ title: "Erro ao guardar o conjunto", description, variant: "destructive" });
         },
       },
     );
@@ -153,11 +152,11 @@ export function PresetsDialog() {
         { presetId: editingId, patch },
         {
         onSuccess: ({ omitted }) => {
-            toast({ title: omitted.length > 0 ? presetSavedText(omitted) : "Preset atualizado." });
+            toast({ title: omitted.length > 0 ? presetSavedText(omitted) : "Conjunto atualizado." });
             setEditingId(null);
         },
         onError: (error) => {
-            const { description } = getErrorMessage("project-update", error);
+            const description = presetErrorText(error, "Erro ao atualizar o conjunto.");
             toast({ title: "Erro", description, variant: "destructive" });
         },
         },
@@ -171,11 +170,11 @@ export function PresetsDialog() {
         { presetId: deletingId },
         {
         onSuccess: () => {
-            toast({ title: "Preset eliminado." });
+            toast({ title: "Conjunto eliminado." });
             setDeletingId(null);
         },
         onError: (error: any) => {
-            const msg = typeof error?.response?.data === "string" ? error.response.data : "Erro ao eliminar preset.";
+            const msg = presetErrorText(error, "Erro ao eliminar o conjunto.");
             toast({ title: "Erro", description: msg, variant: "destructive" });
         },
         },
@@ -196,7 +195,7 @@ export function PresetsDialog() {
             }
         },
         onError: (error: any) => {
-            const msg = typeof error?.response?.data === "string" ? error.response.data : "Erro ao partilhar preset.";
+            const msg = presetErrorText(error, "Erro ao partilhar o conjunto.");
             toast({ title: "Erro", description: msg, variant: "destructive" });
         },
         },
@@ -207,13 +206,13 @@ export function PresetsDialog() {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="outline" className="inline-flex">
-            Presets
+            Conjuntos
         </Button>
       </DialogTrigger>
 
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Presets</DialogTitle>
+          <DialogTitle>Conjuntos de ferramentas</DialogTitle>
         </DialogHeader>
 
         <div className="flex gap-2">
@@ -237,7 +236,7 @@ export function PresetsDialog() {
           <TabsContent value="defaults" className="space-y-2 mt-3">
             {isLoading && <p className="text-sm text-muted-foreground">A carregar…</p>}
             {!isLoading && (data?.defaultPresets?.length ?? 0) === 0 && (
-              <p className="text-sm text-muted-foreground">Sem presets predefinidos.</p>
+              <p className="text-sm text-muted-foreground">Sem conjuntos predefinidos.</p>
             )}
           {data?.defaultPresets?.map((p) => (
             <div key={p.id} className="flex items-center justify-between border rounded-md p-2 gap-2">
@@ -253,7 +252,7 @@ export function PresetsDialog() {
           <TabsContent value="mine" className="space-y-2 mt-3">
             {isLoading && <p className="text-sm text-muted-foreground">A carregar…</p>}
             {!isLoading && (data?.userPresets?.length ?? 0) === 0 && (
-              <p className="text-sm text-muted-foreground">Ainda não tens presets guardados.</p>
+              <p className="text-sm text-muted-foreground">Ainda não tens conjuntos guardados.</p>
             )}
             {data?.userPresets?.map((p) => (
               <div key={p._id} className="flex items-center justify-between border rounded-md p-2 gap-2">
@@ -277,7 +276,7 @@ export function PresetsDialog() {
         <Dialog open={!!editingId} onOpenChange={(v) => !v && setEditingId(null)}>
             <DialogContent className="max-w-md">
                 <DialogHeader>
-                <DialogTitle>Editar preset</DialogTitle>
+                <DialogTitle>Editar conjunto</DialogTitle>
                 <DialogDescription>Atualiza o nome e/ou substitui as ferramentas.</DialogDescription>
                 </DialogHeader>
 
@@ -311,7 +310,7 @@ export function PresetsDialog() {
             <Dialog open={!!deletingId} onOpenChange={(v) => !v && setDeletingId(null)}>
             <DialogContent className="max-w-md">
                 <DialogHeader>
-                <DialogTitle>Eliminar preset</DialogTitle>
+                <DialogTitle>Eliminar conjunto</DialogTitle>
                 <DialogDescription>Esta ação não pode ser desfeita.</DialogDescription>
                 </DialogHeader>
 

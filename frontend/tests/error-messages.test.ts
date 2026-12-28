@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { AxiosError, AxiosHeaders } from "axios";
-import { errorText, getErrorMessage, refundText } from "../lib/error-messages";
+import { errorText, getErrorMessage, presetErrorText, refundText } from "../lib/error-messages";
 
 function failure(status: number, data: unknown) {
   const config = { headers: new AxiosHeaders() };
@@ -27,6 +27,12 @@ test("TST-COM-07: the quota error shows both numbers", () => {
 
 test("TST-COM-49: an unknown code still gives a text in Portuguese", () => {
   assert.equal(errorText("SOMETHING_NEW"), "Não foi possível processar o ficheiro.");
+});
+
+test("the errors of the sets of tools never show the English text of the server", () => {
+  assert.equal(presetErrorText(failure(409, "A preset with that name already exists."), "x"), "Já tens um conjunto com esse nome.");
+  assert.equal(presetErrorText(failure(404, "Preset not found."), "Erro ao eliminar o conjunto."), "Erro ao eliminar o conjunto.");
+  assert.match(presetErrorText(failure(400, { code: "PRESET_TOO_SMALL" }), "x"), /pelo menos 2 ferramentas/);
 });
 
 test("the errors of the base keep their text", () => {

@@ -135,6 +135,15 @@ export function presetSavedText(omitted: string[]) {
   return `Conjunto guardado sem ${toolList(omitted)}, porque ${depend(omitted)} de ficheiros deste projeto.`;
 }
 
+// The users service answers some of these errors only with a text in English
+export function presetErrorText(error: unknown, fallback: string) {
+  const response = axios.isAxiosError(error) ? error.response : undefined;
+  if (response && !response.data?.code) {
+    return response.status === 409 ? "Já tens um conjunto com esse nome." : fallback;
+  }
+  return axios.isAxiosError(error) ? getErrorMessage("project-update", error).description : fallback;
+}
+
 export function presetAppliedText(omitted: string[], applied: boolean) {
   if (!applied) {
     return "O conjunto não foi aplicado, porque todas as ferramentas dependem de ficheiros de outro projeto.";
