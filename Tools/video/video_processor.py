@@ -122,7 +122,6 @@ def probe(path: str, prefer_video_duration: bool = False) -> dict:
     return {
         "duration": duration,
         "video_duration": _stream_duration(video),
-        "audio_duration": _stream_duration(audio),
         "width": width,
         "height": height,
         "fps": fps,
@@ -231,6 +230,12 @@ def _process_video(input_path: str, output_path: str, tools: list,
     speed = resolve_speed(tools)
     info = probe(input_path)
     start, end = resolve_trim(tools, info["duration"])
+    # The picture sets the length of the result: a longer sound is cut and a shorter
+    # one gets silence
+    if info["video_duration"]:
+        if start >= info["video_duration"]:
+            raise InvalidTrim("The trim starts after the last image of the video")
+        end = min(end, info["video_duration"])
     if preview:
         # the preview shows PREVIEW_SECONDS of output, i.e. PREVIEW_SECONDS * speed of source
         end = min(end, start + PREVIEW_SECONDS * speed)
@@ -287,11 +292,9 @@ def _process_video(input_path: str, output_path: str, tools: list,
         if encoder.wait() != 0:
             raise ProcessingError(_read(enc_err) or "Failed to encode the video")
 
-        # The picture and the sound may have different lengths; the encoder stops at
-        # the shorter one (-shortest)
-        source_end = min(d for d in (end, info["video_duration"], info["audio_duration"]) if d)
-        expected = (source_end - start) / speed
-        result = check_output(tmp_out, expected if expected > 0 else frames / info["fps"], info["fps"])
+        # When the file does not say how long the picture is, the images read do
+        expected = duration / speed if info["video_duration"] else frames / info["fps"]
+        result = check_output(tmp_out, expected, info["fps"])
         os.replace(tmp_out, output_path)
     except BaseException:
         for p in (decoder, encoder):
@@ -323,9 +326,13 @@ def _start_encoder(input_path, out_path, size, info, start, duration, speed, err
         # same time window as the video => audio in sync with the picture
         cmd += ["-ss", f"{start:.3f}", "-t", f"{duration:.3f}", "-i", input_path,
                 "-map", "0:v:0", "-map", "1:a:0", "-c:a", "aac", "-b:a", "128k"]
+        # silence past the end of the picture, where -shortest cuts. Without it, a
+        # short sound would end the encoder while there still are images to write
+        filters = [f"apad=whole_dur={duration / speed + 1:.3f}"]
         if abs(speed - 1.0) > 1e-6:
             # same speed factor on the audio => still in sync with the picture
-            cmd += ["-af", atempo_chain(speed)]
+            filters.insert(0, atempo_chain(speed))
+        cmd += ["-af", ",".join(filters)]
     else:
         cmd += ["-map", "0:v:0"]
     cmd += [

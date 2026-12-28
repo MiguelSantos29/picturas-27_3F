@@ -145,4 +145,4 @@ cd Tools/video && python3 -m venv .venv && .venv/bin/pip install -r requirements
   `Tools/video/effects.py`. `video_tool` handles one video at a time; `VIDEO_WORKERS` sets how
   many run. It needs `init: true`: as process 1 it would ignore signals sent from inside.
 - The ffmpeg of Homebrew has no `subtitles` filter: the 6 caption tests only pass in the container.
-- A video whose audio ends well before the image fails (`-shortest` closes the encoder early).
+- The picture sets the length of a video result: shorter audio gets silence, longer audio is cut.
