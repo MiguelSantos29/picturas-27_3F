@@ -15,7 +15,8 @@ const { get_image_internal_url, post_image, delete_image } = require("./imageSto
 const { persistFrameResults } = require("./frameResults");
 const { send_msg_tool, send_msg_video, send_msg_client, send_msg_run_finished } = require("./project_msg");
 const { createRunManager } = require("./runManager");
-const { allowCopy } = require("./toolRules");
+const { copyAudio } = require("./audioFiles");
+const { allowCopy, audioOf, finalAudio } = require("./toolRules");
 
 const MINUTE = 60 * 1000;
 const minutes = (name, fallback) => Number(process.env[name] || fallback) * MINUTE;
@@ -26,6 +27,8 @@ const storage = {
     const response = await axios.get(data.url, { responseType: "stream", signal });
     await pipeline(response.data, fs.createWriteStream(files.resolve(target)), { signal });
   },
+
+  copyAudio,
 
   // Without `file`, it is the final video of a merge
   async saveResult(run, file, output, name, signal) {
@@ -76,12 +79,19 @@ const storage = {
     (await Result.getAllByToken(ownerId, projectId, token)).length > 0,
 };
 
+// What the worker does to the sound: nothing at all without an audio tool
+function audioField(run, tool) {
+  if (!tool) return {};
+  const mode = tool.procedure.replace("audio_", "");
+  return { audio: { mode, ...(mode === "replace" && { uri: files.audioUri(run, tool.params.audioId) }) } };
+}
+
 // Resolves when RabbitMQ has the task
 function sendTask({ jobId, input, output, tool, params, video, merge }) {
   if (merge) {
     const { run, inputs } = merge;
     return send_msg_video(jobId, {
-      mode: "merge", runId: String(run._id), jobId, inputs,
+      mode: "merge", runId: String(run._id), jobId, inputs, ...audioField(run, finalAudio(run.tools)),
       output: { format: "mp4", quality: "medium", allowCopy: false, uri: output },
       progress: { user: run.startedBy, projectId: String(run.projectId), imgId: null },
     });
@@ -89,12 +99,14 @@ function sendTask({ jobId, input, output, tool, params, video, merge }) {
   if (!video) return send_msg_tool(jobId, new Date().toISOString(), input, output, tool, params);
   const { run, file, tools } = video;
   const imgId = String(file.imgId);
+  const audio = audioField(run, audioOf(run.tools, { _id: imgId }));
+  const extracts = audio.audio?.mode === "extract";
   return send_msg_video(jobId, {
-    mode: "effects", runId: String(run._id), jobId, imgId, input, tools, preview: false,
+    mode: "effects", runId: String(run._id), jobId, imgId, input, tools, ...audio, preview: false,
     output: {
-      format: "mp4", allowCopy: allowCopy(run.tools), uri: output,
+      format: extracts ? "m4a" : "mp4", allowCopy: allowCopy(run.tools), uri: output,
       // What the merge will read is almost lossless: only the final video is compressed (DA-04)
-      ...(file.inList ? { intermediate: true } : { quality: "medium" }),
+      ...(file.inList ? { intermediate: true } : !extracts && { quality: "medium" }),
     },
     progress: { user: run.startedBy, projectId: String(run.projectId), imgId },
   });

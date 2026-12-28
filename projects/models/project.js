@@ -40,6 +40,7 @@ const audioSchema = new mongoose.Schema({
   key: { type: String, required: true },
   duration: { type: Number, required: true },
   size_bytes: { type: Number, required: true },
+  discarded: { type: Boolean, default: false }, // no tool uses it any more: it is being deleted
 });
 
 const projectSchema = new mongoose.Schema({

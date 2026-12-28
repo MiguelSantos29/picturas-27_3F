@@ -67,9 +67,10 @@ const {
 } = require("../utils/video");
 const {
   RuleError, checkProfile, prepareTools, hasF3, mergeOf, videoAdded, videoRemoved, presetTools,
-  finalOperations, operationsOf, planMerge, adjustments, mergeDiskBytes, finalName, sizeExceeded,
+  dropWithoutTarget, droppedAudios, finalOperations, operationsOf, planMerge, adjustments, mergeDiskBytes, finalName, sizeExceeded,
 } = require("../utils/toolRules");
 const { AUDIO_LIMITS_MB, uploadAudio, readAudio } = require("../utils/audio");
+const audioFiles = require("../utils/audioFiles");
 const runManager = require("../utils/runs");
 const { toolErrorCode } = require("../utils/runErrors");
 
@@ -218,6 +219,7 @@ async function process_msg() {
   }
   setInterval(() => {
     runManager.maintain().catch((err) => console.error("[process_msg] maintenance:", err));
+    audioFiles.retryDiscarded().catch((err) => console.error("[process_msg] audios:", err));
   }, MAINTENANCE_MS);
 
   read_msg(async (msg) => {
@@ -348,19 +350,19 @@ async function dropPreviews(ownerId, projectId) {
   }
 }
 
-// What phase 3 adds to deleting a project: the run stops and its files go away
-async function stopDeletedProject(userId, projectId) {
-  await runManager.cancelOpen(projectId);
-  await dropPreviews(userId, projectId);
+// What phase 3 adds to deleting a project: the run stops, and its files and the
+// replacement audios go away
+async function stopDeletedProject(project) {
+  await runManager.cancelOpen(project._id);
+  await dropPreviews(project.user_id, project._id);
+  await audioFiles.removeAll(project);
 }
 
 async function deleteProjectAndResources(userId, projectId) {
-  const project = await Project.getOne(userId, projectId);
-  if (!project) return;
-
   // The project goes first, so that a run that is saving finds it deleted
-  await Project.delete(userId, projectId);
-  await stopDeletedProject(userId, projectId);
+  const project = await Project.delete(userId, projectId);
+  if (!project) return;
+  await stopDeletedProject(project);
 
   const remove = (stage, img_key) =>
     delete_image(userId, projectId, stage, img_key).catch((err) => {
@@ -1360,13 +1362,15 @@ router.post(
         await checkToolProfile(req, tools);
         const pipelineError = validateFrameExtraction(tools);
         if (pipelineError) return res.status(400).jsonp(pipelineError);
+        const dropped = droppedAudios(project.tools, tools);
         project.tools = tools;
 
         const updated = await Project.updateIfVersion(
           req.params.user,
           req.params.project,
           project,
-          req.expectedVersion
+          req.expectedVersion,
+          dropped
         );
 
         if (!updated) {
@@ -1378,6 +1382,7 @@ router.post(
         }
 
         await runManager.cancelOpen(req.params.project);
+        await audioFiles.removeDiscarded(updated);
         res.set("X-Project-Version", String(updated.version));
 
         send_msg_project_op({
@@ -1569,7 +1574,8 @@ router.put(
             req.params.user,
             req.params.project,
             project,
-            req.expectedVersion
+            req.expectedVersion,
+            droppedAudios(before, tools)
           );
 
           if (!updated) {
@@ -1581,6 +1587,7 @@ router.put(
           }
 
           await runManager.cancelOpen(req.params.project);
+          await audioFiles.removeDiscarded(updated);
           res.set("X-Project-Version", String(updated.version));
 
           send_msg_project_op({
@@ -1611,12 +1618,12 @@ router.put(
 // Delete a project
 router.delete( "/:user/:project", checkSharePermission, requireEditPermission, enforcePresenceLimit, requireProjectVersion, async (req, res) => {
 
-    const ok = await Project.deleteIfVersion(req.params.user, req.params.project, req.expectedVersion);
-    if (!ok) {
+    const deleted = await Project.deleteIfVersion(req.params.user, req.params.project, req.expectedVersion);
+    if (!deleted) {
       const fresh = await Project.getOne(req.params.user, req.params.project);
       return res.status(409).jsonp({ message: "Project version conflict", serverVersion: fresh?.version ?? null });
     }
-    await stopDeletedProject(req.params.user, req.params.project);
+    await stopDeletedProject(deleted);
     return res.sendStatus(204);
   }
 );
@@ -1651,13 +1658,17 @@ router.delete("/:user/:project/img/:img", checkSharePermission, requireEditPermi
         if (!img) throw new Error("No image with such id");
         project["imgs"].remove(img);
         videoRemoved(project.tools, img._id);
+        const before = project.tools.map((tool) => tool.toObject());
+        const { tools, removed } = dropWithoutTarget(before, project.imgs, { id: img._id, name: path.basename(img.og_uri) });
+        if (removed.length > 0) project.tools = tools;
 
         // The version comes first: a rejected change must not delete anything
         const updated = await Project.updateIfVersion(
           req.params.user,
           req.params.project,
           project,
-          req.expectedVersion
+          req.expectedVersion,
+          droppedAudios(before, tools)
         );
 
         if (!updated) {
@@ -1669,6 +1680,7 @@ router.delete("/:user/:project/img/:img", checkSharePermission, requireEditPermi
         }
 
         const { finalizing } = await runManager.cancelOpen(req.params.project);
+        await audioFiles.removeDiscarded(updated);
         await delete_image(
           req.params.user,
           req.params.project,
@@ -1718,7 +1730,7 @@ router.delete("/:user/:project/img/:img", checkSharePermission, requireEditPermi
         }
 
         res.set("X-Project-Version", String(updated.version));
-        return res.sendStatus(204);
+        return removed.length > 0 ? res.status(200).jsonp({ removedTools: removed }) : res.sendStatus(204);
 
       } catch (_) {
         res.status(400).jsonp(`Error deleting image information.`);
@@ -1747,19 +1759,23 @@ router.delete(
         const oldTok = project.committedToken ?? 0;
 
         // Remover tool do array
+        const before = project.tools.map((t) => t.toObject());
         project.tools.remove(tool);
 
         // Recalcular positions
         for (let i = 0; i < project.tools.length; i++) {
           if (project.tools[i].position > tool.position) project.tools[i].position--;
         }
+        const { tools: left, removed } = dropWithoutTarget(project.tools.map((t) => t.toObject()), project.imgs);
+        if (removed.length > 0) project.tools = left;
 
         // Persistir com controlo de versão
         const updated = await Project.updateIfVersion(
           req.params.user,
           req.params.project,
           project,
-          req.expectedVersion
+          req.expectedVersion,
+          droppedAudios(before, left)
         );
 
         if (!updated) {
@@ -1771,6 +1787,7 @@ router.delete(
         }
 
         await runManager.cancelOpen(req.params.project);
+        await audioFiles.removeDiscarded(updated);
 
         // The results on screen may still match the tools that are left: a cancelled
         // run never replaced them
@@ -1827,15 +1844,16 @@ router.delete(
           ownerId: req.params.user,
           op: {
             opId: req.headers["x-op-id"] || null,
-            type: "TOOL_REMOVED",
+            // with another tool gone, the other editors need the whole list
+            type: removed.length > 0 ? "TOOLS_REORDERED" : "TOOL_REMOVED",
             actorId: getCallerId(req),
             baseVersion: req.expectedVersion,
             newVersion: updated.version,
-            payload: { toolId: req.params.tool },
+            payload: removed.length > 0 ? { tools: updated.tools } : { toolId: req.params.tool },
           },
         });
 
-        return res.sendStatus(204);
+        return removed.length > 0 ? res.status(200).jsonp({ removedTools: removed }) : res.sendStatus(204);
       } catch (err) {
         console.error(err);
         return res.status(400).jsonp(`Error deleting tool's information`);
@@ -1863,13 +1881,15 @@ router.post(
       const project = await Project.getOne(ownerId, projectId);
       if (!project) return res.status(404).jsonp("Project not found");
 
+      const dropped = droppedAudios(project.tools, []);
       project.tools = [];
 
       const updated = await Project.updateIfVersion(
         ownerId,
         projectId,
         project,
-        req.expectedVersion
+        req.expectedVersion,
+        dropped
       );
 
       if (!updated) {
@@ -1881,6 +1901,7 @@ router.post(
       }
 
       const { finalizing } = await runManager.cancelOpen(projectId);
+      await audioFiles.removeDiscarded(updated);
       await runManager.forgetAdvancedTools(projectId);
 
       // 1) apagar resultados (DB + object storage out)

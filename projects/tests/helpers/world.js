@@ -45,7 +45,7 @@ stub('../../utils/imageStorage', {
     world.stored.set(`${stage}/${key}`, Buffer.concat(chunks));
     return { data: { data: { imageKey: `${user}/${key}` } } };
   },
-  async delete_image(_u, _p, stage, key) { world.stored.delete(`${stage}/${key}`); return {}; },
+  async delete_image(_u, _p, stage, key) { await world.onDelete?.(stage, key); world.stored.delete(`${stage}/${key}`); return {}; },
   copy_image: async () => ({}),
 });
 stub('../../utils/presence', { ensureEditorSlot: async () => ({ ok: true }), releaseEditorSlot: async () => {} });
@@ -205,6 +205,14 @@ async function createWorld({ files, tools = [], users = { ana: 'free' }, left = 
     // What users asks for when an account is deleted
     deleteAccount: () => fetch(`http://127.0.0.1:${server.address().port}/${ownerId}`, { method: 'DELETE' }),
     lastRun: async (options) => (await w.request('GET', '/process/run', options)).body,
+
+    // An audio already uploaded; `stored` tells if its file still exists
+    async audio(name = 'a.mp3', size_bytes = 1000) {
+      const key = `${newId()}.mpeg`;
+      world.stored.set(`audio/${key}`, Buffer.from('the sound'));
+      const { audios } = await service.projects.addAudio(ownerId, projectId, { name, key, duration: 30, size_bytes });
+      return { id: String(audios.at(-1)._id), stored: () => world.stored.has(`audio/${key}`) };
+    },
 
     // Last task sent for a file; `final` is the merge
     task: (name) => w.sent.findLast(({ parameters }) => (parameters.mode === 'merge') === (name === 'final') && (name === 'final'

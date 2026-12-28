@@ -1,16 +1,9 @@
 var Project = require("../models/project");
 const ProjectModel = require("../models/project");
 
-// DELETE condicional por versão
-module.exports.deleteIfVersion = async (user_id, project_id, expectedVersion) => {
-  const res = await Project.deleteOne({
-    user_id: user_id,
-    _id: project_id,
-    version: expectedVersion,
-  });
-
-  return res.deletedCount === 1;
-};
+// DELETE condicional por versão. Returns the deleted project, or null
+module.exports.deleteIfVersion = (user_id, project_id, expectedVersion) =>
+  Project.findOneAndDelete({ user_id, _id: project_id, version: expectedVersion }).exec();
 
 // Adicionar share link (atómico + versão)
 module.exports.addShareLinkIfVersion = async (
@@ -62,7 +55,7 @@ module.exports.update = (user_id, project_id, project) => {
 };
 
 module.exports.delete = (user_id, project_id) => {
-  return Project.deleteOne({ user_id: user_id, _id: project_id });
+  return Project.findOneAndDelete({ user_id: user_id, _id: project_id }).exec();
 };
 
 // Devolve o projeto que contém este shareId
@@ -76,7 +69,8 @@ const RUN_FIELDS = [
 
 const DIRTY_FIELDS = ["dirty", "dirtyUpdatedAt", "dirtyBy"];
 
-module.exports.updateIfVersion = async (user_id, project_id, project, expectedVersion) => {
+// `dropped` has the audios that the new tools no longer use: both change together
+module.exports.updateIfVersion = async (user_id, project_id, project, expectedVersion, dropped = []) => {
   const raw = project.toObject ? project.toObject() : project;
 
   // remove campos que não se quer "setar"
@@ -87,8 +81,9 @@ module.exports.updateIfVersion = async (user_id, project_id, project, expectedVe
 
   return await Project.findOneAndUpdate(
     { user_id: user_id, _id: project_id, version: expectedVersion },
-    { $set: rest, $inc: { version: 1 } },
-    { new: true } // devolve documento já com versão incrementada
+    { $set: { ...rest, ...(dropped.length > 0 && { "audios.$[audio].discarded": true }) }, $inc: { version: 1 } },
+    // devolve documento já com versão incrementada
+    { new: true, ...(dropped.length > 0 && { arrayFilters: [{ "audio._id": { $in: dropped } }] }) }
   ).exec();
 };
 
@@ -107,6 +102,11 @@ module.exports.setVideoInfo = (project_id, img_id, video) =>
 // Null when the project no longer exists
 module.exports.addAudio = (user_id, project_id, audio) =>
   Project.findOneAndUpdate({ user_id, _id: project_id }, { $push: { audios: audio } }, { new: true }).exec();
+
+module.exports.removeAudio = (project_id, audio_id) =>
+  Project.updateOne({ _id: project_id }, { $pull: { audios: { _id: audio_id } } }).exec();
+
+module.exports.withDiscardedAudios = () => Project.find({ "audios.discarded": true }).exec();
 
 // Commit only if cancellation/new processing has not changed the active run.
 module.exports.commitRunIfActive = async (user_id, project_id, token, tools) => {

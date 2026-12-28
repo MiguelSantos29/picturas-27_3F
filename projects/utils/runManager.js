@@ -7,7 +7,7 @@ const { isVideoMedia, imageTools, videoPipeline, videoOutputName } = require("./
 const { dispatchProcessBatch } = require("./processBatch");
 const { RunError, START_STATUS, isDiskFull, toolErrorCode } = require("./runErrors");
 const { uniqueNames } = require("./uniqueNames");
-const { hasF3, videoOperations } = require("./toolRules");
+const { hasF3, videoOperations, audioIds, audioOf } = require("./toolRules");
 
 const MINUTE = 60 * 1000;
 const CANCELLABLE = ["starting", "processing", "merging"];
@@ -287,7 +287,9 @@ function createRunManager({
   // The message of one task: a video goes with its whole pipeline, an image with one tool
   function task(run, file, step) {
     if (file.mediaType === "video") {
-      const output = files.makeParent(files.outputUri(run, file, 0, videoOutputName(file.name)));
+      const extracts = audioOf(run.tools, { _id: file.imgId })?.procedure === "audio_extract";
+      const name = extracts ? `${path.parse(file.name).name}.m4a` : videoOutputName(file.name);
+      const output = files.makeParent(files.outputUri(run, file, 0, name));
       return {
         jobId: file.jobId, input: file.input, output, tool: "video",
         video: { run, file, tools: videoPipeline({ tools: run.tools }, file.imgId) },
@@ -332,6 +334,16 @@ function createRunManager({
       }
       if (job) jobs.push({ ...job, process: job });
       else if (!(await runs.setCopy(run._id, file.imgId, { type: file.mediaType, imageURI: input }))) throw new RunError("RUN_CANCELLED");
+    }
+
+    // From here the run only needs its own copies (REQ-F3-AUDIO-029)
+    for (const audioId of audioIds(run.tools)) {
+      try {
+        await storage.copyAudio(project, audioId, files.makeParent(files.audioUri(run, audioId)), signal);
+      } catch (error) {
+        signal.throwIfAborted();
+        throw isDiskFull(error) ? error : new RunError("SOURCE_UNAVAILABLE", `audio ${audioId}: ${error.message}`);
+      }
     }
 
     // Every task is registered before the first one is sent: a fast worker must not

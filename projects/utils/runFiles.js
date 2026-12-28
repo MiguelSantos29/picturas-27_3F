@@ -11,6 +11,9 @@ const inputUri = (run, file) => `${runFolder(run)}/src/${file.imgId}/${file.name
 // Each step of an image writes its own file: a repeated step gives the same result
 const outputUri = (run, file, step, name) => `${runFolder(run)}/out/${file.imgId}/${step}/${name}`;
 
+// One copy for the run, even when several videos use the same audio
+const audioUri = (run, audioId) => `${runFolder(run)}/src/audio/${audioId}`;
+
 const finalUri = (run) => `${runFolder(run)}/out/final/${run.final.name}`;
 
 function makeParent(uri) {
@@ -38,4 +41,4 @@ async function freeBytes() {
   return bavail * bsize;
 }
 
-module.exports = { resolve, inputUri, outputUri, finalUri, freeBytes, makeParent, signalCancel, isFilled, remove };
+module.exports = { resolve, inputUri, outputUri, audioUri, finalUri, freeBytes, makeParent, signalCancel, isFilled, remove };
