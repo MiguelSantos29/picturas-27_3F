@@ -23,6 +23,7 @@ from pika.exchange_type import ExchangeType
 
 import heartbeat
 import utils.env as env
+from audio import NoAudioStream, merge_with_audio, process_audio
 from cancellation import CancelWatch
 from effects import UnsupportedEffect
 from frame_extraction import InvalidExtraction
@@ -44,6 +45,7 @@ CODES = {
     "invalid_video": 2004,
     "invalid_speed": 2005,
     "invalid_extraction": 2006,
+    "no_audio_stream": 2007,
     "output_check_failed": 2008,
     "insufficient_storage": 2009,
     "interrupted": 2010,
@@ -54,6 +56,7 @@ ERRORS = {
     InvalidVideo: "invalid_video",
     InvalidSpeed: "invalid_speed",
     InvalidExtraction: "invalid_extraction",
+    NoAudioStream: "no_audio_stream",
     OutputCheckFailed: "output_check_failed",
 }
 
@@ -210,6 +213,7 @@ class VideoWorker:
             "intermediate": bool(params["output"].get("intermediate")),
             "allow_copy": bool(params["output"].get("allowCopy")),
             "tools": params.get("tools") or [],
+            "audio": params.get("audio"),
             "preview": bool(params.get("preview")),
             "progress": params.get("progress") or {},
             "folder": job_folder(params["output"]["uri"]),
@@ -256,14 +260,18 @@ class VideoWorker:
             watch.check()  # speech recognition has no process to kill
             self._progress(job, percent)
 
+        options = {"progress_cb": progress}
+        if job["audio"]:
+            options["audio"] = job["audio"]
         with CancelWatch(lambda: is_cancelled(job["folder"])) as watch:
             try:
                 if job["stage"] == "merge":
-                    result = merge_videos(job["inputs"], job["output"], progress_cb=progress)
+                    merge = merge_with_audio if job["audio"] else merge_videos
+                    result = merge(job["inputs"], job["output"], **options)
                 else:
-                    result = process_video(job["input"], job["output"], job["tools"],
-                                           preview=job["preview"], progress_cb=progress,
-                                           intermediate=job["intermediate"], allow_copy=job["allow_copy"])
+                    process = process_audio if job["audio"] else process_video
+                    result = process(job["input"], job["output"], job["tools"], preview=job["preview"],
+                                     intermediate=job["intermediate"], allow_copy=job["allow_copy"], **options)
             except Exception:
                 if not watch.cancelled:
                     raise

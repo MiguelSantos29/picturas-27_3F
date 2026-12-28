@@ -137,6 +137,8 @@ def probe(path: str, prefer_video_duration: bool = False) -> dict:
     return {
         "duration": duration,
         "video_duration": _stream_duration(video),
+        # after the start of the file, which is where the sound may start
+        "video_start": max(0.0, float(video.get("start_time") or 0) - float(fmt.get("start_time") or 0)),
         "width": width,
         "height": height,
         "fps": fps,
@@ -146,6 +148,7 @@ def probe(path: str, prefer_video_duration: bool = False) -> dict:
         "major_brand": (fmt.get("tags") or {}).get("major_brand"),
         "audio_codec": audio.get("codec_name") if audio else None,
         "has_audio": audio is not None,
+        "audio_duration": _stream_duration(audio),
         "audio_channels": int(audio.get("channels") or 0) if audio else 0,
         "format_name": fmt.get("format_name"),
         "size_bytes": int(fmt.get("size") or os.path.getsize(path)),
@@ -176,6 +179,20 @@ def resolve_trim(tools: list, duration: float) -> tuple:
                 f"Trim [{t_start}, {t_end}] s is outside the video duration ({length:.2f} s)"
             )
         start, end = start + t_start, start + min(t_end, length)
+    return start, end
+
+
+def time_window(tools: list, info: dict) -> tuple:
+    """The [start, end] seconds of the source that the trims leave.
+
+    The picture sets the length of the result: a longer sound is cut and a shorter one
+    gets silence.
+    """
+    start, end = resolve_trim(tools, info["duration"])
+    if info["video_duration"]:
+        if start >= info["video_duration"]:
+            raise InvalidTrim("The trim starts after the last image of the video")
+        end = min(end, info["video_duration"])
     return start, end
 
 
@@ -270,13 +287,7 @@ def _process_video(input_path: str, output_path: str, tools: list,
     validate_tools(tools)
     speed = resolve_speed(tools)
     info = probe(input_path)
-    start, end = resolve_trim(tools, info["duration"])
-    # The picture sets the length of the result: a longer sound is cut and a shorter
-    # one gets silence
-    if info["video_duration"]:
-        if start >= info["video_duration"]:
-            raise InvalidTrim("The trim starts after the last image of the video")
-        end = min(end, info["video_duration"])
+    start, end = time_window(tools, info)
     if preview:
         # the preview shows PREVIEW_SECONDS of output, i.e. PREVIEW_SECONDS * speed of source
         end = min(end, start + PREVIEW_SECONDS * speed)
@@ -390,6 +401,11 @@ def read_errors(f) -> str:
     return f.read().decode(errors="replace").strip()[-500:]
 
 
+def picture_can_be_copied(info: dict) -> bool:
+    """H.264 with 8 bits, which every browser shows."""
+    return info["video_codec"] == "h264" and info["pix_fmt"] in ("yuv420p", "yuvj420p")
+
+
 def _copy_video(input_path: str, output_path: str):
     """The result of a video that nothing changes, or None if the picture must be encoded.
 
@@ -398,7 +414,7 @@ def _copy_video(input_path: str, output_path: str):
     info = probe(input_path)
     # ffprobe gives MP4 and MOV the same name; without a brand, it is a MOV
     is_mp4 = "mp4" in (info["format_name"] or "") and (info["major_brand"] or "qt").strip() != "qt"
-    if info["video_codec"] != "h264" or info["pix_fmt"] not in ("yuv420p", "yuvj420p"):
+    if not picture_can_be_copied(info):
         return None
     same_audio = info["audio_codec"] in (None, "aac")
     tmp_out = output_path + ".part.mp4"
