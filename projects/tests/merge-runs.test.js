@@ -211,6 +211,24 @@ describe('merge: runs', { skip }, () => {
     assert.deepEqual(await names(), ['3.mp4']);
   });
 
+  test('TST-COM-40: applying a preset cancels the run', async () => {
+    await open({ files: ['a.mp4', 'b.mp4'], list: ['a.mp4', 'b.mp4'], tools: [brightness] });
+    await started();
+    const answer = await w.request('POST', '/reorder', { body: { source: 'preset', tools: [brightness, tool('merge', {})] } });
+    assert.deepEqual([answer.status, answer.body], [200, { omitted: [], applied: true }]);
+    await refunded('cancelled', 3, 5);
+  });
+
+  test('TST-COM-14: the merge ends before an image', async () => {
+    await open({ files: ['a.mp4', 'b.mp4', 'i.png'], list: ['a.mp4', 'b.mp4'], tools: [brightness] });
+    await started();
+    for (const name of ['a.mp4', 'b.mp4', 'final']) await w.reply(name);
+    assert.equal(await status(), 'merging');
+    await w.reply('i.png');
+    await refunded('completed', 0, 2);
+    assert.deepEqual(await names(), ['Test-final.mp4', 'i.png']);
+  });
+
   test('the run expires with a video of the list missing', async () => {
     await open({ files: ['1.mp4', '2.mp4', '3.mp4'], list: ['1.mp4', '2.mp4'], tools: [brightness] });
     await started();
