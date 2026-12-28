@@ -377,6 +377,9 @@ All configuration currently lives as `environment:` entries in `docker-compose.y
 | `GEN_EXPAND_URL`                              | `http://generative-mock:7860` | expand_ai              | Generative image API endpoint                |
 | `VIDEO_FREE_MAX_DURATION_S` / `_MAX_SIZE_MB`  | `60` / `100`                  | projects               | Video upload limits for free accounts        |
 | `VIDEO_PREMIUM_MAX_DURATION_S` / `_SIZE_MB`   | `600` / `1024`                | projects               | Video upload limits for premium accounts     |
+| `RUN_START_TIMEOUT_MIN`                       | `10`                          | projects               | Minutes to start a run. nginx waits 11: raise `proxy_read_timeout` with it |
+| `RUN_VIDEO_TIMEOUT_MIN` / `RUN_IMAGE_TIMEOUT_MIN` | `360` / `30`              | projects               | Minutes without activity until a run expires, with videos / only images |
+| `RUN_SAVE_ATTEMPTS` / `RUN_SAVE_TIMEOUT_MIN`  | `3` / `10`                    | projects               | Attempts to save the results, and minutes for each |
 | `VIDEO_PREVIEW_SECONDS`                       | `3`                           | video_tool             | Length of a video preview render             |
 | `WHISPER_MODEL`                               | `small`                       | video_tool             | Faster-Whisper model for automatic subtitles |
 | `WHISPER_CACHE_DIR`                           | `/models/whisper`             | video_tool             | Model cache (the `whisper_models` volume)    |
@@ -544,6 +547,19 @@ The orchestration tests for the video pipeline and frame extraction run inside `
 
 ```bash
 docker compose run --rm --no-deps projects sh -c "node --test tests/*.test.js"
+```
+
+### Testing the Node services
+
+`npm test` runs the tests of `users`, `projects` and `apiGateway`. The quota and the runs need a
+real MongoDB, taken from `TEST_MONGO_URL`; without it those tests are skipped. Use a throwaway
+one, never the database of the application:
+
+```bash
+docker run --rm -d --name picturas-test-mongo -p 127.0.0.1:27099:27017 --tmpfs /data/db mongo:4.4
+export TEST_MONGO_URL=mongodb://127.0.0.1:27099
+(cd projects && npm install && npm test)      # the same in users and apiGateway
+docker stop picturas-test-mongo
 ```
 
 For manual tests, `samples/video/` has a valid 10 s 720p MP4, a MOV, a 90 s video that the free

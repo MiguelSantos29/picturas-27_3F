@@ -355,6 +355,27 @@ router.get(
 
 
 /**
+ * Get the project's last run
+ * @returns { runId, status, stage, percent, refunded, failed }, with runId null if there is none
+ */
+router.get("/:user/:project/process/run", auth.checkProjectAccess, (req, res) => {
+  const ownerId = req.query.owner || req.params.user;
+
+  axios
+    .get(projectsURL + `${ownerId}/${req.params.project}/process/run`, {
+      httpsAgent,
+      params: req.query.share ? { share: req.query.share } : undefined,
+      headers: {
+        Authorization: req.headers["authorization"],
+        "X-Caller-Id": req.authUserId,
+      },
+    })
+    .then((resp) => res.status(200).jsonp(resp.data))
+    .catch((err) => forwardAxiosError(res, err, "Error getting the last run"));
+});
+
+
+/**
  * Create new user's project
  * @body { "name": String }
  * @returns Created project's data

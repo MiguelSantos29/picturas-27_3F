@@ -1,3 +1,4 @@
+const { v4: uuidv4 } = require('uuid');
 const { send_rabbit_msg, read_rabbit_msg } = require('./rabbit_mq')
 
 const queues = {
@@ -23,7 +24,15 @@ const queues = {
     'ws': 'ws_queue'
 }
 
-function send_msg_tool(msg_id, timestamp, og_img_uri, new_img_uri, tool, params) {
+// Notices to the browser: the work goes on if one cannot be sent
+function notify(msg) {
+    return send_rabbit_msg(msg, queues['ws']).catch((err) => {
+        console.error('[project_msg] notice not sent:', err.message);
+    });
+}
+
+// Resolves when RabbitMQ confirms the task
+async function send_msg_tool(msg_id, timestamp, og_img_uri, new_img_uri, tool, params) {
     const queue = queues[tool];
     const msg = {
         "messageId": msg_id,
@@ -36,37 +45,32 @@ function send_msg_tool(msg_id, timestamp, og_img_uri, new_img_uri, tool, params)
         }
     };
 
-    send_rabbit_msg(msg, queue);
+    await send_rabbit_msg(msg, queue);
 }
 
-function send_msg_client(msg_id, timestamp, user) {
-    const queue = queues['ws'];
-    const msg = {
-        "messageId": msg_id,
-        "timestamp": timestamp,
-        "user": user,
-        "status": 'success'
-    };
-
-    send_rabbit_msg(msg, queue);
+function send_msg_video(msg_id, input, output, params) {
+    return send_msg_tool(msg_id, new Date().toISOString(), input, output, 'video', params);
 }
 
-function send_msg_client_error(msg_id, timestamp, user, error_code, error_msg) {
-    const queue = queues['ws'];
-    const msg = {
-        "messageId": msg_id,
-        "timestamp": timestamp,
+// Progress of the images of a run. The end only comes in process-finished.
+function send_msg_client(user, run) {
+    notify({
+        "messageId": `update-client-process-${uuidv4()}`,
+        "timestamp": new Date().toISOString(),
         "user": user,
-        "status": "error",
-        "errorCode": error_code,
-        "errorMsg": error_msg
-    };
+        "status": 'success',
+        "projectId": String(run.projectId),
+        "runId": String(run._id),
+        "percent": run.percent
+    });
+}
 
-    send_rabbit_msg(msg, queue);
+// The only notice of the end of a run (REQ-F3-COM-039)
+function send_msg_run_finished(user, { projectId, runId, status, refunded, failed }) {
+    notify({ type: 'process-finished', user, projectId, runId, status, refunded, failed });
 }
 
 function send_msg_client_preview(msg_id, timestamp, user, url) {
-    const queue = queues['ws'];
     const msg = {
         "messageId": msg_id,
         "timestamp": timestamp,
@@ -75,11 +79,10 @@ function send_msg_client_preview(msg_id, timestamp, user, url) {
         "img_url": url
     };
 
-    send_rabbit_msg(msg, queue);
+    notify(msg);
 }
 
 function send_msg_client_preview_error(msg_id, timestamp, user, error_code, error_msg) {
-    const queue = queues['ws'];
     const msg = {
         "messageId": msg_id,
         "timestamp": timestamp,
@@ -89,7 +92,7 @@ function send_msg_client_preview_error(msg_id, timestamp, user, error_code, erro
         "errorMsg": error_msg
     };
 
-    send_rabbit_msg(msg, queue);
+    notify(msg);
 }
 
 function read_msg(callback){
@@ -97,7 +100,6 @@ function read_msg(callback){
 }
 
 function send_msg_project_op({ projectId, ownerId, op }) {
-  const queue = queues["ws"];
   const msg = {
     type: "project-op",
     projectId,
@@ -106,7 +108,7 @@ function send_msg_project_op({ projectId, ownerId, op }) {
     timestamp: Date.now(),
     status: "success",
   };
-  send_rabbit_msg(msg, queue);
+  notify(msg);
 }
 
-module.exports = { send_msg_tool, send_msg_client, send_msg_client_error, send_msg_client_preview, send_msg_client_preview_error, read_msg, send_msg_project_op };
+module.exports = { send_msg_tool, send_msg_video, send_msg_client, send_msg_run_finished, send_msg_client_preview, send_msg_client_preview_error, read_msg, send_msg_project_op };

@@ -1,0 +1,227 @@
+// The projects service with its real routes, run manager and MongoDB. The other
+// services are simulated: users (quota and profile), object storage and RabbitMQ.
+// The tests that use it need TEST_MONGO_URL (see README).
+const fs = require('fs');
+const path = require('path');
+const http = require('http');
+const { once } = require('events');
+const { randomBytes } = require('crypto');
+const { Readable } = require('stream');
+
+const mongoUrl = process.env.TEST_MONGO_URL;
+const skip = mongoUrl ? false : 'needs TEST_MONGO_URL';
+const newId = () => randomBytes(12).toString('hex');
+const appRoot = path.resolve(__dirname, '../..');
+
+// Everything the simulated services know. One per test, see createWorld.
+let world;
+
+function stub(file, exports) {
+  const id = require.resolve(file);
+  require.cache[id] = { id, filename: id, loaded: true, exports };
+}
+
+stub('../../utils/rabbit_mq', {
+  async send_rabbit_msg(msg, queue) {
+    if (queue === 'ws_queue') return void world.notices.push(msg);
+    await world.onSend?.(msg, queue);
+    world.sent.push({ ...msg, queue });
+  },
+  read_rabbit_msg: (_queue, callback) => { deliver = callback; },
+});
+let deliver;
+
+stub('../../utils/imageStorage', {
+  get_image_internal_url: async (_u, _p, stage, key) => ({ data: { url: `store://${stage}/${key}` } }),
+  get_image_public_url: async (_u, _p, stage, key) => ({ data: { url: `public://${stage}/${key}` } }),
+  async post_image(user, _project, stage, form, signal) {
+    await world.onUpload?.(stage, signal);
+    const chunks = [];
+    form.on('data', (chunk) => chunks.push(Buffer.from(chunk)));
+    form.resume();
+    await once(form, 'end');
+    const key = `${newId()}.bin`;
+    world.stored.set(`${stage}/${key}`, Buffer.concat(chunks));
+    return { data: { data: { imageKey: `${user}/${key}` } } };
+  },
+  async delete_image(_u, _p, stage, key) { world.stored.delete(`${stage}/${key}`); return {}; },
+  copy_image: async () => ({}),
+});
+stub('../../utils/presence', { ensureEditorSlot: async () => ({ ok: true }), releaseEditorSlot: async () => {} });
+
+// Same manager, without the pause between two attempts to save
+const runManager = require('../../utils/runManager');
+const { createRunManager } = runManager;
+runManager.createRunManager = (deps) => createRunManager({ ...deps, saveRetryMs: 10 });
+
+const axios = require('axios');
+const httpError = (status, data) => Object.assign(new Error(`status ${status}`), { response: { status, data } });
+const account = (id) => world.accounts.get(id);
+
+// Same contract as users/controllers/quota.js
+axios.get = async (url, options = {}) => {
+  if (url.startsWith('store://')) {
+    await world.onDownload?.(url, options.signal);
+    return { data: Readable.from([Buffer.from('source')]) };
+  }
+  const [, user, action, ops] = url.match(/^https:\/\/users:10001\/(\w+)\/(\w+)\/?(\d+)?/);
+  if (action === 'type') return { data: { type: account(user).type } };
+  await world.onCharge?.(options.signal);
+  const { runId } = options.params;
+  const owner = account(user);
+  if (!owner.runs.has(runId)) {
+    const free = owner.type === 'free';
+    if (free && owner.left < ops) {
+      throw httpError(403, { code: 'QUOTA_EXCEEDED', details: { needed: Number(ops), available: owner.left } });
+    }
+    const charged = free ? Number(ops) : 0;
+    owner.left -= charged;
+    owner.runs.set(runId, { charged, refunded: 0 });
+  }
+  await world.afterCharge?.();
+  return { data: { charged: owner.runs.get(runId).charged, day: '2026-12-28' } };
+};
+axios.post = async (url, { runId }) => {
+  const [, user, ops] = url.match(/^https:\/\/users:10001\/(\w+)\/process\/refund\/(\d+)$/);
+  world.refundRequests++;
+  if (world.usersDown) throw new Error('connect ECONNREFUSED');
+  const owner = account(user);
+  if (!owner) throw httpError(404, 'User not found');
+  const run = owner.runs.get(runId) ?? { charged: 0, refunded: 0 };
+  owner.runs.set(runId, run);
+  if (!run.closed) {
+    run.closed = true;
+    run.refunded = Math.min(run.charged, Number(ops));
+    owner.left += run.refunded;
+  }
+  return { data: { refunded: run.refunded } };
+};
+
+let server;
+let service;
+
+async function connect() {
+  const mongoose = require('mongoose');
+  await mongoose.connect(mongoUrl, { dbName: `projects-test-${process.pid}` });
+  const express = require('express');
+  const { router, process_msg } = require('../../routes/projects');
+  service = {
+    process_msg, runs: require('../../controllers/run'), projects: require('../../controllers/project'),
+    results: require('../../controllers/result'), manager: require('../../utils/runs'),
+  };
+  world = emptyWorld();
+  const realInterval = global.setInterval;
+  global.setInterval = () => {}; // the tests call maintain() themselves
+  await process_msg();
+  global.setInterval = realInterval;
+  const app = express();
+  app.use(express.json());
+  app.use('/', router);
+  server = http.createServer(app).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+}
+
+async function disconnect() {
+  const mongoose = require('mongoose');
+  await mongoose.connection.dropDatabase();
+  await mongoose.disconnect();
+  try { fs.rmdirSync(path.join(appRoot, 'images/users')); fs.rmdirSync(path.join(appRoot, 'images')); } catch (_) { /* in use */ }
+  server.close();
+}
+
+const emptyWorld = () => ({
+  accounts: new Map(), sent: [], notices: [], stored: new Map(), refundRequests: 0, usersDown: false,
+});
+
+const tool = (procedure, params = {}) => ({ procedure, params });
+const isVideo = (name) => /\.(mp4|mov|webm)$/.test(name);
+const media = (name) => ({
+  og_uri: `./images/src/${name}`, new_uri: `./images/out/${name.replace(/\.(mov|webm)$/, '.mp4')}`,
+  og_img_key: name, og_sha256: name, media_type: isVideo(name) ? 'video' : 'image',
+});
+
+async function createWorld({ files, tools, users = { ana: 'free' }, left = 5 }) {
+  world = emptyWorld();
+  const people = Object.fromEntries(Object.entries(users).map(([name, type]) => {
+    const id = newId();
+    world.accounts.set(id, { type, left, runs: new Map() });
+    return [name, id];
+  }));
+  const ownerId = Object.values(people)[0];
+  const created = await service.projects.create({
+    name: 'Test', user_id: ownerId, imgs: files.map(media),
+    tools: tools.map((t, position) => ({ ...t, position })),
+  });
+  const projectId = String(created._id);
+
+  const w = Object.assign(world, {
+    people, ownerId, projectId, ...service,
+    project: () => service.projects.getOne(ownerId, projectId),
+    left: (name = Object.keys(people)[0]) => world.accounts.get(people[name]).left,
+    run: () => service.runs.getLatest(projectId),
+    idle: () => service.manager.idle(),
+
+    // Requests go through the routes, as the api_gateway sends them
+    async request(method, url, { as = Object.keys(people)[0], body, version } = {}) {
+      const project = await w.project();
+      const response = await fetch(`http://127.0.0.1:${server.address().port}/${ownerId}/${projectId}${url}`, {
+        method,
+        headers: {
+          'content-type': 'application/json', 'x-caller-id': people[as],
+          ...(version !== null && { 'x-project-version': String(version ?? project?.version ?? 0) }),
+        },
+        body: body && JSON.stringify(body),
+      });
+      const text = await response.text();
+      let data = text;
+      try { data = JSON.parse(text); } catch (_) { /* plain text */ }
+      return { status: response.status, body: data, version: response.headers.get('x-project-version') };
+    },
+    process: (options) => w.request('POST', '/process', options),
+    cancel: (options) => w.request('DELETE', '/process', { version: null, ...options }),
+    // What users asks for when an account is deleted
+    deleteAccount: () => fetch(`http://127.0.0.1:${server.address().port}/${ownerId}`, { method: 'DELETE' }),
+    lastRun: async (options) => (await w.request('GET', '/process/run', options)).body,
+
+    // Last task sent for a file
+    task: (name) => w.sent.findLast(({ parameters }) => path.basename(path.dirname(parameters.inputImageURI ?? parameters.input)) === String(w.id(name))
+      || path.basename(parameters.inputImageURI ?? parameters.input) === name),
+    ids: Object.fromEntries(created.imgs.map((img) => [path.basename(img.og_uri), String(img._id)])),
+    id: (name) => w.ids[name],
+    outputOf: ({ parameters }) => parameters.output?.uri ?? parameters.outputImageURI,
+
+    // Answers of the tools, as they come from project_queue
+    async reply(name, answer = {}, task = w.task(name)) {
+      const uri = w.outputOf(task);
+      if (!answer.status && !answer.noFile && fs.existsSync(path.dirname(path.resolve(appRoot, uri)))) {
+        fs.writeFileSync(path.resolve(appRoot, uri), 'result');
+      }
+      await w.deliver({
+        messageId: 'answer', correlationId: task.messageId, status: 'success',
+        output: { type: task.queue === 'video_queue' ? 'video' : 'image', imageURI: uri }, ...answer,
+      });
+      await w.idle();
+    },
+    fail: (name, code, message = 'cause', task) => w.reply(name, { status: 'error', error: { code, message } }, task),
+    deliver: (content) => deliver({ content: Buffer.from(JSON.stringify(content)) }),
+
+    results: async () => {
+      const { committedToken } = await w.project();
+      const list = await service.results.getAllByToken(ownerId, projectId, committedToken);
+      return list.map((r) => r.file_name).sort();
+    },
+    finished: () => w.notices.filter((n) => n.type === 'process-finished'),
+    folder: (run) => path.join(appRoot, 'images/users', ownerId, 'projects', projectId, 'runs', String(run._id)),
+    // As if nothing had happened for this long
+    age: async (minutes) => {
+      const run = await w.run();
+      await service.runs.set(run._id, { lastActivityAt: new Date(Date.now() - minutes * 60 * 1000) });
+      await service.manager.maintain();
+      await w.idle();
+    },
+    cleanup: () => fs.rmSync(path.join(appRoot, 'images/users', ownerId), { recursive: true, force: true }),
+  });
+  return w;
+}
+
+module.exports = { skip, connect, disconnect, createWorld, tool, newId };

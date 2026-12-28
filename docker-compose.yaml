@@ -147,6 +147,13 @@ services:
       VIDEO_FREE_MAX_SIZE_MB: 100
       VIDEO_PREMIUM_MAX_DURATION_S: 600
       VIDEO_PREMIUM_MAX_SIZE_MB: 1024
+      # Runs: deadlines and attempts. nginx waits 11 min for a start: raise
+      # proxy_read_timeout (nginx/nginx.conf) together with RUN_START_TIMEOUT_MIN
+      RUN_START_TIMEOUT_MIN: ${RUN_START_TIMEOUT_MIN:-10}
+      RUN_VIDEO_TIMEOUT_MIN: ${RUN_VIDEO_TIMEOUT_MIN:-360}
+      RUN_IMAGE_TIMEOUT_MIN: ${RUN_IMAGE_TIMEOUT_MIN:-30}
+      RUN_SAVE_ATTEMPTS: ${RUN_SAVE_ATTEMPTS:-3}
+      RUN_SAVE_TIMEOUT_MIN: ${RUN_SAVE_TIMEOUT_MIN:-10}
     networks:
       - elk
     volumes:

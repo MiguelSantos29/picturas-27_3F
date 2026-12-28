@@ -69,11 +69,19 @@ module.exports.delete = (user_id, project_id) => {
 module.exports.getOneByShareId = (shareId) =>
   Project.findOne({ "sharedLinks.id": shareId }).exec();
 
+const RUN_FIELDS = [
+  "activeToken", "committedToken", "resultsToken", "committedTools",
+  "prevCommittedToken", "prevCommittedTools", "chargedAdvancedTools", "pendingAdvancedOps",
+];
+
 module.exports.updateIfVersion = async (user_id, project_id, project, expectedVersion) => {
   const raw = project.toObject ? project.toObject() : project;
 
   // remove campos que não se quer "setar"
   const { _id, user_id: _uid, version, __v, sharedLinks, ...rest } = raw;
+  // These belong to the runs. Writing back the values read before would undo what a
+  // run published while the project was being edited.
+  for (const field of RUN_FIELDS) delete rest[field];
 
   return await Project.findOneAndUpdate(
     { user_id: user_id, _id: project_id, version: expectedVersion },
@@ -98,3 +106,44 @@ module.exports.commitRunIfActive = async (user_id, project_id, token, tools) => 
     { new: true }
   ).exec();
 };
+
+// ---- Changes made by the runs. None of them changes the project version.
+
+module.exports.exists = async (user_id, project_id) =>
+  Boolean(await Project.exists({ user_id, _id: project_id }));
+
+// Number that links a run to its results
+module.exports.nextToken = async (user_id, project_id) => {
+  const project = await Project.findOneAndUpdate(
+    { user_id, _id: project_id }, { $inc: { activeToken: 1 } }, { new: true }
+  ).exec();
+  return project?.activeToken ?? 0;
+};
+
+// The results of `token` replace the previous ones. Safe to repeat.
+module.exports.publishRun = async (user_id, project_id, token, tools) => {
+  const project = await module.exports.getOne(user_id, project_id);
+  if (!project) throw new Error("the project no longer exists");
+  if (project.committedToken === token) return project;
+
+  await module.exports.updateRaw(user_id, project_id, {
+    $set: {
+      prevCommittedToken: project.committedToken || 0,
+      // without earlier results, going back means the same tools
+      prevCommittedTools: project.committedTools?.length > 0 ? project.committedTools : tools,
+    },
+  });
+  const committed = await module.exports.commitRunIfActive(user_id, project_id, token, tools);
+  if (!committed) throw new Error("the project was changed by another run");
+  return committed;
+};
+
+// Undo: back to the results before `token`, if they are still the ones shown
+module.exports.rollbackRun = (user_id, project_id, token, { prevCommittedToken, prevCommittedTools }) =>
+  Project.updateOne(
+    { user_id, _id: project_id, committedToken: token },
+    { $set: { committedToken: prevCommittedToken, resultsToken: prevCommittedToken, committedTools: prevCommittedTools } }
+  ).exec();
+
+module.exports.setChargedAdvancedTools = (project_id, chargedAdvancedTools) =>
+  Project.updateOne({ _id: project_id }, { $set: { chargedAdvancedTools } }).exec();

@@ -471,7 +471,7 @@ Todos com um utilizador Free com 5 operações. As regras estão em REQ-F3-COM-0
 - A devolução vai para quem iniciou a execução e para o dia do débito, mesmo que o cancelamento seja depois das 00:00 UTC.
 - Devolve-se o que ficou registado na execução como debitado. Por isso, mudar de perfil a meio não altera a devolução, e cancelar antes do débito não devolve nada nem debita depois.
 - Com a junção por acabar (falha ou expiração), devolve-se tudo o que servia o vídeo final: os efeitos de todos os vídeos da lista, mesmo os já prontos, a junção, o áudio do vídeo final e a sua conversão. Os ficheiros fora da lista já prontos ficam e são pagos.
-- Ferramentas de IA: a base guarda no projeto quantas já foram pagas (`chargedAdvancedTools`). Um cancelamento, um arranque que falha ou uma falha ao guardar os resultados repõe o valor que tinha antes da execução. Sem isso, repetir seria grátis depois da devolução.
+- Ferramentas de IA: a base guarda no projeto quantas já foram pagas (`chargedAdvancedTools`). O novo valor só é escrito no projeto no fim da execução. Num cancelamento, num arranque que falha ou numa falha ao guardar os resultados, fica o que tinha antes. Sem isso, repetir seria grátis depois da devolução.
 
 ## 5. Catálogo de erros
 
@@ -547,7 +547,7 @@ PROJECT_BUSY, RUN_FINISHED, RUN_CANCELLED e PRESET_LIMIT também usam o 409, mas
 | `GET /:user/:project/process/run` | Novo, também no `api_gateway`. Devolve a última execução (abaixo). `GET .../process` já existe na base e continua a descarregar o ZIP |
 | `POST /:user/:project/video` | Passa a guardar também a rotação (`rotation`), o formato de cor (`pix_fmt`) e a marca do ficheiro (`major_brand`). Num vídeo carregado antes, leem-se quando forem precisos |
 | `POST /:user/:project/process` | Os erros passam a ter código; a resposta aceite (201) só chega depois de as tarefas estarem enviadas e passa a incluir `runId`. As respostas de um arranque que falha ou é cancelado estão no L22. O atalho da base, que não executa quando nada mudou, só vale com três condições juntas: a execução custa 0 operações, a última ficou Concluída sem falhas, e as ferramentas e os ficheiros são os mesmos. Nesse caso responde 201 com `completed: true` e sem `runId`. Em todos os outros casos volta a processar |
-| `DELETE /:user/:project/process` | Deixa de exigir `X-Project-Version`: cancelar não depende da versão nem a muda, e assim funciona também durante o arranque. Qualquer pessoa com permissão de edição pode cancelar. Devolve tudo a quem pagou e repõe `chargedAdvancedTools`; RUN_FINISHED se já terminou ou está a finalizar |
+| `DELETE /:user/:project/process` | Deixa de exigir `X-Project-Version`: cancelar não depende da versão nem a muda, e assim funciona também durante o arranque. Qualquer pessoa com permissão de edição pode cancelar. Devolve tudo a quem pagou e deixa `chargedAdvancedTools` como estava antes da execução; RUN_FINISHED se já terminou ou está a finalizar |
 | `POST /:user/:project/clear` | Limpar o projeto cancela a execução que ainda não está a finalizar e apaga também o áudio de substituição. Se ela estiver a finalizar, termina e publica os seus resultados (RC6) |
 | `POST /:user/:project/preview/:img` | Já existe. Num vídeo, passa a incluir o áudio desse vídeo e ignora juntar, o áudio do vídeo final e converter. Com extrair áudio, mostra o vídeo com o som original, depois do recorte e da velocidade. Não cria execução, não debita e pode ser pedida durante uma execução. O resultado chega no evento `preview-ready` e um erro no `preview-error`, com código, como na base |
 | `POST /:user/:project/reorder` | Tem dois usos, que se distinguem pelo corpo. Uma lista de ferramentas, como na base, é reordenar as do próprio projeto: o recorte e a velocidade mantêm-se. O assistente de IA da base usa esta forma para trocar todas as ferramentas pela sua sugestão: as ferramentas F3 que não vierem na lista saem do projeto e o seu áudio é apagado. `{ "source": "preset", "tools": [...] }` é aplicar um conjunto: ignora o recorte e a velocidade com `imgId` e devolve os seus nomes em `omitted` (RC3). Nos dois casos valida tudo antes de mudar |
@@ -594,11 +594,11 @@ Exemplo: juntar V1 (20 s, 1920×1080 a 30 fps, com som) e V2 (10 s, 1080×1920 a
     { "imgId": "id_v2", "resolution": "1920x1080", "bars": true, "fps": 30, "silence": true } ] }
 ```
 
-**Última execução.** Pode ler quem tem acesso ao projeto; o aviso só é mostrado a quem a iniciou (RC11). Se ainda não houve execuções, `runId` vem a `null`.
+**Última execução.** Pode ler quem tem acesso ao projeto; o aviso só é mostrado a quem a iniciou (RC11), por isso `startedByMe` diz se foi quem pergunta. Se ainda não houve execuções, `runId` vem a `null`.
 
 ```json
 { "runId": "id_run", "status": "completed_with_failures", "stage": null, "percent": 100, "refunded": 1,
-  "failed": [{ "imgId": "id_v2", "name": "festa.mov", "code": "INVALID_VIDEO" }] }
+  "failed": [{ "imgId": "id_v2", "name": "festa.mov", "code": "INVALID_VIDEO" }], "startedByMe": true }
 ```
 
 | `status` | Estado |
@@ -626,7 +626,7 @@ Exemplo: juntar V1 (20 s, 1920×1080 a 30 fps, com som) e V2 (10 s, 1080×1920 a
 | Sinal de atividade | `video_tool` → `projects` | `project_queue` | Novo: `type: "activity"`, `runId`, `jobId`, `attempt`, `stage`, `percent`. Sai no início de cada tentativa e, com o progresso, no máximo 1 por minuto |
 | Erro de uma ferramenta de imagem | ferramenta → `projects` | `project_queue` | Mesmos campos. Corrige-se `Tools/utils/tool_msg.py`, que hoje falha ao enviar um erro |
 | Progresso | `video_tool` → `ws_gateway` | `ws_queue` | `runId`, `stage` (`effects` ou `merge`). Só serve para o ecrã |
-| Progresso de uma imagem | `projects` → `ws_gateway` | `ws_queue` | O `process-update` da base. Serve só para o progresso e não indica o fim |
+| Progresso de uma imagem | `projects` → `ws_gateway` | `ws_queue` | O `process-update` da base, agora com `projectId`, `runId` e `percent`. Serve só para o progresso e não indica o fim |
 | Erro durante uma execução | — | — | O `process-error` da base deixa de sair. As falhas vão todas no `process-finished` (RC7) |
 | Fim da execução | `projects` → `ws_gateway` | `ws_queue` | Nova: evento `process-finished`, a única indicação do fim |
 
@@ -767,7 +767,8 @@ Um documento por execução, no MongoDB do `projects` (DA-02). Os nomes são pro
 | `files` | Por ficheiro: `imgId`, `name`, `inList`, `jobId` (`null` se não precisar de tarefa), operações debitadas, se está pronto, falhou ou falta, e o código do erro |
 | `final` | O mesmo para o vídeo final; `null` sem juntar |
 | `charged`, `chargeDay`, `refunded`, `refundPending` | Operações debitadas, dia do débito, operações devolvidas, e se a devolução ainda está por confirmar |
-| `prevChargedAdvancedTools` | O valor a repor num cancelamento, num arranque que falha ou numa falha ao guardar |
+| `token` | Liga a execução aos seus resultados. É o número da execução no projeto (`activeToken`), que a base já usava |
+| `chargedAdvancedTools` | Quantas ferramentas de IA ficam pagas com esta execução. Só passa para o projeto se ela não for cancelada nem falhar no arranque ou ao guardar |
 | `percent`, `stage` | O último progresso conhecido |
 | `error` | O código, quando a falha é do arranque ou ao guardar os resultados |
 | `startedAt`, `processingStartedAt`, `lastActivityAt`, `endedAt` | Início, início do processamento (o primeiro sinal de atividade), última atividade (L13) e fim |

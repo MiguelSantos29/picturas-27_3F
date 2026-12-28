@@ -114,6 +114,14 @@ test('TST-AUDIO-26: the share page needs only a session; 404 and 410 come from t
   upstream = { status: 200, data: {} };
 });
 
+test('TST-COM-15: the last run needs access to the project', async () => {
+  const path = `/projects/${A}/${PROJECT}/process/run`;
+  assert.equal(await call('GET', path, token(A)), 200);
+  assert.equal(forwarded[0].url, `https://projects:9001/${A}/${PROJECT}/process/run`);
+  assert.equal(await call('GET', path, token(B)), 401);
+  assert.equal(await call('GET', `${path}?share=link-1`, token(B)), 200);
+});
+
 test('public routes stay public', async () => {
   for (const path of ['/projects/share/link-1', '/users/presets/share/link-1', `/users/${A}`])
     assert.equal(await call('GET', path), 200);

@@ -18,8 +18,6 @@ const { v4: uuidv4 } = require('uuid');
 
 const {
   send_msg_tool,
-  send_msg_client,
-  send_msg_client_error,
   send_msg_client_preview,
   send_msg_client_preview_error,
   read_msg,
@@ -66,8 +64,7 @@ const {
   validateFrameExtraction,
   insertPipelineTool,
 } = require("../utils/video");
-const { persistFrameResults } = require("../utils/frameResults");
-const { dispatchProcessBatch } = require("../utils/processBatch");
+const runManager = require("../utils/runs");
 
 const storage = multer.memoryStorage();
 var upload = multer({ storage: storage });
@@ -165,407 +162,197 @@ function toolsEqual(a, b) {
 }
 
 
-// TODO process message according to type of output
-function process_msg() {
-  read_msg(async (msg) => {
+const previewFolder = (ownerId, projectId, previewId = "") =>
+  `./images/users/${ownerId}/projects/${projectId}/preview/${previewId}`;
 
-    const timestamp = new Date().toISOString();
-    const user_msg_id = `update-client-process-${uuidv4()}`;
+function removePreviewFolder(preview) {
+  const folder = path.resolve(__dirname, "..", path.dirname(preview.new_img_uri));
+  // Only the folder of one preview, never the whole volume
+  if (path.basename(path.dirname(folder)) !== "preview") return;
+  fs.rmSync(folder, { recursive: true, force: true });
+}
 
-    // variáveis “seguras” para usar no catch
-    let runnerIdSafe = null;
-    let ownerIdSafe = null;
+const MAINTENANCE_MS = 60 * 1000;
 
+// Answers of the tools and activity of the video worker. First, what the previous
+// process of this service left unfinished.
+async function process_msg() {
+  const startedAt = new Date();
+  for (;;) {
     try {
-      const msg_content = JSON.parse(msg.content.toString());
-      const msg_id = msg_content.correlationId;
+      await runManager.recover(startedAt);
+      break;
+    } catch (err) {
+      console.error("[process_msg] could not recover the runs:", err);
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
+  }
+  setInterval(() => {
+    runManager.maintain().catch((err) => console.error("[process_msg] maintenance:", err));
+  }, MAINTENANCE_MS);
 
-      const process = await Process.getOneByMsgId(msg_id);
-      if (!process) return;
+  read_msg(async (msg) => {
+    let content;
+    try {
+      content = JSON.parse(msg.content.toString());
+    } catch (err) {
+      console.error("[process_msg] invalid message discarded:", err.message);
+      return;
+    }
+    if (content.type === "activity") return runManager.handleActivity(content);
+    if (await runManager.handleReply(content)) return;
 
-      ownerIdSafe = process.user_id;
-      runnerIdSafe = process.runner_id || process.user_id;
+    const preview = await Process.getOneByMsgId(content.correlationId);
+    if (preview) await processPreviewReply(preview, content);
+  });
+}
 
-       console.log(
-        `[T-03][RABBIT] msg=${msg_id} status=${msg_content.status} outType=${msg_content?.output?.type} curPos=${process.cur_pos} key=${(process.cache_key||"").slice(0,8)}`
-      );
-
-      const ownerId = process.user_id;
-      const runnerId = process.runner_id || process.user_id; 
-
-      const prev_process_input_img = process.og_img_uri;
-      const prev_process_output_img = process.new_img_uri;
-      
-      // Get current process, delete it and create it's sucessor if possible
-      const og_img_uri = process.og_img_uri;
-      const img_id = process.img_id;
-      
-      const project = await Project.getOne(process.user_id, process.project_id);
-      const sourceIsVideo = project.imgs.some((img) => String(img._id) === String(img_id) && isVideoMedia(img));
-      // In extraction runs keep every source job visible until its output is
-      // persisted, including ordinary images in mixed projects. Failed jobs stay
-      // as barriers so another source cannot commit a partial run.
-      const holdsRunCommit = project.tools.some((tool) => tool.procedure === "extract_frames") && !/preview/.test(msg_id);
-      if (!holdsRunCommit) await Process.delete(process.user_id, process.project_id, process._id);
-      
-      if (msg_content.status === "error") {
-        console.log(JSON.stringify(msg_content));
-        if (/preview/.test(msg_id)) {
-          send_msg_client_preview_error(`update-client-preview-${uuidv4()}`, timestamp, runnerId, msg_content.error.code, msg_content.error.msg)
-        }
-        
-        else {
-          send_msg_client_error(
-            user_msg_id,
-            timestamp,
-            runnerId,   
-            msg_content.error.code,
-            msg_content.error.msg
-          );
-        }
-        return;
-      }
-      
-      const output_file_uri = msg_content.output.imageURI;
-      const type = msg_content.output.type;
-
-      // Guard robusto: se o utilizador cancelou, activeToken muda e ignoramos outputs deste run
-      const active = project.activeToken || 0;
-      const tok = process.token || 0;
-
-      console.log(
-        `[RUN-DEBUG] msg=${msg_id} curPos=${process.cur_pos} processTok=${tok} activeTok=${active}`
-      );
-
-      if (active !== tok) {
-        console.log(`[RUN-GUARD] IGNORE msg=${msg_id} processTok=${tok} activeTok=${active}`);
-        if (holdsRunCommit) await Process.delete(process.user_id, process.project_id, process._id);
-        return;
-      }
-
-      const next_pos = process.cur_pos + 1;
-
-      // Images only go through the image tools (trim is video-only);
-      // a video is processed in one go by the video worker, so its reply is
-      // always the last one of the chain.
-      const imgTools = imageTools(project);
-      // A video worker also returns an image for extraction previews, or frames
-      // for full extraction. Neither should enter the image-effect chain.
-      const chainEnd = sourceIsVideo || type === "video" || type === "frames" || next_pos >= imgTools.length;
-      const isLast = type == "text" || chainEnd;
-
-if (/preview/.test(msg_id) && isLast) {
-  const file_path = path.resolve(__dirname, "..", output_file_uri);
-  const file_name = path.basename(file_path);
-  const fileStream = fs.createReadStream(file_path);
-
-  const data = new FormData();
-  await data.append(
-    "file",
-    fileStream,
-    path.basename(file_path),
-    mime.lookup(file_path)
-  );
-
-  const resp = await post_image(process.user_id, process.project_id, "preview", data);
-
-  const og_key_tmp = resp.data.data.imageKey.split("/");
-  const og_key = og_key_tmp[og_key_tmp.length - 1];
-
-  const preview = {
-    type: type,
-    file_name: file_name,
-    img_key: og_key,
-    img_id: img_id,
-    project_id: process.project_id,
-    user_id: process.user_id,
+async function processPreviewReply(process, reply) {
+  const { user_id: ownerId, project_id: projectId, img_id } = process;
+  const runnerId = process.runner_id || ownerId;
+  const fail = (code, cause) => {
+    console.error(`[PREVIEW] msg=${process.msg_id} project=${projectId} img=${img_id} cause=${cause}`);
+    send_msg_client_preview_error(`update-client-preview-${uuidv4()}`, new Date().toISOString(), runnerId, code, cause);
   };
 
-  await Preview.create(preview);
+  await Process.delete(ownerId, projectId, process._id);
+  let sentNext = false;
+  try {
+    if (reply.status === "cancelled") return;
+    if (reply.status === "error") return fail(reply.error.code, reply.error.message ?? reply.error.msg);
 
-  // considerar "preview final" quando:
-  // - a tool devolveu texto (tipicamente o fim), ou quando
-  // - chegámos ao fim do pipeline
-  if (isLast) {
-    const previews = await Preview.getAll(process.user_id, process.project_id);
+    const project = await Project.getOne(ownerId, projectId);
+    const img = project?.imgs.find((i) => String(i._id) === String(img_id));
+    if (!img) return;
 
-    // 1) Copiar todos os previews do stage volátil (preview) para o stage persistente (preview_cache)
-    let copiedOk = true;
-    for (const p of previews) {
-      try {
-        await copy_image(process.user_id, process.project_id, "preview", "preview_cache", p.img_key);
-        const key8 = (process.cache_key || "").slice(0, 8);
-        console.log(`[T-03][CACHE-COPY][OK] key=${key8} file=${p.img_key}`);
+    const { type, imageURI } = reply.output;
+    // The video worker answers once, for the whole pipeline
+    const tools = imageTools(project);
+    const next_pos = process.cur_pos + 1;
+    const chainEnd = isVideoMedia(img) || next_pos >= tools.length;
+    if (type === "text" || chainEnd) await storePreview(project, process, type, imageURI, runnerId);
+    if (chainEnd) return;
 
-      } catch (e) {
-        copiedOk = false;
-          console.error(`[T-03][CACHE-COPY][FAIL] key=${key8} file=${p.img_key} err=${e.message}`);
-        // não crash — mas atenção: se falhar, o HIT futuro pode dar 404
-      }
-    }
-
-    let urls = {
-      imageUrl: "",
-      textResults: [],
+    const tool = tools[next_pos];
+    const next = {
+      user_id: ownerId,
+      runner_id: runnerId,
+      project_id: projectId,
+      img_id,
+      msg_id: `preview-${uuidv4()}`,
+      cur_pos: next_pos,
+      og_img_uri: type === "text" ? process.og_img_uri : imageURI,
+      new_img_uri: process.new_img_uri,
+      cache_key: process.cache_key,
+      token: process.token,
     };
-
-    // Montar URLs atuais (assinadas) a partir das keys
-    for (let p of previews) {
-      const url_resp = await get_image_public_url(
-        process.user_id,
-        process.project_id,
-        "preview_cache",
-        p.img_key
-      );
-
-      const url = url_resp.data.url;
-
-      if (p.type != "text") {
-        urls.imageUrl = url;
-        if (p.type === "video") urls.mediaType = "video";
-      }
-      else urls.textResults.push(url);
+    // Making sure database entry is created before sending message to avoid conflicts
+    const created = await Process.create(next);
+    try {
+      await send_msg_tool(next.msg_id, new Date().toISOString(), next.og_img_uri, next.new_img_uri, tool.procedure, tool.params);
+      sentNext = true;
+    } catch (err) {
+      await Process.delete(ownerId, projectId, created._id);
+      throw err;
     }
-
-    // métricas de duração (se timestamps ativos no Process)
-    const startedAt = process.createdAt ? new Date(process.createdAt).getTime() : null;
-    const durationMs = startedAt ? (Date.now() - startedAt) : null;
-
-    console.log(
-      `[T-03][RABBIT][PREVIEW-DONE] msg=${msg_id} key=${(process.cache_key||"").slice(0,8)} previews=${previews.length} durationMs=${durationMs}`
-    );
-
-    // grava cache do preview final (image + texts + duration)
-    // (se cache_key não existir por algum motivo, não crashes)
-    if (process.cache_key) {
-      const imgSha =
-        project.imgs.find((i) => String(i._id) === String(process.img_id))?.og_sha256 ?? "";
-
-      const imageKey = previews.find((p) => p.type !== "text")?.img_key ?? "";
-      const textKeys = previews.filter((p) => p.type === "text").map((p) => p.img_key);
-
-      await PreviewCache.upsert({
-        user_id: process.user_id,
-        project_id: process.project_id,
-        img_id: process.img_id,
-        cache_key: process.cache_key,
-        img_sha256: imgSha,
-        image_key: imageKey,
-        text_keys: textKeys,
-        duration_ms: durationMs,
-      });
-
-      console.log(
-        `[T-03][RABBIT][CACHE-SAVE] key=${process.cache_key.slice(0,8)} imageKey=${imageKey ? imageKey.slice(0,8) : "-"} textKeys=${textKeys.length}`
-      );
-    }
-
-    // envia preview ao cliente
-    send_msg_client_preview(
-      `update-client-preview-${uuidv4()}`,
-      timestamp,
-      runnerId,
-      JSON.stringify(urls)
-    );
+  } catch (err) {
+    fail("PROCESSING_FAILED", err.message);
+  } finally {
+    if (!sentNext) removePreviewFolder(process);
   }
 }
 
-      if (/preview/.test(msg_id) && chainEnd) return;
+// Stores one preview output and sends the browser what the preview has so far
+async function storePreview(project, process, type, output_file_uri, runnerId) {
+  const { user_id: ownerId, project_id: projectId, img_id } = process;
+  const file_path = path.resolve(__dirname, "..", output_file_uri);
+  const data = new FormData();
+  data.append("file", fs.createReadStream(file_path), path.basename(file_path), mime.lookup(file_path));
+  const resp = await post_image(ownerId, projectId, "preview", data);
 
-      if (!/preview/.test(msg_id) && isLast && type === "frames") {
-        if (!holdsRunCommit || !sourceIsVideo) throw new Error("Unexpected extracted frames for this job");
-        await persistFrameResults(msg_content.output, process, {
-          upload: async (file, name) => {
-            const data = new FormData();
-            data.append("file", fs.createReadStream(file), { filename: name, contentType: mime.lookup(name) });
-            const response = await post_image(process.user_id, process.project_id, "out", data);
-            return response.data.data.imageKey.split("/").pop();
-          },
-          create: (result) => Result.create(result),
-          removeResult: (id) => Result.deleteById(process.user_id, process.project_id, id),
-          removeImage: (key) => delete_image(process.user_id, process.project_id, "out", key),
-        });
-      } else if (!/preview/.test(msg_id) && isLast) {
-        const file_path = path.resolve(__dirname, "..", output_file_uri);
-        const file_name = path.basename(file_path);
-        const fileStream = fs.createReadStream(file_path); // Use createReadStream for efficiency
-
-        const data = new FormData();
-        await data.append(
-          "file",
-          fileStream,
-          path.basename(file_path),
-          mime.lookup(file_path)
-        );
-
-        const resp = await post_image(
-          process.user_id,
-          process.project_id,
-          "out",
-          data
-        );
-
-        const og_key_tmp = resp.data.data.imageKey.split("/");
-        const og_key = og_key_tmp[og_key_tmp.length - 1];
-
-        const result = {
-          type: type,
-          file_name: file_name,
-          img_key: og_key,
-          img_id: img_id,
-          project_id: process.project_id,
-          user_id: process.user_id,
-          token: process.token || 0, 
-        };
-
-        await Result.create(result);
-      }
-
-      // Se esta imagem acabou o pipeline, pode ser que a execução tenha terminado
-      if (!/preview/.test(msg_id) && isLast) {
-
-        if (holdsRunCommit && chainEnd) await Process.delete(process.user_id, process.project_id, process._id);
-        // A terminal source has all outputs stored; intermediate text results
-        // retain their barrier until their successor is registered below.
-        const remaining = await Process.countByProjectAndToken(
-          process.project_id,
-          process.token || 0
-        );
-
-        if (remaining === 0) {
-          // re-fetch do projeto (já tens project) mas garante que está fresh
-          const freshProject = await Project.getOne(process.user_id, process.project_id);
-
-          // só commita se ainda for a execução ativa (não foi cancelada entretanto)
-          if ((freshProject.activeToken || 0) === (process.token || 0)) {
-            freshProject.committedToken = process.token || 0;
-
-            //  guardar também resultsToken se ainda uso noutros sítios
-            freshProject.resultsToken = freshProject.committedToken;
-
-            const toolsSnapshot = [...(freshProject.tools || [])]
-              .sort((a,b) => (a.position ?? 0) - (b.position ?? 0))
-              .map(t => ({
-                _id: t._id,
-                position: t.position,
-                procedure: t.procedure,
-                params: t.params,
-              }));
-
-            const committed = await Project.commitRunIfActive(
-              process.user_id, process.project_id, process.token || 0, toolsSnapshot
-            );
-            if (!committed) return;
-
-            console.log(`[COMMIT] project=${process.project_id} committedToken=${process.token || 0}`);
-
-          } else {
-            console.log(
-              `[COMMIT-SKIP] project=${process.project_id} token=${process.token} activeToken=${freshProject.activeToken}`
-            );
-            return;
-          }
-        }
-      }
-
-      if (holdsRunCommit) {
-        const latest = await Project.getOne(process.user_id, process.project_id);
-        if (!latest || (latest.activeToken || 0) !== (process.token || 0)) return;
-      }
-
-      // Notify only after the result is stored and the completed run is committed.
-      if (!/preview/.test(msg_id))
-        send_msg_client(
-          user_msg_id,
-          timestamp,
-          runnerId
-        );
-
-      if (chainEnd) return;
-
-      const new_msg_id = /preview/.test(msg_id)
-        ? `preview-${uuidv4()}`
-        : `request-${uuidv4()}`;
-
-      const tool = imgTools[next_pos];
-
-      const tool_name = tool.procedure;
-      const params = tool.params;
-
-      const read_img = type == "text" ? prev_process_input_img : output_file_uri;
-      const output_img = type == "text" ? prev_process_output_img : output_file_uri;
-
-      // o token de cancelamento que vai ser propagado para o successor
-      const processToken = process.cancelToken || 0;
-
-      const new_process = {
-        user_id: project.user_id,
-        runner_id: runnerId,       
-        project_id: project._id,
-        img_id: img_id,
-        msg_id: new_msg_id,
-        cur_pos: next_pos,
-        og_img_uri: read_img,
-        new_img_uri: output_img,
-        cancelToken: processToken,
-        token: process.token,
-      };
-
-      // Making sure database entry is created before sending message to avoid conflicts
-      await Process.create(new_process);
-      if (holdsRunCommit) await Process.delete(process.user_id, process.project_id, process._id);
-      send_msg_tool(
-        new_msg_id,
-        timestamp,
-        new_process.og_img_uri,
-        new_process.new_img_uri,
-        tool_name,
-        params
-      );
-    } catch (err) {
-
-      console.error("[process_msg] error:", err);
-
-      const target = runnerIdSafe || ownerIdSafe;
-
-      send_msg_client_error(
-        user_msg_id,
-        timestamp,
-        target,
-        "30000",
-        "An error happened while processing the project"
-      );
-      return;
-    }
+  await Preview.create({
+    type,
+    file_name: path.basename(file_path),
+    img_key: resp.data.data.imageKey.split("/").pop(),
+    img_id,
+    project_id: projectId,
+    user_id: ownerId,
   });
+
+  const previews = await Preview.getAll(ownerId, projectId);
+  const urls = { imageUrl: "", textResults: [] };
+  for (const p of previews) {
+    // Copied from the volatile stage (preview) to the persistent one (preview_cache)
+    try {
+      await copy_image(ownerId, projectId, "preview", "preview_cache", p.img_key);
+    } catch (e) {
+      console.error(`[T-03][CACHE-COPY][FAIL] file=${p.img_key} err=${e.message}`);
+    }
+    const { data: { url } } = await get_image_public_url(ownerId, projectId, "preview_cache", p.img_key);
+    if (p.type === "text") urls.textResults.push(url);
+    else {
+      urls.imageUrl = url;
+      if (p.type === "video") urls.mediaType = "video";
+    }
+  }
+
+  if (process.cache_key) {
+    await PreviewCache.upsert({
+      user_id: ownerId,
+      project_id: projectId,
+      img_id,
+      cache_key: process.cache_key,
+      img_sha256: project.imgs.find((i) => String(i._id) === String(img_id))?.og_sha256 ?? "",
+      image_key: previews.find((p) => p.type !== "text")?.img_key ?? "",
+      text_keys: previews.filter((p) => p.type === "text").map((p) => p.img_key),
+      duration_ms: process.createdAt ? Date.now() - new Date(process.createdAt).getTime() : null,
+    });
+  }
+
+  send_msg_client_preview(`update-client-preview-${uuidv4()}`, new Date().toISOString(), runnerId, JSON.stringify(urls));
+}
+
+// Previews still being processed: their answers no longer matter
+async function dropPreviews(ownerId, projectId) {
+  for (const p of await Process.getProject(ownerId, projectId)) {
+    await Process.delete(p.user_id, p.project_id, p._id);
+    removePreviewFolder(p);
+  }
+}
+
+// What phase 3 adds to deleting a project: the run stops and its files go away
+async function stopDeletedProject(userId, projectId) {
+  await runManager.cancelOpen(projectId);
+  await dropPreviews(userId, projectId);
 }
 
 async function deleteProjectAndResources(userId, projectId) {
   const project = await Project.getOne(userId, projectId);
+  if (!project) return;
+
+  // The project goes first, so that a run that is saving finds it deleted
+  await Project.delete(userId, projectId);
+  await stopDeletedProject(userId, projectId);
+
+  const remove = (stage, img_key) =>
+    delete_image(userId, projectId, stage, img_key).catch((err) => {
+      console.error(`Error deleting ${stage}/${img_key}:`, err.message);
+    });
 
   // apagar imagens
-  const previous_img = JSON.parse(JSON.stringify(project["imgs"]));
-  for (let img of previous_img) {
-    await delete_image(userId, projectId, "src", img.og_img_key);
-    project["imgs"].remove(img);
-  }
+  for (const img of project.imgs) await remove("src", img.og_img_key);
 
   // apagar resultados
-  const results = await Result.getAll(userId, projectId);
-  for (let r of results) {
-    await delete_image(userId, projectId, "out", r.img_key);
-    await Result.delete(r.user_id, r.project_id, r.img_id);
+  for (const r of await Result.getAll(userId, projectId)) {
+    await remove("out", r.img_key);
+    await Result.deleteById(userId, projectId, r._id);
   }
 
   // apagar previews
-  const previews = await Preview.getAll(userId, projectId);
-  for (let p of previews) {
-    await delete_image(userId, projectId, "preview", p.img_key);
+  for (const p of await Preview.getAll(userId, projectId)) {
+    await remove("preview", p.img_key);
     await Preview.delete(p.user_id, p.project_id, p.img_id);
   }
-
-  // apagar o próprio projeto
-  await Project.delete(userId, projectId);
 }
 
 // ================== SHARING / LINKS ==================
@@ -1053,6 +840,17 @@ router.get("/:user/:project/process/url", checkSharePermission, async (req, res)
 
 
 
+// Last run of a project
+router.get("/:user/:project/process/run", checkSharePermission, async (req, res) => {
+  try {
+    if (!(await Project.exists(req.params.user, req.params.project))) return res.status(404).jsonp("Project not found");
+    return res.status(200).jsonp(await runManager.latest(req.params.project, getCallerId(req)));
+  } catch (err) {
+    console.error("Error getting the last run:", err);
+    return res.status(500).jsonp("Error getting the last run");
+  }
+});
+
 // Get number of advanced tools used in a project
 router.get("/:user/:project/advanced_tools", checkSharePermission, (req, res, next) => {
   Project.getOne(req.params.user, req.params.project)
@@ -1123,15 +921,6 @@ router.post("/:user/:project/preview/:img", checkSharePermission, requireEditPer
           }
         : tool.params;
 
-      const source_path = `/../images/users/${ownerId}/projects/${req.params.project}/src`;
-      const result_path = `/../images/users/${ownerId}/projects/${req.params.project}/preview`;
-
-      if (!fs.existsSync(path.join(__dirname, source_path)))
-        fs.mkdirSync(path.join(__dirname, source_path), { recursive: true });
-
-      if (!fs.existsSync(path.join(__dirname, result_path)))
-        fs.mkdirSync(path.join(__dirname, result_path), { recursive: true });
-
       const img = project.imgs.filter((i) => i._id == req.params.img)[0];
 
       const orderedTools = [...project.tools].sort((a,b) => a.position - b.position);
@@ -1201,9 +990,13 @@ router.post("/:user/:project/preview/:img", checkSharePermission, requireEditPer
         );
       }
 
-      const msg_id = `preview-${uuidv4()}`;
+      // Each preview has its own folder, apart from any run
+      const previewId = uuidv4();
+      const msg_id = `preview-${previewId}`;
       const timestamp = new Date().toISOString();
-      const og_img_uri = img.og_uri;
+      const folder = previewFolder(ownerId, req.params.project, previewId);
+      fs.mkdirSync(path.resolve(__dirname, "..", folder, "src"), { recursive: true });
+      const og_img_uri = `${folder}/src/${path.basename(img.og_uri)}`;
       const img_id = img._id;
 
       const resp = await get_image_internal_url(
@@ -1215,17 +1008,16 @@ router.post("/:user/:project/preview/:img", checkSharePermission, requireEditPer
       const url = resp.data.url;
 
       const img_resp = await axios.get(url, { responseType: "stream" });
-      const writer = fs.createWriteStream(og_img_uri);
+      const writer = fs.createWriteStream(path.resolve(__dirname, "..", og_img_uri));
 
       await new Promise((resolve, reject) => {
         writer.on("finish", resolve);
         writer.on("error", reject);
+        img_resp.data.on("error", reject);
         img_resp.data.pipe(writer);
       });
 
-      const img_name_parts = img.new_uri.split("/");
-      const img_name = img_name_parts[img_name_parts.length - 1];
-      const new_img_uri = `./images/users/${ownerId}/projects/${req.params.project}/preview/${img_name}`;
+      const new_img_uri = `${folder}/${path.basename(img.new_uri)}`;
 
       const process = {
         user_id: ownerId,        
@@ -1237,13 +1029,12 @@ router.post("/:user/:project/preview/:img", checkSharePermission, requireEditPer
         og_img_uri: og_img_uri,
         new_img_uri: new_img_uri,
         cache_key: cacheKey,
-        cancelToken: project.cancelToken || 0,
         token: project.activeToken || 0,
       };
 
       Process.create(process)
-        .then(() => {
-          send_msg_tool(
+        .then(async () => {
+          await send_msg_tool(
             msg_id,
             timestamp,
             og_img_uri,
@@ -1255,6 +1046,7 @@ router.post("/:user/:project/preview/:img", checkSharePermission, requireEditPer
         })
         .catch((err) => {
           console.error("[PREVIEW][Process.create] error:", err);
+          removePreviewFolder(process);
           return res.status(500).jsonp("Error creating preview process request");
         });
     })
@@ -1442,6 +1234,7 @@ router.post("/:user/:project/tool", checkSharePermission, requireEditPermission,
             });
           }
 
+          await runManager.cancelOpen(req.params.project);
           res.set("X-Project-Version", String(updated.version));
 
           // evento para co-edição
@@ -1496,6 +1289,7 @@ router.post(
           });
         }
 
+        await runManager.cancelOpen(req.params.project);
         res.set("X-Project-Version", String(updated.version));
 
         send_msg_project_op({
@@ -1518,300 +1312,50 @@ router.post(
 );
 
 // Process a specific project
-router.post("/:user/:project/process", checkSharePermission, requireEditPermission, enforcePresenceLimit, requireProjectVersion, (req, res) => {
+router.post("/:user/:project/process", checkSharePermission, requireEditPermission, enforcePresenceLimit, requireProjectVersion, async (req, res) => {
   const ownerId = req.params.user;
-  const runnerUserId = getCallerId(req); // <-- agora pode vir do body
-  
-  console.log("[CALLER]", {
-  userParam: req.params.user,
-  forwarded: req.headers["x-caller-id"],
-  hasAuth: !!req.headers["authorization"],
-  caller: getCallerId(req),
-});
 
-  Project.getOne(ownerId, req.params.project)
-    .then(async (project) => {
-      try {
+  try {
+    const project = await Project.getOne(ownerId, req.params.project);
+    if (!project) return res.status(404).jsonp("Project not found");
+    if (project.tools.length === 0) return res.status(400).jsonp("No tools selected");
 
-      } catch (_) {
-        res.status(400).jsonp("Error deleting previous results");
-        return;
+    const pipelineError = validateFrameExtraction(project.tools);
+    if (pipelineError) return res.status(400).jsonp(pipelineError);
+
+    if (project.imgs.some(isVideoMedia)) {
+      const bad = unsupportedVideoTools(project);
+      if (bad.length > 0) {
+        return res.status(400).jsonp(`Effects not available for video: ${[...new Set(bad)].join(", ")}`);
       }
+    } else if (imageTools(project).length === 0) {
+      return res.status(400).jsonp("The pipeline only has video effects and the project has no videos");
+    }
 
-      if (project.tools.length == 0) {
-        res.status(400).jsonp("No tools selected");
-        return;
-      }
+    // Each effect applied to a video counts as one operation; an AI tool is paid once
+    const { adv_ops, charged, newTools } = advanced_tool_num(project);
+    const costsNothing = adv_ops === 0 && videoOps(project) === 0;
+    // T-03 short-circuit: no worker events will follow, so the answer says it is done
+    if (costsNothing && (await runManager.nothingChanged(project, makeToolsFingerprint))) {
+      res.set("X-Project-Version", String(project.version));
+      return res.status(201).json({ completed: true });
+    }
 
-      const pipelineError = validateFrameExtraction(project.tools);
-      if (pipelineError) return res.status(400).jsonp(pipelineError);
-
-      // Video
-      const hasVideos = project.imgs.some(isVideoMedia);
-      if (hasVideos) {
-        const bad = unsupportedVideoTools(project);
-        if (bad.length > 0) {
-          res
-            .status(400)
-            .jsonp(`Effects not available for video: ${[...new Set(bad)].join(", ")}`);
-          return;
-        }
-      } else if (imageTools(project).length === 0) {
-        res.status(400).jsonp("The pipeline only has video effects and the project has no videos");
-        return;
-      }
-      // Each effect applied to a video counts as one operation
-      const vid_ops = videoOps(project);
-
-      const { adv_ops, totalAdv, charged, newTools } = advanced_tool_num(project);
-
-      console.log(
-        "[ADV DEBUG] project:",
-        req.params.project,
-        "adv_ops:", adv_ops,
-        "totalAdv:", totalAdv,
-        "charged:", charged,
-        "newTools:", newTools,
-        "tools:", project.tools.map((t) => t.procedure)
-      );
-
-      let runToken = null;
-
-      // função local com a lógica de "arrancar processamento"
-      const startProcessing = async () => {
-        const source_path = `/../images/users/${ownerId}/projects/${req.params.project}/src`;
-        const result_path = `/../images/users/${ownerId}/projects/${req.params.project}/out`;
-
-        if (fs.existsSync(path.join(__dirname, source_path)))
-          fs.rmSync(path.join(__dirname, source_path), {
-            recursive: true,
-            force: true,
-          });
-
-        fs.mkdirSync(path.join(__dirname, source_path), { recursive: true });
-
-        if (fs.existsSync(path.join(__dirname, result_path)))
-          fs.rmSync(path.join(__dirname, result_path), {
-            recursive: true,
-            force: true,
-          });
-
-        fs.mkdirSync(path.join(__dirname, result_path), { recursive: true });
-
-        const pendingJobs = [];
-
-        for (let img of project.imgs) {
-          let url = "";
-          try {
-            const resp = await get_image_internal_url(
-              ownerId,
-              req.params.project,
-              "src",
-              img.og_img_key
-            );
-            url = resp.data.url;
-
-            const img_resp = await axios.get(url, { responseType: "stream" });
-            const writer = fs.createWriteStream(img.og_uri);
-
-            await new Promise((resolve, reject) => {
-              writer.on("finish", resolve);
-              writer.on("error", reject);
-              img_resp.data.pipe(writer);
-            });
-          } catch (_) {
-            res.status(400).jsonp("Error acquiring source images");
-            return;
-          }
-
-          const msg_id = `request-${uuidv4()}`;
-          const timestamp = new Date().toISOString();
-
-          const og_img_uri = img.og_uri;
-          const new_img_uri = img.new_uri;
-          let tool_name;
-          let params;
-          if (isVideoMedia(img)) {
-            // video: the whole pipeline in a single message to the video worker
-            tool_name = "video";
-            params = {
-              tools: videoPipeline(project, img._id),
-              preview: false,
-              progress: { user: runnerUserId, projectId: req.params.project, imgId: String(img._id) },
-            };
-          } else {
-            const tool = imageTools(project)[0];
-            if (!tool) continue; // only video effects: images are left as they are
-            tool_name = tool.procedure;
-            params = tool.params;
-          }
-
-          const process = {
-            user_id: ownerId,
-            runner_id: runnerUserId,
-            project_id: req.params.project,
-            img_id: img._id,
-            msg_id: msg_id,
-            cur_pos: 0,
-            og_img_uri: og_img_uri,
-            new_img_uri: new_img_uri,
-            cancelToken: project.cancelToken || 0,
-            token: runToken,
-          };
-
-          pendingJobs.push({ process, msg_id, timestamp, og_img_uri, new_img_uri, tool_name, params });
-        }
-
-        // Register the complete batch before dispatching anything. Otherwise a
-        // short first video can commit while a later source is still downloading.
-        try {
-          await dispatchProcessBatch(pendingJobs, {
-            create: (job) => Process.create(job),
-            remove: (job) => Process.delete(job.user_id, job.project_id, job._id),
-            send: (job) => send_msg_tool(job.msg_id, job.timestamp, job.og_img_uri, job.new_img_uri, job.tool_name, job.params),
-          });
-        } catch (error) {
-          return res.status(603).jsonp("Could not start all processing requests. Please try again.");
-        }
-        res.sendStatus(201);
-      };
-
-      // Caso 1: sem advanced tools -> não é preciso falar com users-ms
-      if (adv_ops === 0 && vid_ops === 0) {
-        try {
-
-          // T-03 short-circuit: se nada mudou desde o último commit, não reprocessar
-          const hasCommit = (project.committedToken || 0) > 0;
-          const fpNow = makeToolsFingerprint(project.tools || []);
-          const fpCommitted = makeToolsFingerprint(project.committedTools || []);
-
-          if (hasCommit && fpNow === fpCommitted) {
-            console.log(
-              `[T-03][PROCESS][SKIP] user=${ownerId} project=${req.params.project} token=${project.committedToken}`
-            );
-
-            // No worker events will follow: complete explicitly in the HTTP response.
-            // A synthetic single step cannot complete multi-image/tool pipelines.
-            return res.status(201).json({ completed: true });
-          }
-
-          // antes de abrir execução nova
-          project.prevCommittedToken = project.committedToken || 0;
-
-          // snapshot do último commit (fallback: tools atuais se nunca houve commit)
-          project.prevCommittedTools =
-            Array.isArray(project.committedTools) && project.committedTools.length > 0
-              ? project.committedTools
-              : (project.tools || []);
-
-          // abrir uma execução nova SEMPRE
-          project.activeToken = (project.activeToken || 0) + 1;
-
-          // coerência de counters
-          if (charged !== project.chargedAdvancedTools) {
-            project.chargedAdvancedTools = charged;
-          }
-          project.pendingAdvancedOps = 0;
-
-          const updated = await Project.updateIfVersion(
-            ownerId,
-            req.params.project,
-            project,
-            req.expectedVersion
-          );
-
-          if (!updated) {
-            const fresh = await Project.getOne(ownerId, req.params.project);
-            return res.status(409).jsonp({
-              message: "Project version conflict",
-              serverVersion: fresh?.version ?? null,
-            });
-          }
-
-          res.set("X-Project-Version", String(updated.version));
-
-          // token desta execução
-          runToken = updated.activeToken;
-
-          await startProcessing();
-        } catch (e) {
-          console.error("Error starting processing (no advanced tools):", e);
-          res.status(500).jsonp("Error processing project");
-        }
-        return;
-      }
-
-      // Caso 2: com advanced tools -> verificar quota no users-ms
-      const callerId = getCallerId(req);
-      axios
-        .get(users_ms + `${callerId}/process/${adv_ops + vid_ops}`, { httpsAgent: httpsAgent })
-        .then(async (resp) => {
-          const can_process = resp.data;
-
-          if (!can_process) {
-            res.status(404).jsonp("No more daily_operations available");
-            return;
-          }
-
-          try {
-            // Marcamos que já pagámos todas as tools avançadas atuais
-            // (charged + newTools === totalAdv)
-            project.chargedAdvancedTools = charged + newTools;
-            project.pendingAdvancedOps = adv_ops;
-
-            project.prevCommittedToken = project.committedToken || 0;
-
-            // abrir uma execução nova
-            project.activeToken = (project.activeToken || 0) + 1;
-
-            const updated = await Project.updateIfVersion(
-              ownerId,
-              req.params.project,
-              project,
-              req.expectedVersion
-            );
-
-            if (!updated) {
-              const fresh = await Project.getOne(ownerId, req.params.project);
-              return res.status(409).jsonp({
-                message: "Project version conflict",
-                serverVersion: fresh?.version ?? null,
-              });
-            }
-
-            res.set("X-Project-Version", String(updated.version));
-
-            runToken = updated.activeToken; // token desta execução
-
-            await startProcessing();
-          } catch (e) {
-            console.error("Error starting processing (advanced tools):", e);
-            res.status(500).jsonp("Error processing project");
-          }
-        })
-        .catch((err) => {
-          console.error("Error calling users-ms /process:", {
-            message: err.message,
-            status: err.response?.status,
-            data: err.response?.data,
-            url: users_ms + `${callerId}/process/${adv_ops + vid_ops}`,
-            callerId,
-            adv_ops,
-          });
-
-          if (err.response) {
-            // users-ms answers 701 when there are no operations left; 7xx is not a
-            // valid HTTP status and the proxy drops the message, so map it to 403
-            const raw = err.response.status || 500;
-            const status = raw >= 600 ? 403 : raw;
-            const data = err.response.data || "Error checking if can process";
-            return res.status(status).jsonp(data);
-          }
-
-          return res.status(500).jsonp("Error checking if can process");
-        });
-    })
-    .catch((_) => res.status(501).jsonp(`Error acquiring user's project`));
+    const { status, body, version } = await runManager.start({
+      ownerId,
+      projectId: req.params.project,
+      startedBy: getCallerId(req),
+      expectedVersion: req.expectedVersion,
+      aiOpsPerImage: newTools,
+      chargedAdvancedTools: charged + newTools,
+      project,
+    });
+    if (version !== undefined) res.set("X-Project-Version", String(version));
+    return res.status(status).jsonp(body);
+  } catch (err) {
+    console.error("Error starting a run:", err);
+    return res.status(500).jsonp("Error processing project");
+  }
 });
 
 // Update a specific project
@@ -1887,6 +1431,7 @@ router.put(
             });
           }
 
+          await runManager.cancelOpen(req.params.project);
           res.set("X-Project-Version", String(updated.version));
 
           send_msg_project_op({
@@ -1922,6 +1467,7 @@ router.delete( "/:user/:project", checkSharePermission, requireEditPermission, e
       const fresh = await Project.getOne(req.params.user, req.params.project);
       return res.status(409).jsonp({ message: "Project version conflict", serverVersion: fresh?.version ?? null });
     }
+    await stopDeletedProject(req.params.user, req.params.project);
     return res.sendStatus(204);
   }
 );
@@ -1953,14 +1499,32 @@ router.delete("/:user/:project/img/:img", checkSharePermission, requireEditPermi
     .then(async (project) => {
       try {
         const img = project["imgs"].filter((i) => i._id == req.params.img)[0];
+        if (!img) throw new Error("No image with such id");
+        project["imgs"].remove(img);
 
+        // The version comes first: a rejected change must not delete anything
+        const updated = await Project.updateIfVersion(
+          req.params.user,
+          req.params.project,
+          project,
+          req.expectedVersion
+        );
+
+        if (!updated) {
+          const fresh = await Project.getOne(req.params.user, req.params.project);
+          return res.status(409).jsonp({
+            message: "Project version conflict",
+            serverVersion: fresh?.version ?? null,
+          });
+        }
+
+        const { finalizing } = await runManager.cancelOpen(req.params.project);
         await delete_image(
           req.params.user,
           req.params.project,
           "src",
           img.og_img_key
         );
-        project["imgs"].remove(img);
 
         const results = await Result.getOne(
           req.params.user,
@@ -1974,7 +1538,8 @@ router.delete("/:user/:project/img/:img", checkSharePermission, requireEditPermi
           img._id
         );
 
-        if (results !== null && results !== undefined) {
+        // a run that is saving still publishes what it had (RC6)
+        if (results !== null && results !== undefined && results.token !== finalizing?.token) {
           await delete_image(
             req.params.user,
             req.params.project,
@@ -2000,21 +1565,6 @@ router.delete("/:user/:project/img/:img", checkSharePermission, requireEditPermi
             previews.project_id,
             previews.img_id
           );
-        }
-
-        const updated = await Project.updateIfVersion(
-          req.params.user,
-          req.params.project,
-          project,
-          req.expectedVersion
-        );
-
-        if (!updated) {
-          const fresh = await Project.getOne(req.params.user, req.params.project);
-          return res.status(409).jsonp({
-            message: "Project version conflict",
-            serverVersion: fresh?.version ?? null,
-          });
         }
 
         res.set("X-Project-Version", String(updated.version));
@@ -2070,41 +1620,23 @@ router.delete(
           });
         }
 
-        // ----------------------------
-        // (rollback de results)
-        // ----------------------------
-        const canRollback =
-          typeof updated.prevCommittedToken === "number" &&
-          Array.isArray(updated.prevCommittedTools);
+        await runManager.cancelOpen(req.params.project);
+
+        // The results on screen may still match the tools that are left: a cancelled
+        // run never replaced them
+        const keepResults = toolsEqual(updated.tools, updated.committedTools);
 
         // Se o estado atual (tools após undo) == prevCommittedTools,
         // então voltamos ao token anterior imediatamente.
-        if (canRollback && toolsEqual(updated.tools, updated.prevCommittedTools)) {
-          const rollbackTok = updated.prevCommittedToken;
-
-          updated.committedToken = rollbackTok;
-          updated.resultsToken = rollbackTok;
-          updated.committedTools = updated.prevCommittedTools;
-
-          // opcional (mas normalmente boa ideia): como já voltaste ao "commit anterior",
-          // podes limpar o prevCommitted* para evitar encadear rollbacks errados
-          // updated.prevCommittedToken = 0;
-          // updated.prevCommittedTools = [];
-
-          await updated.save();
+        if (!keepResults && updated.prevCommittedToken !== oldTok && toolsEqual(updated.tools, updated.prevCommittedTools)) {
+          await Project.rollbackRun(req.params.user, req.params.project, oldTok, updated);
         }
 
         res.set("X-Project-Version", String(updated.version));
 
-        // Invalidar execução / outputs atuais
-        // 1) apagar processos em curso para evitar resultados "tardios"
+        // 1) previews em curso: dependem das tools anteriores
         try {
-          const processes = await Process.getProject(req.params.user, req.params.project);
-          if (processes && processes.length > 0) {
-            for (const p of processes) {
-              await Process.delete(p.user_id, p.project_id, p._id);
-            }
-          }
+          await dropPreviews(req.params.user, req.params.project);
         } catch (err) {
           console.error("Error clearing processes on tool delete:", err);
         }
@@ -2124,7 +1656,7 @@ router.delete(
 
         // 3)  apagar apenas outputs do token "mais recente" (oldTok),
         // para não destruir o token para onde fizemos rollback.
-        try {
+        if (!keepResults) try {
           // results por token (como no cancel):
           const resultsOld = await Result.getAllByToken(req.params.user, req.params.project, oldTok);
           for (const r of resultsOld) {
@@ -2181,34 +1713,7 @@ router.post(
       const project = await Project.getOne(ownerId, projectId);
       if (!project) return res.status(404).jsonp("Project not found");
 
-      // 1) apagar resultados (DB + object storage out)
-      const prev_results = await Result.getAll(ownerId, projectId);
-      for (const r of prev_results) {
-        await delete_image(ownerId, projectId, "out", r.img_key);
-        await Result.delete(r.user_id, r.project_id, r.img_id);
-      }
-
-      // 2) apagar previews (DB + object storage preview)
-      const prev_preview = await Preview.getAll(ownerId, projectId);
-      for (const p of prev_preview) {
-        await delete_image(ownerId, projectId, "preview", p.img_key);
-        await Preview.delete(p.user_id, p.project_id, p.img_id);
-      }
-
-      // limpar diretórios locais tmp
-      // para evitar lixo em disco caso exista
-      try {
-        const basePath = path.join(__dirname, `/../images/users/${ownerId}/projects/${projectId}`);
-        for (const dir of ["out", "preview"]) {
-          const full = path.join(basePath, dir);
-          if (fs.existsSync(full)) fs.rmSync(full, { recursive: true, force: true });
-        }
-      } catch (_) {}
-
-      // 3) limpar tools + coerência advanced counters
       project.tools = [];
-      project.pendingAdvancedOps = 0;
-      project.chargedAdvancedTools = 0;
 
       const updated = await Project.updateIfVersion(
         ownerId,
@@ -2223,6 +1728,26 @@ router.post(
           message: "Project version conflict",
           serverVersion: fresh?.version ?? null,
         });
+      }
+
+      const { finalizing } = await runManager.cancelOpen(projectId);
+      await runManager.forgetAdvancedTools(projectId);
+
+      // 1) apagar resultados (DB + object storage out)
+      const prev_results = await Result.getAll(ownerId, projectId);
+      for (const r of prev_results) {
+        // a run that is saving still publishes its results (RC6)
+        if (r.token === finalizing?.token) continue;
+        await delete_image(ownerId, projectId, "out", r.img_key);
+        await Result.deleteById(ownerId, projectId, r._id);
+      }
+
+      // 2) apagar previews (DB + object storage preview)
+      await dropPreviews(ownerId, projectId);
+      const prev_preview = await Preview.getAll(ownerId, projectId);
+      for (const p of prev_preview) {
+        await delete_image(ownerId, projectId, "preview", p.img_key);
+        await Preview.delete(p.user_id, p.project_id, p.img_id);
       }
 
       res.set("X-Project-Version", String(updated.version));
@@ -2248,105 +1773,18 @@ router.post(
   }
 );
 
-// Cancelar processamento de um projeto
+// Cancelar processamento de um projeto. Does not depend on the version nor change it,
+// so it also works while the run is starting.
 router.delete(
   "/:user/:project/process",
   checkSharePermission,
   requireEditPermission,
   enforcePresenceLimit,
-  requireProjectVersion,
   async (req, res) => {
     try {
-      const ownerId = req.params.user;
-      const projectId = req.params.project;
-
-      const project = await Project.getOne(ownerId, projectId);
-      if (!project) return res.status(404).jsonp("Project not found");
-
-      const callerId = getCallerId(req);
-      const adv_ops = project.pendingAdvancedOps || 0;
-
-      const cancelTok = project.activeToken || 0;
-
-      // invalidar sempre execução atual
-      project.activeToken = (project.activeToken || 0) + 1;
-
-      // reset pending
-      project.pendingAdvancedOps = 0;
-
-      // rollback committed antes de persistir 
-      const prev = project.prevCommittedToken ?? (project.committedToken || 0);
-      const prevTools = project.prevCommittedTools ?? project.tools;
-
-      if ((project.committedToken || 0) === cancelTok) {
-        project.committedToken = prev;
-        project.resultsToken = prev;
-
-          // rollback tools para o último estado “consistente”
-          project.tools = Array.isArray(prevTools) ? prevTools : [];
-  
-          // opcional: manter committedTools coerente com o rollback
-          project.committedTools = Array.isArray(prevTools) ? prevTools : [];
-      }
-
-      // refund se necessário
-      if (adv_ops > 0) {
-        try {
-          await axios.post(
-            users_ms + `${callerId}/process/refund/${adv_ops}`,
-            {},
-            { httpsAgent }
-          );
-        } catch (err) {
-          console.error("Error refunding operations on cancel:", err);
-        }
-      }
-
-      // persistir alterações (inclui committedToken rollback)
-      const updated = await Project.updateIfVersion(
-        ownerId,
-        projectId,
-        project,
-        req.expectedVersion
-      );
-
-      if (!updated) {
-        const fresh = await Project.getOne(ownerId, projectId);
-        return res.status(409).jsonp({
-          message: "Project version conflict",
-          serverVersion: fresh?.version ?? null,
-        });
-      }
-
-      // apagar apenas resultados da execução cancelada
-      try {
-        const toDelete = await Result.getAllByToken(ownerId, projectId, cancelTok);
-        for (const r of toDelete) {
-          try { await delete_image(ownerId, projectId, "out", r.img_key); } catch (_) {}
-        }
-        await Result.deleteByToken(ownerId, projectId, cancelTok);
-
-        console.log(`[CANCEL][RESULTS-CLEAN] token=${cancelTok} deleted=${toDelete.length}`);
-      } catch (err) {
-        console.error("Error deleting cancelled run results:", err);
-      }
-
-      res.set("X-Project-Version", String(updated.version));
-
-      // limpar processos em curso
-      const processes = await Process.getProject(ownerId, projectId);
-      for (const p of (processes || [])) {
-        await Process.delete(p.user_id, p.project_id, p._id);
-      }
-
-      // limpar dirs temporários (opcional)
-      const basePath = `/../images/users/${ownerId}/projects/${projectId}`;
-      for (const dir of ["src", "preview"]) {
-        const full = path.join(__dirname, `${basePath}/${dir}`);
-        if (fs.existsSync(full)) fs.rmSync(full, { recursive: true, force: true });
-      }
-
-      return res.sendStatus(204);
+      if (!(await Project.exists(req.params.user, req.params.project))) return res.status(404).jsonp("Project not found");
+      const { status, body } = await runManager.cancel(req.params.project);
+      return body ? res.status(status).jsonp(body) : res.sendStatus(status);
     } catch (err) {
       console.error("Error cancelling project processing:", err);
       return res.status(500).jsonp("Error cancelling project processing");
