@@ -78,7 +78,7 @@ retirados   = 0,5 × soma de (duração × largura × altura × fps) de cada ví
 espaço      = cópias + (intermédios + final + retirados) × 1 bit ÷ 8 + 100 MiB
 ```
 
-Ao converter para MOV, *final* e *retirados* contam a dobrar, por causa da cópia MP4 para o leitor. Assume-se que os resultados das imagens cabem na margem de 100 MiB. *Intermédios* conta todos os vídeos da lista, por segurança, mesmo os que passam diretamente à junção.
+Ao converter para MOV, *final* e *retirados* contam a dobrar, por causa da cópia MP4 para o leitor. Assume-se que os resultados das imagens cabem na margem de 100 MiB. O tamanho de cada imagem é guardado ao carregar (`size_bytes`); uma imagem carregada antes desta fase não o tem e conta também para a margem. *Intermédios* conta todos os vídeos da lista, por segurança, mesmo os que passam diretamente à junção.
 
 Os intermédios são quase sem perda, por isso contam por inteiro; os resultados são comprimidos e contam metade. O valor de 1 bit por píxel é uma proposta (a confirmar por medição). A conta vê cada execução sozinha: duas junções ao mesmo tempo podem passar as duas. É uma limitação assumida. Se o disco acabar a meio, a execução falha com INSUFFICIENT_STORAGE e devolve as operações.
 
@@ -182,7 +182,7 @@ Exemplo: um MP4 de 60 s, 45 MiB e 1920×1080, para WebM média com som. Imagem: 
 | Caso-limite | Resultado esperado |
 | --- | --- |
 | Um só vídeo no projeto | Rejeitado: INSUFFICIENT_INPUTS |
-| Projeto passa a ter um só vídeo depois de configurar | A execução é rejeitada: INSUFFICIENT_INPUTS |
+| Projeto passa a ter um só vídeo depois de configurar | A execução é rejeitada: INSUFFICIENT_INPUTS. As outras ferramentas continuam a poder ser mudadas |
 | Um dos vídeos sem som | Silêncio durante esse vídeo |
 | Nenhum vídeo com som, depois do áudio de cada vídeo | Vídeo final sem faixa de som |
 | Som mono e estéreo, 44,1 e 48 kHz | Estéreo a 48 kHz |
@@ -552,7 +552,7 @@ PROJECT_BUSY, RUN_FINISHED, RUN_CANCELLED e PRESET_LIMIT também usam o 409, mas
 | `DELETE /:user/:project/process` | Deixa de exigir `X-Project-Version`: cancelar não depende da versão nem a muda, e assim funciona também durante o arranque. Qualquer pessoa com permissão de edição pode cancelar. Devolve tudo a quem pagou e deixa `chargedAdvancedTools` como estava antes da execução; RUN_FINISHED se já terminou ou está a finalizar |
 | `POST /:user/:project/clear` | Limpar o projeto cancela a execução que ainda não está a finalizar e apaga também o áudio de substituição. Se ela estiver a finalizar, termina e publica os seus resultados (RC6) |
 | `POST /:user/:project/preview/:img` | Já existe. Num vídeo, passa a incluir o áudio desse vídeo e ignora juntar, o áudio do vídeo final e converter. Com extrair áudio, mostra o vídeo com o som original, depois do recorte e da velocidade. Não cria execução, não debita e pode ser pedida durante uma execução. O resultado chega no evento `preview-ready` e um erro no `preview-error`, com código, como na base |
-| `POST /:user/:project/reorder` | Tem dois usos, que se distinguem pelo corpo. Uma lista de ferramentas, como na base, é reordenar as do próprio projeto: o recorte e a velocidade mantêm-se. O assistente de IA da base usa esta forma para trocar todas as ferramentas pela sua sugestão: as ferramentas F3 que não vierem na lista saem do projeto e o seu áudio é apagado. `{ "source": "preset", "tools": [...] }` é aplicar um conjunto: ignora o recorte e a velocidade com `imgId` e devolve os seus nomes em `omitted` (RC3). Nos dois casos valida tudo antes de mudar |
+| `POST /:user/:project/reorder` | Tem dois usos, que se distinguem pelo corpo. Uma lista de ferramentas, como na base, é reordenar as do próprio projeto: o recorte e a velocidade mantêm-se. O assistente de IA da base usa esta forma para trocar todas as ferramentas pela sua sugestão: as ferramentas F3 que não vierem na lista saem do projeto e o seu áudio é apagado. `{ "source": "preset", "tools": [...] }` é aplicar um conjunto: ignora o recorte e a velocidade com `imgId` e devolve os seus nomes em `omitted` (RC3), com `applied`, que é falso se não sobrar nenhuma ferramenta; nesse caso o projeto fica como estava. Nos dois casos valida tudo antes de mudar |
 | `DELETE /:user/:project/img/:img` e `DELETE .../tool/:tool` | Se uma ferramenta de áudio ficar sem alvo, a resposta inclui `removedTools`, com o nome e o motivo, para o aviso. Só o vê quem fez a alteração. O `api_gateway`, que hoje responde 204 sem conteúdo, passa a responder 200 com o corpo quando há `removedTools` |
 | `DELETE /:user/:project` | Cancela a execução e apaga o áudio de substituição e a pasta da execução. Se ela estiver a finalizar, já não se cancela, mas os resultados que está a guardar também são apagados. Os originais e os resultados que a base deixa no armazenamento continuam lá: é uma limitação da base |
 | `GET /:user/:project/process/url` | Cada MOV traz também `player_url`, a cópia para o leitor. Um M4A tem o tipo `audio`; hoje só há imagem, vídeo e texto. O mesmo tipo e o `player_url` valem nos resultados de um projeto partilhado (`GET /share/:shareId/project`) e no ecrã, que mostra um leitor de som |
@@ -584,15 +584,15 @@ Exemplo: converter para MP4 alta. V1 é um MP4 sem efeitos. V2 é um MP4 1920×1
   { "imgId": "id_v2", "mode": "reencode", "estimatedBytes": 43187328 } ] }
 ```
 
-`limits` são os limites em vigor do perfil de quem pede (L4, L5 e L8). `operations` e `limits` vêm sempre. Sem conversão de vídeos, `videos` não vem. É o caso de extrair áudio e dos projetos só com imagens.
+`limits` são os limites em vigor do perfil de quem pede (L4, L5 e L8). `audioMB` só vem depois de haver a ferramenta de áudio. `operations` e `limits` vêm sempre. Sem conversão de vídeos, `videos` não vem. É o caso de extrair áudio e dos projetos só com imagens.
 
-Com juntar, os vídeos da lista dão lugar a uma só entrada em `videos`, com `"imgId": null`, que é o vídeo final. A resposta traz também a duração total, em segundos, o tamanho total dos originais e os ajustes de cada vídeo da lista que muda, calculados pelo `projects`. Se um limite for passado, o erro LIMIT_EXCEEDED já traz o total e o máximo.
+Com juntar, os vídeos da lista dão lugar a uma só entrada em `videos`, com `"imgId": null`, que é o vídeo final. A resposta traz também a duração total, em segundos, o tamanho total dos originais e os ajustes de cada vídeo da lista que muda, calculados pelo `projects`. Em cada um só vêm os campos do que muda; `bars` acompanha `resolution`. Só há silêncio a acrescentar se algum vídeo da lista tiver som. Se um limite for passado, o erro LIMIT_EXCEEDED já traz o total e o máximo.
 
 Exemplo: juntar V1 (20 s, 1920×1080 a 30 fps, com som) e V2 (10 s, 1080×1920 a 25 fps, sem som), sem converter:
 
 ```json
 { "operations": 1,
-  "limits": { "durationS": 60, "sizeMB": 100, "audioMB": 50 },
+  "limits": { "durationS": 60, "sizeMB": 100 },
   "totalDuration": 30, "totalBytes": 18874368,
   "adjustments": [
     { "imgId": "id_v2", "resolution": "1920x1080", "bars": true, "fps": 30, "silence": true } ] }

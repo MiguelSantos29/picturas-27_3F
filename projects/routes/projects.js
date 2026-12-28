@@ -65,6 +65,10 @@ const {
   validateFrameExtraction,
   insertPipelineTool,
 } = require("../utils/video");
+const {
+  RuleError, checkProfile, prepareTools, hasF3, mergeOf, videoAdded, videoRemoved, presetTools,
+  mergeOps, planMerge,
+} = require("../utils/toolRules");
 const runManager = require("../utils/runs");
 const { toolErrorCode } = require("../utils/runErrors");
 
@@ -103,6 +107,24 @@ const advanced_tools = [
 function count_advanced_tools(project) {
   const tools = project.tools || [];
   return tools.filter((t) => advanced_tools.includes(t.procedure)).length;
+}
+
+const profileOf = async (userId) => (await axios.get(users_ms + `${userId}/type`, { httpsAgent })).data.type;
+
+// The base refuses some pipelines with a text, without a code
+class BaseRefusal extends Error {}
+
+// What a route answers when it fails: the code of a broken rule, or its own error
+function answerError(res, err, status, message) {
+  if (err instanceof BaseRefusal) return res.status(400).jsonp(err.message);
+  if (err instanceof RuleError) return res.status(err.status).jsonp({ code: err.code, details: err.details });
+  console.error(message, err);
+  return res.status(status).jsonp(message);
+}
+
+// The profile only matters to the phase 3 tools: the others do not ask for it here
+async function checkToolProfile(req, tools) {
+  if (hasF3(tools)) checkProfile(tools, await profileOf(getCallerId(req)));
 }
 
 function requireOwner(req, res, next) {
@@ -1143,8 +1165,10 @@ function addProjectMedia(kind) {
               og_img_key: og_key,
               og_sha256: sha,
               media_type: isVideo ? "video" : "image",
+              size_bytes: isVideo ? undefined : req.file.size,
               video: videoMeta || undefined,
             });
+            if (isVideo) videoAdded(project.tools, project.imgs.at(-1)._id);
 
             const updated = await Project.updateIfVersion(
               req.params.user,
@@ -1216,7 +1240,8 @@ router.post("/:user/:project/tool", checkSharePermission, requireEditPermission,
       Project.getOne(req.params.user, req.params.project)
         .then(async (project) => {
           const tool = { procedure: req.body.procedure, params: req.body.params };
-          const tools = insertPipelineTool(project.tools, tool);
+          const tools = prepareTools(insertPipelineTool(project.tools, tool), project.imgs, project.tools);
+          await checkToolProfile(req, tools);
           const pipelineError = validateFrameExtraction(tools);
           if (pipelineError) return res.status(400).jsonp(pipelineError);
           project.tools = tools;
@@ -1255,7 +1280,7 @@ router.post("/:user/:project/tool", checkSharePermission, requireEditPermission,
 
           return res.sendStatus(204);
         })
-        .catch(() => res.status(501).jsonp(`Error acquiring user's project`));
+        .catch((err) => answerError(res, err, 501, `Error acquiring user's project`));
     })
     .catch(() => res.status(401).jsonp(`Error accessing users-ms`));
 });
@@ -1270,8 +1295,17 @@ router.post(
   (req, res) => {
     Project.getOne(req.params.user, req.params.project)
       .then(async (project) => {
-        if (!Array.isArray(req.body)) return res.status(400).jsonp("Tools must be an array");
-        const tools = req.body.map((tool, position) => ({ ...tool, position }));
+        // A list has the tools of this project; a preset brings them from another one
+        const isPreset = req.body?.source === "preset";
+        const sent = isPreset ? req.body.tools : req.body;
+        if (!Array.isArray(sent)) return res.status(400).jsonp("Tools must be an array");
+        const { tools: kept, omitted } = isPreset ? presetTools(sent) : { tools: sent };
+        if (isPreset && kept.length === 0) {
+          res.set("X-Project-Version", String(project.version));
+          return res.status(200).jsonp({ omitted, applied: false });
+        }
+        const tools = prepareTools(kept.map((tool, position) => ({ ...tool, position })), project.imgs, project.tools);
+        await checkToolProfile(req, tools);
         const pipelineError = validateFrameExtraction(tools);
         if (pipelineError) return res.status(400).jsonp(pipelineError);
         project.tools = tools;
@@ -1307,11 +1341,47 @@ router.post(
           },
         });
 
-        return res.sendStatus(204);
+        return isPreset ? res.status(200).jsonp({ omitted, applied: true }) : res.sendStatus(204);
       })
-      .catch(() => res.status(501).jsonp(`Error acquiring user's project`));
+      .catch((err) => answerError(res, err, 501, `Error acquiring user's project`));
   }
 );
+
+// Videos added before phase 3 have no rotation stored, and their size may be wrong
+async function readMissingVideoInfo(project) {
+  for (const img of project.imgs.filter((i) => isVideoMedia(i) && i.video?.rotation === undefined)) {
+    try {
+      const { data } = await get_image_internal_url(project.user_id, project._id, "src", img.og_img_key);
+      const file = await axios.get(data.url, { responseType: "arraybuffer" });
+      img.video = await probeVideoBuffer(Buffer.from(file.data), path.basename(img.og_uri));
+    } catch (error) {
+      console.error(`[RULES] could not read video ${img._id}:`, error.message);
+      throw new RuleError("SOURCE_UNAVAILABLE", undefined, 503);
+    }
+    await Project.setVideoInfo(project._id, img._id, img.video);
+  }
+}
+
+// What a run of `project` with these tools does, or the reason to refuse it.
+async function planRun(project, callerId) {
+  const { tools } = project;
+  const pipelineError = validateFrameExtraction(tools);
+  if (pipelineError) throw new BaseRefusal(pipelineError);
+  const profile = hasF3(tools) ? await profileOf(callerId) : null;
+  checkProfile(tools, profile);
+  if (mergeOf(tools)) await readMissingVideoInfo(project);
+  const merge = planMerge(tools, project.imgs, profile);
+
+  if (project.imgs.some(isVideoMedia)) {
+    const bad = unsupportedVideoTools(project);
+    if (bad.length > 0) throw new BaseRefusal(`Effects not available for video: ${[...new Set(bad)].join(", ")}`);
+  } else if (imageTools(project).length === 0) {
+    throw new BaseRefusal("The pipeline only has video effects and the project has no videos");
+  }
+  // Each effect applied to a video counts as one operation; an AI tool is paid once
+  const { adv_ops, charged, newTools } = advanced_tool_num(project);
+  return { merge, charged, newTools, operations: adv_ops + videoOps(project) + mergeOps(tools) };
+}
 
 // Process a specific project
 router.post("/:user/:project/process", checkSharePermission, requireEditPermission, enforcePresenceLimit, requireProjectVersion, async (req, res) => {
@@ -1322,23 +1392,9 @@ router.post("/:user/:project/process", checkSharePermission, requireEditPermissi
     if (!project) return res.status(404).jsonp("Project not found");
     if (project.tools.length === 0) return res.status(400).jsonp("No tools selected");
 
-    const pipelineError = validateFrameExtraction(project.tools);
-    if (pipelineError) return res.status(400).jsonp(pipelineError);
-
-    if (project.imgs.some(isVideoMedia)) {
-      const bad = unsupportedVideoTools(project);
-      if (bad.length > 0) {
-        return res.status(400).jsonp(`Effects not available for video: ${[...new Set(bad)].join(", ")}`);
-      }
-    } else if (imageTools(project).length === 0) {
-      return res.status(400).jsonp("The pipeline only has video effects and the project has no videos");
-    }
-
-    // Each effect applied to a video counts as one operation; an AI tool is paid once
-    const { adv_ops, charged, newTools } = advanced_tool_num(project);
-    const costsNothing = adv_ops === 0 && videoOps(project) === 0;
+    const { charged, newTools, operations } = await planRun(project, getCallerId(req));
     // T-03 short-circuit: no worker events will follow, so the answer says it is done
-    if (costsNothing && (await runManager.nothingChanged(project, makeToolsFingerprint))) {
+    if (operations === 0 && (await runManager.nothingChanged(project, makeToolsFingerprint))) {
       res.set("X-Project-Version", String(project.version));
       return res.status(201).json({ completed: true });
     }
@@ -1355,8 +1411,7 @@ router.post("/:user/:project/process", checkSharePermission, requireEditPermissi
     if (version !== undefined) res.set("X-Project-Version", String(version));
     return res.status(status).jsonp(body);
   } catch (err) {
-    console.error("Error starting a run:", err);
-    return res.status(500).jsonp("Error processing project");
+    return answerError(res, err, 500, "Error processing project");
   }
 });
 
@@ -1407,6 +1462,7 @@ router.put(
         try {
           const tool_pos = project.tools.findIndex((i) => i._id == req.params.tool);
           const prev_tool = project.tools[tool_pos];
+          const before = project.tools.map((tool) => tool.toObject());
 
           project.tools[tool_pos] = {
             position: prev_tool.position,
@@ -1415,8 +1471,12 @@ router.put(
             _id: prev_tool._id,
           };
 
-          const pipelineError = validateFrameExtraction(project.tools);
+          const tools = prepareTools(project.tools.map((tool) => tool.toObject()), project.imgs, before);
+          await checkToolProfile(req, tools);
+          const pipelineError = validateFrameExtraction(tools);
           if (pipelineError) return res.status(400).jsonp(pipelineError);
+          project.tools = tools;
+          const { params } = tools.find((i) => i._id == req.params.tool);
 
           const updated = await Project.updateIfVersion(
             req.params.user,
@@ -1447,14 +1507,14 @@ router.put(
               newVersion: updated.version,
               payload: {
                 toolId: req.params.tool,
-                params: req.body.params,
+                params,
               },
             },
           });
 
           return res.sendStatus(204);
-        } catch (_) {
-          return res.status(599).jsonp(`Error updating tool. Make sure such tool exists`);
+        } catch (err) {
+          return answerError(res, err, 599, `Error updating tool. Make sure such tool exists`);
         }
       })
       .catch(() => res.status(501).jsonp(`Error acquiring user's project`));
@@ -1503,6 +1563,7 @@ router.delete("/:user/:project/img/:img", checkSharePermission, requireEditPermi
         const img = project["imgs"].filter((i) => i._id == req.params.img)[0];
         if (!img) throw new Error("No image with such id");
         project["imgs"].remove(img);
+        videoRemoved(project.tools, img._id);
 
         // The version comes first: a rejected change must not delete anything
         const updated = await Project.updateIfVersion(

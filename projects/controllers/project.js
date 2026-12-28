@@ -100,6 +100,10 @@ module.exports.updateRaw = async (user_id, project_id, update) => {
 };
 
 
+// Characteristics of a video added before they were all stored
+module.exports.setVideoInfo = (project_id, img_id, video) =>
+  ProjectModel.updateOne({ _id: project_id, "imgs._id": img_id }, { $set: { "imgs.$.video": video } }).exec();
+
 // Commit only if cancellation/new processing has not changed the active run.
 module.exports.commitRunIfActive = async (user_id, project_id, token, tools) => {
   return Project.findOneAndUpdate(

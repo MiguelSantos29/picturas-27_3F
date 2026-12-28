@@ -20,6 +20,9 @@ const VIDEO_TOOLS = [
 // Effects that only exist for video (images ignore them)
 const VIDEO_ONLY_TOOLS = ["trim", "speed", "subtitles", "extract_frames"];
 
+// Steps after the effects, for the project as a whole. Their rules are in toolRules.js.
+const PROJECT_TOOLS = ["merge"];
+
 // Effects that belong to the video they were defined on (params.imgId),
 // because their values only make sense for that video
 const PER_VIDEO_TOOLS = ["trim", "speed"];
@@ -160,12 +163,13 @@ function validateVideo(meta, originalname, mimetype, userType) {
 function imageTools(project) {
   return [...(project.tools || [])]
     .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
-    .filter((t) => !VIDEO_ONLY_TOOLS.includes(t.procedure));
+    .filter((t) => !VIDEO_ONLY_TOOLS.includes(t.procedure) && !PROJECT_TOOLS.includes(t.procedure));
 }
 
 // Trim and speed belong to the video they were defined on.
 // Every other effect applies to all media of the project.
 function appliesToVideo(tool, imgId) {
+  if (PROJECT_TOOLS.includes(tool.procedure)) return false;
   if (!PER_VIDEO_TOOLS.includes(tool.procedure)) return true;
   const target = tool.params && tool.params.imgId;
   return !target || String(target) === String(imgId);
@@ -183,7 +187,7 @@ function videoPipeline(project, imgId) {
 function unsupportedVideoTools(project) {
   return (project.tools || [])
     .map((t) => t.procedure)
-    .filter((p) => !VIDEO_TOOLS.includes(p));
+    .filter((p) => !VIDEO_TOOLS.includes(p) && !PROJECT_TOOLS.includes(p));
 }
 
 // Extraction changes the output from video to images, so it must be terminal.

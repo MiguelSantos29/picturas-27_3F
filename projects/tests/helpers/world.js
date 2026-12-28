@@ -38,8 +38,9 @@ stub('../../utils/imageStorage', {
     await world.onUpload?.(stage, signal);
     const chunks = [];
     form.on('data', (chunk) => chunks.push(Buffer.from(chunk)));
+    const end = once(form, 'end'); // a form with only buffers ends inside resume()
     form.resume();
-    await once(form, 'end');
+    await end;
     const key = `${newId()}.bin`;
     world.stored.set(`${stage}/${key}`, Buffer.concat(chunks));
     return { data: { data: { imageKey: `${user}/${key}` } } };
@@ -62,7 +63,8 @@ const account = (id) => world.accounts.get(id);
 axios.get = async (url, options = {}) => {
   if (url.startsWith('store://')) {
     await world.onDownload?.(url, options.signal);
-    return { data: Readable.from([Buffer.from('source')]) };
+    const source = world.source ?? Buffer.from('source');
+    return { data: options.responseType === 'arraybuffer' ? source : Readable.from([source]) };
   }
   const [, user, action, ops] = url.match(/^https:\/\/users:10001\/(\w+)\/(\w+)\/?(\d+)?/);
   if (action === 'type') return { data: { type: account(user).type } };
@@ -135,12 +137,19 @@ const emptyWorld = () => ({
 
 const tool = (procedure, params = {}) => ({ procedure, params });
 const isVideo = (name) => /\.(mp4|mov|webm)$/.test(name);
-const media = (name) => ({
+// D01 of docs/F3-testes.md
+const VIDEO = {
+  duration: 10, width: 1280, height: 720, rotation: 0, pix_fmt: 'yuv420p', major_brand: 'isom', fps: 30,
+  video_codec: 'h264', audio_codec: 'aac', format_name: 'mov,mp4,m4a,3gp,3g2,mj2', size_bytes: 4059755,
+};
+const media = (name, video) => ({
   og_uri: `./images/src/${name}`, new_uri: `./images/out/${name.replace(/\.(mov|webm)$/, '.mp4')}`,
   og_img_key: name, og_sha256: name, media_type: isVideo(name) ? 'video' : 'image',
+  ...(isVideo(name) && { video: { ...VIDEO, ...video } }),
 });
 
-async function createWorld({ files, tools, users = { ana: 'free' }, left = 5 }) {
+// `videos` has what is special about some of them, by name
+async function createWorld({ files, tools = [], users = { ana: 'free' }, left = 5, videos = {}, name = 'Test' }) {
   world = emptyWorld();
   const people = Object.fromEntries(Object.entries(users).map(([name, type]) => {
     const id = newId();
@@ -149,7 +158,7 @@ async function createWorld({ files, tools, users = { ana: 'free' }, left = 5 }) 
   }));
   const ownerId = Object.values(people)[0];
   const created = await service.projects.create({
-    name: 'Test', user_id: ownerId, imgs: files.map(media),
+    name, user_id: ownerId, imgs: files.map((file) => media(file, videos[file])),
     tools: tools.map((t, position) => ({ ...t, position })),
   });
   const projectId = String(created._id);
@@ -177,6 +186,16 @@ async function createWorld({ files, tools, users = { ana: 'free' }, left = 5 }) 
       try { data = JSON.parse(text); } catch (_) { /* plain text */ }
       return { status: response.status, body: data, version: response.headers.get('x-project-version') };
     },
+    async upload(kind, file, content, options = {}) {
+      const { version } = await w.project();
+      const body = new FormData();
+      body.append(kind, new Blob([content], { type: 'video/mp4' }), file);
+      return fetch(`http://127.0.0.1:${server.address().port}/${ownerId}/${projectId}/${kind}`, {
+        method: 'POST', body,
+        headers: { 'x-caller-id': ownerId, 'x-project-version': String(version), ...options.headers },
+      });
+    },
+    estimate: (tools, options) => w.request('POST', '/process/estimate', { body: { tools }, version: null, ...options }),
     process: (options) => w.request('POST', '/process', options),
     cancel: (options) => w.request('DELETE', '/process', { version: null, ...options }),
     // What users asks for when an account is deleted

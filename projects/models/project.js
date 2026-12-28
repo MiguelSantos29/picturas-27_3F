@@ -13,6 +13,7 @@ const imgSchema = new mongoose.Schema({
   og_sha256: { type: String, required: true }, 
   // A project media item can be an image or a video
   media_type: { type: String, enum: ["image", "video"], default: "image" },
+  size_bytes: Number, // of an image; a video has it below
   // video characteristics read on upload
   video: {
     type: {
