@@ -54,6 +54,29 @@ test("TST-MERGE-02, TST-MERGE-28: the order changes with the buttons and with th
   assert.deepEqual((await mergeOf(project)).params.order, [v2, v3, v1]);
 });
 
+test("the merge opens from the grid of a project with videos, alone", async (t) => {
+  const me = await h.newAccount();
+  const project = await h.newProject(me, [...three(), h.makeImage("i.png")], []);
+  const page = await (await h.newBrowser(t, me)).open(project, "?mode=edit&view=grid");
+  const screen = await openMerge(page);
+  assert.deepEqual(await names(screen), ["1. v1.mp4", "2. v2.mp4", "3. v3.mp4"]);
+  await screen.getByRole("button", { name: "Subir v2.mp4" }).click();
+  await save(screen);
+  const [v1, v2, v3] = (await project.get()).imgs.map((file) => file._id);
+  assert.deepEqual((await mergeOf(project)).params.order, [v2, v1, v3]);
+  assert.match(page.url(), /view=grid/);
+
+  for (const name of ["Brightness", "Trim", "Extract frames", "Automatic subtitles"]) {
+    assert.equal(await page.getByRole("button", { name }).count(), 0, name);
+  }
+
+  // Without videos there is nothing to merge
+  const images = await h.newProject(me, [h.makeImage("j.png")], []);
+  const other = await (await h.newBrowser(t, me)).open(images, "?mode=edit&view=grid");
+  await other.getByText("To start editing").waitFor();
+  assert.equal(await other.getByRole("button", { name: "Juntar vídeos" }).count(), 0);
+});
+
 test("TST-MERGE-03: a video leaves the list and comes back at the end", async (t) => {
   const me = await h.newAccount();
   const project = await h.newProject(me, three(), []);

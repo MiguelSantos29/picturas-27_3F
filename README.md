@@ -501,8 +501,8 @@ and **PL5-G6** (count-based PNG/JPEG extraction, frame manifest with timestamps)
 
 ### Merge videos
 
-Choose **Juntar vídeos** in the toolbar. The list starts with every video of the project: take
-videos out, change the order with the buttons or the keyboard, and **Guardar**. **Apply** says how
+Choose **Juntar vídeos** in the toolbar, with a video open or in the grid of the project. The list
+starts with every video of the project: take videos out, change the order with the buttons or the keyboard, and **Guardar**. **Apply** says how
 many operations the run costs and, after confirming, gives one final video, `<project>-final.mp4`.
 
 - The first video of the list sets the resolution and the frame rate. The others get black bars
@@ -516,7 +516,7 @@ many operations the run costs and, after confirming, gives one final video, `<pr
 - A merge cannot be used with **Extract frames**, and the preview shows one video without it.
 - Before charging, `projects` checks that the shared volume has room for the merge
   (`MERGE_DISK_BITS_PER_PIXEL`, `MERGE_DISK_MARGIN_MB`).
-- A preset keeps the merge without its list, which becomes every video of the project it is applied
+- A set of tools (**Conjuntos**) keeps the merge without its list, which becomes every video of the project it is applied
   to. It leaves out the trims and speeds of one video, and says so.
 
 ### Playback

@@ -66,7 +66,16 @@ export function Toolbar() {
     shareId,
   );
 
-  if (hasVideos && view === "grid") return null;
+  // The merge is of the whole project, so it does not need an open video
+  if (hasVideos && view === "grid") {
+    if (mode === "results") return null;
+    return (
+      <div className="flex h-full w-24 flex-col items-center gap-2 border-r bg-background p-2">
+        <span className="text-sm text-gray-500">Tools</span>
+        <MergeTool disabled={false} />
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-full w-24 flex-col justify-between items-stretch border-r bg-background p-2">
