@@ -14,15 +14,16 @@ state "Cancelada" as K
 I --> P : T2 quota debitada,\ntarefas enviadas
 I --> X : T3 arranque falha
 I --> K : T4 cancelar,\nalterar ou apagar
-P --> J : T5 todos os vídeos\nda lista prontos
-P --> F : T6 ficheiros terminados,\nalgum pronto
-P --> X : T7 nenhum pronto
+P --> J : T5 todos os vídeos da\nlista terminados sem falhas
+P --> F : T6 tudo terminado, algum\nresultado pronto
+P --> X : T7 tudo terminado, nenhum\nresultado pronto
 P --> K : T8 cancelar,\nalterar ou apagar
-J --> F : T9 junção terminada,\nalgum resultado pronto
-J --> X : T10 junção falha,\nnada mais pronto
+J --> F : T9 junção e resto terminados,\nalgum resultado pronto
+J --> X : T10 junção falhada e resto terminado,\nnenhum resultado pronto
 J --> K : T11 cancelar,\nalterar ou apagar
 F --> C : T12 publicada, sem falhas
 F --> CF : T13 publicada, com falhas
+F --> X : T18 não se consegue\nguardar (3 tentativas)
 C --> [*]
 CF --> [*]
 X --> [*]

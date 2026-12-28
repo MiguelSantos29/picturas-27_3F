@@ -35,9 +35,9 @@ Probabilidade e impacto são estimativas minhas: A alta, M média, B baixa. A or
 | R5 | Juntar 30 vídeos passa de 2 GB de memória e derruba o worker | M | A | Teste até ao ponto de rutura; protótipo | DA-03 | REQ-F3-MERGE-025 |
 | R6 | O disco enche a meio de uma junção e falham também as outras execuções | M | A | Cálculo de carga (volume de dados) | DA-04 | REQ-F3-MERGE-026 |
 | R7 | Um vídeo demora mais de 30 min, é entregue outra vez e nunca termina | M | A | Teste de fiabilidade | DA-08 | REQ-F3-COM-046 |
-| R8 | Um vídeo de 60 s demora mais de 6 min a converter para WebM | M | M | Cálculo de carga; protótipo | DA-01, DA-04 | REQ-F3-CONVERT-023 |
 | R9 | Um vídeo cancelado continua a ocupar o worker e atrasa os seguintes | A | M | Protótipo | DA-07 | REQ-F3-COM-012, REQ-F3-COM-026 |
 | R10 | Uma ferramenta nova altera o resultado de um projeto que não a usa | M | A | Testes de regressão (não vem no slide) | DA-01, DA-04 | REQ-F3-COM-030 |
+| R8 | Um vídeo de 60 s demora mais de 6 min a converter para WebM | M | M | Cálculo de carga; protótipo | DA-01, DA-04 | REQ-F3-CONVERT-023 |
 
 **R12.** Confirmado na base. O ffmpeg roda a imagem ao ler o vídeo, mas `Tools/video/video_processor.py` usa a largura e a altura sem rotação. Foi reproduzido uma vez, fora do repositório, com um vídeo de 2 s 1920×1080 com rotação de 90° e brilho: o resultado saiu em 1920×1080, com a imagem baralhada. O `projects` tem a mesma falha ao ler a resolução em `projects/utils/video.js`. Subiu na lista porque acontece sempre com estes vídeos e estraga o resultado.
 
@@ -63,8 +63,8 @@ Os componentes novos vivem dentro de serviços existentes, exceto `convert_tool`
 | Conjuntos | `users/routes/presets.js` | alterado |
 | Armazenamento | `imageStorageService/` | alterado |
 | Avisos | `wsGateway/index.js` | alterado |
-| Fila | `rabbitMQ/` | alterado |
-| Worker | `Tools/video/video.py`, `Tools/video/video_processor.py` | alterado |
+| Fila | `rabbitMQ/`, `projects/utils/rabbit_mq.js` (confirma o envio) | alterado |
+| Worker | `Tools/video/video.py`, `Tools/video/video_processor.py`, `Tools/video/subtitles.py` | alterado |
 | Módulo juntar, módulo áudio, módulo conversão | `Tools/video/` (um ficheiro novo cada) | novo |
 | Ferramentas de imagem | `Tools/utils/tool_msg.py`, comum a todas | alterado |
 | Conversor de imagens | `Tools/convert/`, serviço `convert_tool` | novo |
@@ -130,10 +130,10 @@ Uma tática é uma decisão de desenho que influencia um atributo de qualidade (
 | --- | --- | --- | --- | --- |
 | Exceptions | Disponibilidade | O worker transforma cada erro num código e responde sempre | REQ-F3-COM-028 | 9, p. 11 |
 | Heartbeat | Disponibilidade | O worker envia ao `projects` um sinal no início de cada tentativa e, com o progresso, no máximo 1 por minuto. O sinal e as respostas das tarefas renovam o prazo; sem eles, a execução expira | REQ-F3-COM-036 | 9, p. 11 |
-| Ping/echo | Disponibilidade | O Docker verifica periodicamente se o worker responde | REQ-F3-COM-050 | 9, p. 11 |
-| Process monitor | Disponibilidade | O Docker reinicia um serviço que caiu e a tarefa volta à fila, até 2 vezes | REQ-F3-COM-027 | 9, p. 13 |
-| Transactions | Disponibilidade | O estado e a devolução mudam numa só atualização, que impede colisões entre pedidos simultâneos | REQ-F3-COM-038 | 9, p. 13 |
-| Rollback | Disponibilidade | Os resultados só são publicados no fim; um cancelamento deixa os anteriores | REQ-F3-COM-013 | 9, p. 14 |
+| Ping/echo | Disponibilidade | O Docker verifica a cada 10 s o sinal de vida que o processo do worker escreve num ficheiro (DA-07) | REQ-F3-COM-050 | 9, p. 11 |
+| Process monitor | Disponibilidade | O Docker reinicia um serviço que caiu e a tarefa volta à fila. Há no máximo 2 tentativas | REQ-F3-COM-027 | 9, p. 13 |
+| Transactions | Disponibilidade | O estado muda numa só atualização com condição, que impede colisões entre pedidos simultâneos. A devolução é outro pedido, ao `users`, que se pode repetir sem duplicar | REQ-F3-COM-038 | 9, p. 13 |
+| Rollback | Disponibilidade | Os resultados só são publicados no fim; um cancelamento ou uma falha total deixa os anteriores | REQ-F3-COM-013 | 9, p. 14 |
 | Introduce concurrency | Desempenho | Vários workers tratam vídeos diferentes | REQ-F3-COM-048 | 9, p. 22 |
 | Increase computational efficiency | Desempenho | Copiar sem recodificar quando é possível | REQ-F3-AUDIO-024 | 9, p. 19 |
 | Manage event rate | Desempenho | O progresso só é enviado quando sobe pelo menos 2%, como na base, ou ao fim de 3 s, para chegar ao browser em menos de 5 s | REQ-F3-COM-025 | 9, p. 21 |
@@ -150,12 +150,12 @@ O slide 9, p. 6 refere também táticas de modificabilidade, segurança, testabi
 - **Boas consequências.** Um vídeo passa por várias ferramentas numa só tarefa. Processar mais em paralelo é mudar um número.
 - **Más consequências.** As ferramentas não escalam em separado e um erro grave afeta todas.
 - **Riscos.** R8, R10 e R12. Com muitas réplicas, falta processador ou memória. O limite por réplica (L23) evita que um vídeo derrube os outros serviços.
-- **Requisitos.** REQ-F3-COM-018, REQ-F3-COM-020, REQ-F3-COM-030, REQ-F3-COM-048, REQ-F3-COM-050, REQ-F3-COM-051.
+- **Requisitos.** REQ-F3-COM-018, REQ-F3-COM-020, REQ-F3-COM-030, REQ-F3-COM-048, REQ-F3-COM-051.
 
 ### DA-02 — Registo de cada execução no serviço de projetos
 
 - **Contexto.** A base não guarda a execução. Deduz que terminou quando já não há registos `Process`. Não sabe quem pagou nem o que falhou.
-- **Decisão.** Uma coleção `runs`, com um documento por execução: quem pagou, estado, operações, resultado de cada ficheiro e devoluções. Um índice único permite uma só execução em curso por projeto. Cada mudança é uma única atualização com condição, porque o MongoDB da base não tem réplicas e por isso não tem transações entre documentos. O débito e a devolução são identificados pela execução, para se poderem repetir sem debitar nem devolver duas vezes. Os campos estão em `F3-contratos.md`, secção 6.4.
+- **Decisão.** Uma coleção `runs`, com um documento por execução: quem pagou, estado, operações, resultado de cada ficheiro e devoluções. Um índice único permite uma só execução em curso por projeto. Cada mudança é uma única atualização com condição, porque o MongoDB da base não tem réplicas e por isso não tem transações entre documentos. O débito e a devolução são identificados pela execução, para se poderem repetir sem debitar nem devolver duas vezes. Uma devolução sem resposta fica pendente no registo e é repetida. Se os resultados não se conseguirem guardar em 3 tentativas, a execução falha e liberta o projeto (L24). Os campos estão em `F3-contratos.md`, secção 6.4.
 - **Alternativas.** Continuar a contar registos `Process`: rejeitada, não distingue falha de sucesso. Guardar o estado no projeto: rejeitada, cada edição reescreve o projeto.
 - **Boas consequências.** A quota fica certa, uma falha não esconde os outros resultados e um reinício não perde uma execução que já começou a processar.
 - **Más consequências.** Mais um documento a manter coerente com o projeto. A coleção cresce, porque as execuções antigas não são apagadas.
@@ -165,7 +165,7 @@ O slide 9, p. 6 refere também táticas de modificabilidade, segurança, testabi
 ### DA-03 — Junção em duas fases
 
 - **Contexto.** Cada vídeo tem os seus efeitos, mas a junção precisa de todos.
-- **Decisão.** Map-reduce: uma tarefa por vídeo com efeitos; quando todas terminam, uma só tarefa junta, trata o áudio final e converte. Essa tarefa acerta a resolução, os fps e o som, e lê um vídeo de cada vez, para a memória não crescer com o número de vídeos. Um vídeo sem efeitos passa diretamente à segunda fase. Se um vídeo falhar na segunda fase, a resposta diz qual (`imgId`), para o utilizador ver o nome.
+- **Decisão.** Map-reduce: uma tarefa por vídeo com efeitos ou áudio próprio; quando todas terminam, uma só tarefa junta, trata o áudio final e converte. Essa tarefa acerta a resolução, os fps e o som, e lê um vídeo de cada vez, para a memória não crescer com o número de vídeos. Um vídeo da lista sem efeitos nem áudio próprio passa diretamente à segunda fase. Se um vídeo falhar na segunda fase, a resposta diz qual (`imgId`), para o utilizador ver o nome.
 - **Alternativas.** Uma só tarefa para tudo: mais simples, mas não aproveita as réplicas e uma falha no fim repete tudo.
 - **Boas consequências.** Os efeitos correm em paralelo. O registo da execução já sabe quando todos terminaram.
 - **Más consequências.** Ficheiros intermédios e mais um estado para cancelar e recuperar.
@@ -179,7 +179,7 @@ O slide 9, p. 6 refere também táticas de modificabilidade, segurança, testabi
 - **Alternativas.** Comprimir normalmente em cada passo: gasta menos disco, mas perde qualidade em cada um.
 - **Boas consequências.** A qualidade não depende do número de passos.
 - **Más consequências.** Muito mais espaço temporário. Por isso os ficheiros produzidos são estimados pela duração, resolução e fps, e não pelo tamanho dos originais, que só conta para as suas cópias (L15).
-- **Limite.** As cadeias sem ferramentas F3 ficam como estão, mesmo as que têm legendas e recomprimem mais do que uma vez (REQ-F3-COM-030).
+- **Limite.** As cadeias sem ferramentas F3 ficam como estão, mesmo as que têm legendas e recomprimem mais do que uma vez (REQ-F3-COM-030). Em cadeias com ferramentas F3, as legendas são gravadas como os outros intermédios, com CRF 12, e o seu prazo passa de 30 min para o da tarefa (L14).
 - **Riscos.** R4, R6, R8 e R10.
 - **Requisitos.** REQ-F3-MERGE-026, REQ-F3-AUDIO-005 a REQ-F3-AUDIO-007, REQ-F3-AUDIO-024, REQ-F3-CONVERT-003, REQ-F3-CONVERT-008, REQ-F3-CONVERT-009, REQ-F3-CONVERT-017, REQ-F3-CONVERT-022, REQ-F3-CONVERT-023, REQ-F3-CONVERT-025, REQ-F3-CONVERT-027.
 
@@ -206,12 +206,14 @@ O slide 9, p. 6 refere também táticas de modificabilidade, segurança, testabi
 ### DA-07 — Cancelamento e tentativas pela pasta da execução
 
 - **Contexto.** Na base não há forma de avisar o worker. Enquanto processa, ele não lê mensagens. O RabbitMQ diz que uma tarefa foi reentregue, mas não quantas vezes.
-- **Decisão.** Cada execução tem uma pasta no volume `image_data`. O `projects` deixa lá um sinal de cancelamento. O worker procura-o antes de começar e pelo menos uma vez por segundo, e para o ffmpeg. Na mesma pasta fica o número de tentativas de cada tarefa (L12). Uma execução expirada deixa o mesmo sinal.
+- **Decisão.** Cada execução tem uma pasta no volume `image_data`. O `projects` deixa lá um sinal de cancelamento. O worker procura-o antes de começar e pelo menos uma vez por segundo, e para o ffmpeg, também o que grava as legendas. Na mesma pasta fica o número de tentativas de cada tarefa (L12). Uma execução expirada deixa o mesmo sinal. Todas as tarefas respondem, incluindo as descartadas na fila.
+- **Sinal de vida.** Uma linha de execução à parte escreve a hora num ficheiro do contentor, de 10 em 10 s. O health check do Docker dá o worker como parado quando o ficheiro tem mais de 30 s (a confirmar por medição). Funciona também enquanto o worker processa e não lê mensagens. Mostra que o processo está vivo, não que o ffmpeg avança: disso trata a expiração (L13). O `convert_tool` usa o mesmo mecanismo.
+- **Processo principal.** O `video_tool` passa a ter `init: true` no `docker-compose.yaml`, para o worker não ser o processo principal do contentor, que ignora um SIGKILL ou um SIGSTOP enviado de dentro. Se o worker morrer, o contentor termina e o Docker volta a arrancá-lo (a confirmar na implementação).
 - **Alternativas.** Uma fila de controlo para todos os workers: funciona em várias máquinas, mas exige outra ligação e outra tarefa a correr no worker.
 - **Boas consequências.** Sem filas novas. As tarefas canceladas ainda na fila são descartadas.
 - **Más consequências.** Depende do volume partilhado, tal como a base. O reconhecimento de voz das legendas só para entre frases, por isso aí o prazo de 5 s pode não se cumprir (a confirmar por medição).
-- **Riscos.** R9. A pasta só pode ser apagada depois de o worker responder. Se ele morreu, é apagada no arranque seguinte do `projects`.
-- **Requisitos.** REQ-F3-COM-012, REQ-F3-COM-026, REQ-F3-COM-027.
+- **Riscos.** R9. A pasta só pode ser apagada depois da última resposta. Se alguma não chegar, é apagada no arranque seguinte do `projects`. Uma tarefa que já não encontre a sua pasta é descartada.
+- **Requisitos.** REQ-F3-COM-012, REQ-F3-COM-026, REQ-F3-COM-027, REQ-F3-COM-050.
 
 ### DA-08 — Prazos da tarefa e da execução
 
@@ -236,7 +238,7 @@ O slide 9, p. 6 refere também táticas de modificabilidade, segurança, testabi
 ### DA-10 — Regras num só sítio e erros com código
 
 - **Contexto.** Na base, os erros são frases em inglês e o frontend compara o texto. As regras das ferramentas estão espalhadas.
-- **Decisão.** O `projects` valida combinações, limites e os valores das ferramentas F3 num só módulo, para o acrescentar, o reordenar, o aplicar um conjunto, a estimativa e a execução. As ferramentas da base não ganham validação nova: um recorte inválido só falha na execução. O servidor envia códigos e o frontend tem todos os textos em português num só ficheiro. A causa técnica fica no registo, em inglês. O `users` limpa os conjuntos antes de os guardar, incluindo o recorte e a velocidade definidos para um vídeo. Os conjuntos antigos não são alterados: é o `projects` que ignora essas ferramentas ao aplicar. Sabe que é um conjunto porque o pedido `reorder` o diz (`source: "preset"`).
+- **Decisão.** O `projects` valida combinações, limites e os valores das ferramentas F3 num só módulo, que também decide se um vídeo pode ser copiado (`allowCopy`) e calcula os totais e os ajustes da junção, para o acrescentar, o reordenar, o aplicar um conjunto, a estimativa e a execução. As ferramentas da base não ganham validação nova: um recorte inválido só falha na execução. O servidor envia códigos e o frontend tem todos os textos em português num só ficheiro. A causa técnica fica no registo, em inglês. O `users` limpa os conjuntos antes de os guardar, incluindo o recorte e a velocidade definidos para um vídeo. Os conjuntos antigos não são alterados: é o `projects` que ignora essas ferramentas ao aplicar. Sabe que é um conjunto porque o pedido `reorder` o diz (`source: "preset"`).
 - **Alternativas.** Validar só no frontend: rejeitada, um pedido direto passava. Enviar o texto já em português: rejeitada, espalha traduções por vários serviços.
 - **Boas consequências.** A mesma regra vale em todas as rotas. Os testes não dependem do texto.
 - **Más consequências.** O `AGENTS.md` pede mensagens em inglês; tem de ser atualizado para esta regra.
@@ -249,18 +251,18 @@ O slide 9, p. 6 refere também táticas de modificabilidade, segurança, testabi
 | --- | --- | --- |
 | `frontend` | Três ecrãs, confirmação com operações, progresso com a junção, fim da execução por evento, estado lido ao abrir a página, leitor de som, textos dos erros num só ficheiro | Edição atual, exportação em PDF, partilha |
 | `nginx` | `proxy_read_timeout` de 11 min em `/api-gateway/`, sempre acima do prazo do arranque (L22): quem mudar um muda o outro. A rota `/s3-console/` sai, porque dá os ficheiros sem pedir sessão | As outras rotas, incluindo `/s3/`, que exige endereço assinado. O limite de 1100 MB por pedido chega para o áudio |
-| `docker-compose.yaml` | Todos os portos publicados passam a `127.0.0.1`, exceto o 8080 do `nginx`. Limite de memória só no `video_tool`, por réplica (L23). Serviço e variáveis novos | Redes, volumes e os números dos portos |
+| `docker-compose.yaml` | Todos os portos publicados passam a `127.0.0.1`, exceto o 8080 do `nginx`. Limite de memória só no `video_tool`, por réplica (L23), que passa também a ter `init: true`. Health checks do `video_tool` e do `convert_tool`. Serviço e variáveis novos | Redes, volumes e os números dos portos |
 | `api_gateway` | Três rotas novas: carregar o áudio, estimativa e última execução. Ao eliminar um ficheiro ou uma ferramenta, passa a entregar o corpo da resposta (`removedTools`). Compara sempre a sessão com o utilizador do endereço e com o `owner` (401); só as rotas de um projeto concreto aceitam `share`, que o `projects` valida. `GET /share/:shareId/project` exige só sessão válida | O resto da autenticação e as outras rotas |
-| `ws_gateway` | Evento `process-finished`; etapa no progresso | Ligações e salas |
-| `projects` | Gestor de execuções, regras, carregamento do áudio, junção, nomes únicos, cópia para o leitor, resolução com a rotação, estimativa, consulta da última execução, sinal de atividade, tipo `audio` nos resultados, apagar o áudio e a pasta com o projeto | Limites no carregamento de imagens e vídeos, partilha, cadeia de imagens |
-| `users` | Débito e devolução sem repetições, com código de erro; limpeza dos conjuntos; código no limite de conjuntos | Contas, perfis, limite de 5 operações |
+| `ws_gateway` | Evento `process-finished`; etapa no progresso; o `process-error` deixa de sair nas execuções | Ligações e salas |
+| `projects` | Gestor de execuções, regras, carregamento do áudio, junção, nomes únicos, cópia para o leitor, resolução com a rotação, estimativa, consulta da última execução, sinal de atividade, tipo `audio` nos resultados, cópia das imagens sem ferramentas, confirmação do envio para a fila, cancelar sem versão, apagar o áudio e a pasta com o projeto | Limites no carregamento de imagens e vídeos, partilha, cadeia de imagens |
+| `users` | Débito e devolução sem repetições, com código de erro; limpeza dos conjuntos; código no limite de conjuntos; endereço certo para apagar os projetos de uma conta | Contas, perfis, limite de 5 operações |
 | `subscriptions` | Nada | Tudo |
 | `img_storage` | Aceita o espaço `audio` | Os espaços `src`, `out`, `preview` e `preview_cache` |
 | `rabbitmq` | `consumer_timeout` de 3 h e a fila `convert_queue` | Filas e exchange atuais |
-| `video_tool` | Módulos de juntar, áudio e conversão; cancelamento; tentativas; sinal de atividade; health check; réplicas; leitura do vídeo com a rotação | O resultado dos efeitos, legendas e fotogramas em vídeos sem rotação |
+| `video_tool` | Módulos de juntar, áudio e conversão; cancelamento; tentativas; sinal de atividade; health check; réplicas; leitura do vídeo com a rotação | O resultado dos efeitos, legendas e fotogramas em vídeos sem rotação e sem ferramentas F3 |
 | Ferramentas de imagem | Corrige-se o envio de erros em `Tools/utils/tool_msg.py`; todas têm de ser reconstruídas | O processamento de cada uma |
 | `watermark_tool_ms` | Nada: vem de uma imagem externa | Tudo |
-| `convert_tool` | Serviço novo | — |
+| `convert_tool` | Serviço novo, com o mesmo health check do `video_tool` | — |
 | MongoDB | Coleção `runs` | Coleções atuais |
 
 As execuções que estiverem a meio quando se instalar esta versão não têm registo e são ignoradas. Convém instalar sem execuções em curso.
@@ -268,6 +270,8 @@ As execuções que estiverem a meio quando se instalar esta versão não têm re
 **O que muda no comportamento da base.** Estas mudanças também se notam em projetos sem ferramentas F3. São exceções ao REQ-F3-COM-030, todas pedidas por um requisito:
 
 - falhas, cancelamentos e expirações devolvem as operações e deixam ver os outros resultados (REQ-F3-COM-008 a REQ-F3-COM-015, REQ-F3-COM-036 a REQ-F3-COM-039, REQ-F3-COM-042);
+- as falhas de uma execução deixam de aparecer uma a uma e chegam num só aviso, no fim (REQ-F3-COM-039);
+- cancelar deixa de exigir a versão do projeto, e arrancar uma execução deixa de a mudar (REQ-F3-COM-008, REQ-F3-COM-040, REQ-F3-COM-041);
 - uma segunda execução é rejeitada, e mudar o projeto cancela a que ainda não está a finalizar (REQ-F3-COM-021, REQ-F3-COM-040, REQ-F3-COM-041);
 - dois resultados com o mesmo nome passam a ter nomes diferentes (REQ-F3-COM-019);
 - a imagem de um vídeo com rotação sai correta (REQ-F3-COM-051);
@@ -277,6 +281,7 @@ As execuções que estiverem a meio quando se instalar esta versão não têm re
 - os portos dos serviços internos deixam de aceitar ligações de outras máquinas, e `/s3-console/` deixa de existir. No próprio computador, a consola continua em `http://localhost:9090` (REQ-F3-AUDIO-026);
 - aplicar um conjunto antigo com um recorte ou uma velocidade definidos para um vídeo ignora essas ferramentas, com aviso (REQ-F3-COM-034);
 - um pedido em nome de outra pessoa passa a dar 401 no `api_gateway`, com `owner` sem partilha ou com um `share` numa rota que não o valida, como as de `users` e a lista de projetos (REQ-F3-AUDIO-026). A partilha legítima não muda;
+- apagar uma conta passa a apagar os seus projetos, com as execuções, as pastas e o áudio. Hoje o `users` chama um endereço errado e os projetos ficam. Lido no código, não experimentado (REQ-F3-AUDIO-028);
 - a página de partilha passa a abrir para quem já fez login. Hoje mostra "Invalid or revoked link", porque o `api_gateway` recusa o pedido (REQ-F3-AUDIO-026).
 
 **Limitações conhecidas**
@@ -284,6 +289,8 @@ As execuções que estiverem a meio quando se instalar esta versão não têm re
 - Na base, apagar um projeto não apaga os originais nem os resultados do armazenamento. A fase 3 só apaga o que acrescenta: o áudio, a pasta da execução e os resultados que estiverem a ser guardados.
 - Duas junções ao mesmo tempo podem passar as duas a verificação do disco (L15). Se o disco acabar, a execução falha com INSUFFICIENT_STORAGE e devolve as operações.
 - Com muita fila, uma execução pode expirar à espera (L13).
+- Sem ferramentas F3, a gravação das legendas mantém o prazo de 30 min da base, embora a tarefa possa demorar até 3 h (REQ-F3-COM-046).
+- Se o `projects` estiver em baixo quando se apaga uma conta, a conta é apagada na mesma, como na base, e os projetos ficam.
 - Na base, as rotas de `/subscriptions` não verificam a sessão: quem souber o identificador de outra pessoa pode mudar-lhe a subscrição ou o cartão. Corrigir implica mudar também o `frontend`, que hoje não envia o token nesses pedidos. Lido no código, não experimentado.
 - Na base, o `users` aceita o perfil que vem no pedido: `POST /users/` aceita `type: "premium"` no registo, e `PUT /users/:user` aceita-o na própria conta. É por este segundo pedido que o ecrã passa a conta a Premium depois do pagamento. Lido no código, não experimentado.
 - Por isso, a quota diária das ferramentas F3 é tão fiável como o perfil guardado em `users`: quem mudar o perfil por estas vias fica sem limite.

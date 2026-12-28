@@ -13,12 +13,12 @@ P -> Q : converter clip.mp4
 Q -> W : tarefa
 alt H.264/AAC sem efeitos
   W -> W : copiar imagem e som para MOV
-else outros casos
+else não
   W -> W : comprimir uma vez para MOV
 end
 W -> W : verificar e criar a cópia MP4
 W --> P : clip.mov e cópia para o leitor
-P -> A : guardar os dois ficheiros
+P -> A : guardar os dois
 P --> F : fim da execução
 U -> F : abrir o resultado
 F -> A : pedir a cópia MP4

@@ -44,8 +44,9 @@ T3 <|-- J
 T3 <|-- G
 T3 <|-- C
 V "2..*" --o "0..1" J : < lista ordenada
-G "1" *-- "0..1" A : usa >
-PR "1" -- "*" X : é processado em >
+PR "1" *-- "*" A : contém >
+G "0..1" -- "0..1" A : usa >
+PR "1            " -- "*" X : é processado em >
 U "1" -- "*" X : inicia e paga >
 X "1" *-- "*" R : produz >
 X "1" *-- "*" L : regista >

@@ -1,5 +1,7 @@
 @startuml componentes
 !include estilo.iuml
+skinparam nodesep 70
+skinparam ranksep 60
 title Vista de componentes: existentes, alterados e novos
 skinparam componentStyle rectangle
 component "frontend\necrãs, erros em português" as F $ALTERADO
@@ -17,7 +19,7 @@ package "projects" $ALTERADO {
 queue "rabbitmq\nlimite de 3 h" as MQ $ALTERADO
 package "video_tool" $ALTERADO {
   component "Worker\nrecebe a tarefa e\nchama os módulos" as WK $ALTERADO
-  component "Efeitos, legendas,\nfotogramas" as EF $EXISTE
+  component "Efeitos, legendas,\nfotogramas" as EF $ALTERADO
   component "Juntar" as MG $NOVO
   component "Áudio" as AU $NOVO
   component "Conversão" as CV $NOVO
@@ -29,7 +31,7 @@ database "MongoDB\numa base de dados por serviço" as DB $EXISTE
 folder "image_data" as VOL $EXISTE
 F --> N
 N --> G
-N --> WS
+N -[norank]-> WS
 N --> S3
 G --> PR
 G --> US
@@ -54,7 +56,9 @@ MQ <--> CT : convert_queue /\nproject_queue
 WK --> VOL
 IT --> VOL
 CT --> VOL
-PR --> VOL
+PR -[norank]-> VOL
+RM --> VOL : cópias e sinal\nde cancelamento
+RM --> IS : resultados
 legend right
   |= Cor |= Significado |
   |<$EXISTE> | existe, sem alteração |

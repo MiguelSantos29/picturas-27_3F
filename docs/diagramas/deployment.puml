@@ -4,7 +4,7 @@ title Vista de deployment: uma máquina com Docker Compose
 node "Computador do utilizador" as PC {
   artifact "Browser" as B $EXISTE
 }
-node "Servidor (Docker Compose, projeto picturas)" as H {
+node "Servidor (Docker Compose, projeto picturas)                                                                                                              " as H {
   node "nginx :8080" as N $ALTERADO
   node "frontend" as F $ALTERADO
   node "api_gateway" as G $ALTERADO
@@ -48,9 +48,7 @@ U --> DU
 IS --> S3
 P <--> Q
 Q --> WS
-Q <--> W1
-Q <--> W2
-Q <--> W3
+Q <--> VW
 Q <--> IT
 Q <--> CT
 P --> V

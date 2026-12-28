@@ -7,43 +7,52 @@ espaço em disco e valores;
 if (Pedido válido?) then (não)
   :Mostrar o erro;
   stop
+else (sim)
 endif
 if (Outra execução em curso?) then (sim)
   :Rejeitar (PROJECT_BUSY);
   stop
+else (não)
 endif
 if (Operações disponíveis?) then (não)
   :Rejeitar (QUOTA_EXCEEDED);
   stop
+else (sim)
 endif
 :Debitar as operações;
 fork
   :Aplicar as ferramentas de imagem
-  a cada imagem;
+  a cada imagem, ou copiá-la
+  se nenhuma se lhe aplicar;
   if (Converter imagens?) then (sim)
     :Converter a imagem;
+  else (não)
   endif
 fork again
   :Aplicar os efeitos a cada vídeo
   (ao extrair o áudio, só recorte e velocidade);
   if (Áudio de cada vídeo?) then (sim)
     :Remover, substituir ou extrair;
+  else (não)
   endif
   if (Juntar?) then (sim)
     if (Todos os vídeos da lista prontos?) then (sim)
       :Juntar os vídeos pela ordem;
       if (Áudio do vídeo final?) then (sim)
         :Remover ou substituir;
+      else (não)
       endif
     else (não)
       :Marcar a junção como falhada;
     endif
+  else (não)
   endif
   if (Converter vídeos?) then (sim)
     :Converter cada vídeo
     resultante;
+  else (não)
   endif
-  :Verificar cada vídeo produzido;
+  :Verificar cada ficheiro produzido;
 end fork
 :Publicar os resultados prontos;
 :Devolver as operações do que falhou;

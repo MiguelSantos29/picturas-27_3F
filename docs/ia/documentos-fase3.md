@@ -531,6 +531,132 @@ Verificações finais
 Devolve um resumo curto por número e só dúvidas que impeçam de implementar.
 ````
 
+## Décimo terceiro prompt
+
+````markdown
+# Varredura geral aos documentos da fase 3: 4 iterações de 3 voltas, só leitura
+
+Procura erros, falhas, coisas incompletas, ambiguidades e contradições nos documentos da fase 3. Fazes 3 voltas completas e depois repetes esse conjunto mais 3 vezes, à procura do que escapou: 4 iterações, 12 leituras no total.
+
+Não corrijas nada: não alteres ficheiros do repositório, não faças commit nem push e não implementes código. Não uses rm. Vai anotando num ficheiro temporário novo, fora do repositório (/tmp/varredura-f3-2.md), com a iteração e a volta em que estás, para poderes continuar se fores interrompido. Não pares a meio para perguntar. Devolve tudo no fim.
+
+Antes de começar, corre git status e git log -1. Se houver alterações por guardar em docs/, diz-me e não comeces.
+
+## Âmbito
+- docs/UC-F3-01, 02 e 03, docs/REQ-F3-COM-comuns.md, docs/F3-modelos.md, F3-contratos.md, F3-arquitetura.md, F3-testes.md e docs/diagramas/ (.puml e .svg).
+- Para confirmar, só leitura: o enunciado em docs/, os slides em docs/Teo/, AGENTS.md, docker-compose.yaml e o código da base em main.
+- Fora do âmbito: docs/fase1/ e o ramo f3/01-execucoes.
+
+## Regras
+- Em cada volta lê os ficheiros por inteiro. Não uses só pesquisas nem o que te lembras da volta anterior.
+- Regista no ficheiro temporário cada ficheiro lido por inteiro em cada volta. No fim, mostra essa contagem. Se não fizeres alguma leitura, diz qual: não a contes como feita.
+- Cada problema precisa de prova: ficheiro, linha e a frase em causa. Numa contradição, cita os dois lados.
+- Antes de anotar, tenta provar que estás errado: procura se outro documento já responde. Se responder, não anotes.
+- Não inventes problemas para encher nem para justificar uma volta. "Nada novo nesta volta" é uma resposta válida, mas não é razão para parar mais cedo.
+- Os requisitos estão congelados em 139. Ideias novas não são erros: põe-nas à parte, em "Trabalho futuro".
+- As decisões já tomadas (DA, questões "Decidido", limitações conhecidas e trabalho futuro) não se rediscutem, exceto se causarem uma contradição ou forem impossíveis de cumprir.
+- Os valores "(a confirmar por medição)" não são erros.
+- Os 52 problemas da varredura anterior e as 6 correções seguintes já foram tratados. Só os voltes a apontar se a correção estiver errada, incompleta ou tiver criado uma contradição.
+
+## As 3 voltas de cada iteração
+
+### Volta 1: cada documento por si
+- Requisitos: vagos, com duas exigências numa só, impossíveis de testar, sem origem, prioridade ou justificação que faça sentido.
+- Casos de uso: passos em falta, exceções sem tratamento, fluxos alternativos que não voltam a lado nenhum.
+- Contratos: inputs sem validação ou sem erro, outputs por definir, exemplos JSON que não respeitam a própria ficha.
+- Diagramas: vê cada SVG em imagem. Texto cortado, setas erradas, UML mal usada.
+- Português, termos fora do glossário e tabelas mal formatadas.
+
+### Volta 2: os documentos uns contra os outros e contra a base
+- Segue cada um dos 139 requisitos: caso de uso, regra, contrato, componente, decisão, teste e resultado esperado. Todos têm de dizer o mesmo.
+- Compara limites, unidades, códigos de erro, estados HTTP, textos, contas de quota, estados e nomes em todos os sítios onde aparecem. Refaz as contas.
+- Compara os diagramas com o texto e com as tabelas de estados e de mensagens.
+- Confirma no código cada afirmação sobre "a base" ou "hoje". Segue cada pedido HTTP novo ou alterado desde o api_gateway até ao serviço.
+- Confirma se tudo o que o enunciado pede está coberto e indica onde.
+
+### Volta 3: tentar partir o que está escrito
+Segue cenários passo a passo nos documentos e anota onde a resposta falta, é dupla ou não é possível:
+- as três ferramentas juntas com efeitos, recorte, velocidade, legendas e imagens no mesmo projeto;
+- vídeos sem som, com várias faixas, com rotação, com dimensões ímpares, com fps variáveis, com durações e formatos diferentes, e o mesmo nome repetido;
+- falha, cancelamento, expiração e reinício em cada estado, e dois acontecimentos ao mesmo tempo;
+- passagem da meia-noite UTC a meio de uma execução, quota no limite e mudança de perfil;
+- projeto partilhado: quem paga, quem vê o aviso, quem pode cancelar e o que acontece se perder o acesso;
+- conjuntos de ferramentas antigos, partilhados e aplicados a projetos diferentes, e vídeos ou áudio eliminados a meio;
+- vários workers, disco cheio e fila longa;
+- cada teste: é mesmo possível executá-lo com os dados, o perfil e os limites indicados? Falharia se o requisito não fosse cumprido?
+
+## As 4 iterações
+Cada iteração faz as 3 voltas completas, com uma forma de ler diferente, para não falhar sempre no mesmo sítio:
+- Iteração 1: ordem normal, do início ao fim, com atenção ao que mudou desde 8d73f12.
+- Iteração 2: ordem inversa. Começa pelos testes e recua até aos requisitos e aos casos de uso. Dentro de cada ficheiro, começa pela última secção.
+- Iteração 3: como quem vai programar só com estes documentos. Para cada ferramenta e cada serviço, anota tudo o que terias de adivinhar ou perguntar.
+- Iteração 4: como o professor na defesa. Escolhe os pontos mais fracos, faz a pergunta difícil e vê se os documentos respondem.
+
+A partir da iteração 2:
+- Começa por listar as secções e os requisitos que tiveram menos atenção até aí, e dá-lhes prioridade.
+- Na volta 3, inventa cenários novos em vez de repetir os anteriores.
+- Só no fim da iteração comparas com a lista já anotada. Acrescenta apenas o que é novo e corrige o que estava mal anotado.
+
+No fim da iteração 4, revê a lista toda: confirma cada citação e cada linha, junta repetidos e retira falsos alarmes.
+
+## O que devolver no fim, na conversa
+1. Resumo: quantos problemas por gravidade, quantos novos em cada iteração e quantas leituras completas fizeste de cada ficheiro.
+2. Tabela com: número, iteração.volta (por exemplo 3.2), gravidade, tipo (erro, contradição, incompleto, ambíguo, forma), ficheiro e linha, problema com a citação, correção proposta.
+   - Crítica: contradição ou falha que levaria a implementar mal.
+   - Média: falta informação ou há duas leituras possíveis.
+   - Baixa: forma, português ou apresentação.
+3. Correções anteriores (as 52 e as 6) que ficaram erradas ou incompletas.
+4. Cobertura do enunciado: cada exigência e onde está respondida, ou "em falta".
+5. Falsos alarmes que investigaste e afastaste, uma linha cada.
+6. Trabalho futuro, no máximo 5 linhas.
+7. Todas as dúvidas para mim numa só lista numerada, com a tua sugestão.
+8. O que não conseguiste verificar e porquê.
+Mostra tudo na resposta, sem me mandares abrir o ficheiro temporário. No fim, corre git status e confirma que não mudou nada no repositório.
+
+
+
+
+Atualização: a versão a rever é o commit fd93b6b. Além das 52 e das 6 correções, já foram tratadas mais 28, as regras de sessão do api_gateway, os portos e a consola do armazenamento. Valem as mesmas regras: só voltes a apontá-las se estiverem erradas, incompletas ou em contradição.
+Escreve em /tmp/varredura-f3-3.md, para não misturar com a anterior.
+Na iteração 1, dá atenção ao que mudou desde 02aebad.
+As 12 leituras são mesmo para fazer: abre os ficheiros em cada volta. Se não as fizeres, diz logo no início da resposta.
+Separa no resumo o que impede de implementar do que é só melhoria.
+````
+
+A IA entregou 41 problemas. Leu os 8 documentos por inteiro 12 vezes, mas os diagramas em imagem só 4, e disse-o na resposta.
+
+## Décimo quarto prompt
+
+````markdown
+Aplica as 41 correções da varredura aos documentos da fase 3, a partir de fd93b6b. Só docs/, sem código, sem configuração e sem push. Continuam a ser 139 requisitos: liga cada caso novo a um requisito e a um teste que já existam. Usa a tua correção proposta, com estas decisões:
+
+Dúvidas
+1. Sim, cópia igual e sem gastar quota, mas só numa execução com pelo menos uma ferramenta F3. Sem ferramentas F3, fica como na base (REQ-F3-COM-030).
+2. Sim. Nova transição A finalizar → Falhada: 3 tentativas de guardar; depois apaga o que foi guardado, devolve tudo, mantém os resultados anteriores e liberta o projeto. Usa um código que já exista. Se o projeto tiver sido apagado entretanto, vale a RC6.
+3. Sim: Concluída com falhas substitui os anteriores; Falhada e Cancelada mantêm-nos.
+4. Sim: aceitar, ignorar e contar 0. O anónimo continua a não poder guardar a parte video. Se nenhuma ferramenta tiver nada para fazer no projeto, a execução é recusada, como a base já faz.
+5. Corrigir. Atenção: users/routes/users.js chama https://projects:10002/projects/<id>, mas o serviço está em https://projects:9001/<id>, como em apiGateway/routes/projects.js. Estão errados o porto e o caminho. Ao apagar a conta, cada projeto segue as regras de apagar um projeto: execução, pasta e áudio. Liga ao REQ-F3-AUDIO-028.
+6. Sim: 0,1 s mais 1 fotograma por vídeo da lista. A tabela de saída, o REQ-F3-MERGE-013, o REQ-F3-MERGE-022 e os testes dizem todos o mesmo.
+
+Esclarecimentos
+- N.º 1: campo output.allowCopy, verdadeiro ou falso, decidido pelo projects. O worker só copia se for verdadeiro e se nada tiver alterado essa faixa. Ao extrair, o format é m4a.
+- N.º 3 e 4: acerta T5, T6, T7, T9, T10, T14 e T15, a tabela e o diagrama. "Resultado pronto" é um ficheiro que o utilizador vai receber. Entra no glossário.
+- N.º 5 e 22: a versão compara-se uma só vez, antes do débito. Em conflito, o pedido recebe o 409 da base e não fica nenhuma execução registada. A linha sai da tabela do L22 e o caso do TST-COM-11 passa a verificar isto. Depois dessa comparação, um ficheiro novo entra só na execução seguinte e mudar ferramentas é sempre T4.
+- N.º 6: cancelar deixa de exigir X-Project-Version. Entra em "O que muda no comportamento da base".
+- N.º 8: numa execução deixa de sair process-error. process-update continua só para o progresso das imagens e não indica o fim. O fim é sempre process-finished.
+- N.º 9: users sem resposta no débito dá 503 com PROCESSING_INTERRUPTED e envia a devolução, que fecha a execução. Uma devolução que falha fica pendente no registo e é repetida com o mesmo runId, também no arranque do projects.
+- N.º 14: todas as tarefas respondem, incluindo as descartadas na fila. A pasta sai com a última resposta ou no arranque seguinte.
+- N.º 16: o sinal vem de uma linha de execução à parte. Mostra que o processo está vivo, não que o ffmpeg avança: isso continua a ser do L13. O convert_tool usa o mesmo mecanismo.
+- N.º 21: prazo novo, CRF 12 e paragem só em cadeias com ferramentas F3 ou no cancelamento. Sem ferramentas F3, as legendas dão o mesmo resultado da base.
+- N.º 31: o processo principal de um contentor ignora um SIGKILL ou SIGSTOP enviado de dentro. O video_tool passa a ter init: true no compose, para o worker não ser o processo principal. Os TST-COM-27 e TST-COM-50 atuam sobre o processo do worker. Marca como "a confirmar na implementação".
+
+No fim
+- Reabre e lê por inteiro cada ficheiro alterado e percorre a tabela de estados com estes casos: V1 pronto e V2 falhado, os dois na lista; junção pronta antes das imagens; falha ao guardar; expiração em cada estado; ficheiro novo no arranque; cancelar no arranque.
+- Refaz as contas afetadas, gera os SVG alterados e vê-os em imagem.
+- Corre a tua verificação dos documentos, atualiza o registo de IA e faz um só commit local em main.
+- Não faças outra varredura. Devolve um resumo curto por número e só dúvidas que impeçam de implementar.
+````
+
 ## O que foi feito
 
 | Ficheiro | Resumo |
@@ -575,5 +701,12 @@ Devolve um resumo curto por número e só dúvidas que impeçam de implementar.
 | A primeira fórmula do disco deixava de fora as cópias dos originais, os vídeos retirados e a cópia do MOV | Contam na fórmula; exemplos e TST-MERGE-26 refeitos (L15) |
 | A IA disse que `GET /users/validate/:user` não verificava a sessão | Verifica, no `users`. Só `GET /users/:user` fica como limitação da base |
 | Um conjunto antigo podia trazer o recorte de um vídeo de outro projeto | É ignorado ao aplicar, com aviso (RC3) |
+| 41 problemas encontrados na terceira varredura (décimo terceiro prompt) | Corrigidos em todos os documentos onde aparecem, sem requisitos novos |
+| Nada dizia o que acontece quando os resultados não se conseguem guardar | Transição T18: 3 tentativas, depois Falhada, com tudo devolvido (L24) |
+| Com um vídeo da lista pronto e outro falhado, a tabela de estados não dizia onde a execução acabava | "Resultado pronto" definido no glossário; T5 a T7, T9, T10, T14 e T15 reescritas |
+| Alterar o projeto durante o arranque dava um conflito de versão em vez de cancelar | A versão compara-se uma só vez, antes do débito, e o arranque deixa de a subir |
+| Apagar uma conta não apagava os projetos, porque o `users` chama um endereço errado | Endereço certo, com as regras de apagar um projeto (REQ-F3-AUDIO-028) |
+| Os testes que param o worker atuavam sobre o processo principal do contentor, que ignora esses sinais enviados de dentro | `init: true` no `video_tool`, a confirmar na implementação |
+| O REQ-F3-COM-050 estava ligado à DA-01, mas o mecanismo está na DA-07 | Ligado à DA-07 na arquitetura e na matriz |
 
 A verificação final foi feita com um script temporário, fora do repositório. As dúvidas da primeira volta foram decididas no segundo prompt.
