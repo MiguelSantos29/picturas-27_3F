@@ -26,6 +26,10 @@ const usersURL = "https://users:10001/";
 // URL interna do microserviço de projects
 const projects_ms = "https://projects:9001/";
 
+// It goes into the address of the projects service; same rule as the api_gateway
+router.param("user", (req, res, next, id) =>
+  /^[\w-]+$/.test(id) ? next() : res.status(400).jsonp("Invalid identifier"));
+
 const max_free_daily_op = Number(process.env.FREE_DAILY_OP || 5);
 
 function removeSensitiveInfo(user) {

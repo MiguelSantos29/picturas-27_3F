@@ -3,6 +3,7 @@ var router = express.Router();
 
 const axios = require("axios");
 
+const auth = require("../auth/auth");
 const https = require("https");
 const fs = require("fs");
 
@@ -17,6 +18,8 @@ const httpsAgent = new https.Agent({
 
 const subscriptionsURL = "https://subscriptions:11001/";
 const usersURL = "https://users:10001/";
+
+router.param("user", auth.checkId);
 
 /*
 Subscription structure
@@ -114,6 +117,7 @@ router.get("/:user/card", function (req, res, next) {
 **/
 
 router.post("/", async function (req, res, next) {
+    if (!auth.isId(req.body?.subscription?.user_id)) return res.status(400).jsonp("Invalid identifier");
     try {
       // Step 1: Create the subscription
       const subscriptionResponse = await axios.post(subscriptionsURL, req.body, {

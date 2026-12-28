@@ -30,17 +30,18 @@ test.before(async () => {
   app.use(express.json());
   app.use('/projects', require('../routes/projects'));
   app.use('/users', require('../routes/users'));
+  app.use('/subscriptions', require('../routes/subscriptions'));
   server = http.createServer(app);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   base = `http://127.0.0.1:${server.address().port}`;
 });
 test.after(() => server.close());
 
-async function call(method, path, session) {
+async function call(method, path, session, body = {}) {
   forwarded = [];
   const headers = { 'Content-Type': 'application/json' };
   if (session) headers.Authorization = `Bearer ${session}`;
-  const response = await fetch(base + path, { method, headers, body: ['GET', 'DELETE'].includes(method) ? undefined : '{}' });
+  const response = await fetch(base + path, { method, headers, body: ['GET', 'DELETE'].includes(method) ? undefined : JSON.stringify(body) });
   await response.arrayBuffer();
   return response.status;
 }
@@ -83,6 +84,56 @@ test('TST-AUDIO-26: an identifier cannot climb to another project of the interna
   ]) {
     assert.equal(await call('GET', path, token(B)), 400);
     assert.deepEqual(forwarded, []);
+  }
+});
+
+// With `share` the session does not have to be the owner's, so `owner` itself must be
+// an identifier: "A?x=" would turn GET /A/P into GET /A, which ignores the share
+const badOwners = {
+  '?': `${A}%3Fx%3D`, '#': `${A}%23`, '/': `${A}%2F${PROJECT}%2Fimgs%3F`, '..': `..%2F${A}`, 'only ..': '..',
+  'encoded twice': `${A}%253F`, empty: '',
+};
+for (const [name, owner] of Object.entries(badOwners)) {
+  test(`TST-AUDIO-26: owner with ${name} and a share gets 400, reading and writing`, async () => {
+    for (const [method, path] of [
+      ['GET', ''], ['DELETE', ''], ['PUT', ''], ['GET', '/process/run'], ['POST', '/process'], ['POST', '/tool'],
+      ['DELETE', '/process'], ['DELETE', `/img/${PROJECT}`], ['POST', '/presence'], ['POST', '/dirty'],
+    ]) {
+      assert.equal(await call(method, `/projects/${B}/${PROJECT}${path}?share=x&owner=${owner}`, token(B)), 400, `${method} ${path}`);
+      assert.deepEqual(forwarded, []);
+    }
+  });
+}
+
+test('TST-AUDIO-26: owner twice, as a list or as an object gets 400', async () => {
+  for (const owner of [`owner=${A}&owner=${B}`, `owner[]=${A}`, `owner[x]=${A}`]) {
+    for (const method of ['GET', 'DELETE']) {
+      assert.equal(await call(method, `/projects/${B}/${PROJECT}?share=x&${owner}`, token(B)), 400, owner);
+      assert.deepEqual(forwarded, []);
+    }
+  }
+});
+
+test('TST-AUDIO-26: the other values pasted into internal addresses are identifiers too', async () => {
+  for (const id of [`${A}%3Fx`, `${A}%23`, `..%2F${A}`, `${A}%2Fcancel`]) {
+    for (const [method, path] of [['GET', ''], ['GET', '/card'], ['PUT', ''], ['PUT', '/cancel'], ['PUT', '/card']]) {
+      assert.equal(await call(method, `/subscriptions/${id}${path}`, token(A)), 400, `${method} ${id}${path}`);
+      assert.deepEqual(forwarded, []);
+    }
+  }
+  for (const user_id of [`${A}?x`, `../${A}`, `${A}#`, { $ne: 1 }, [A], undefined]) {
+    assert.equal(await call('POST', '/subscriptions', token(A), { subscription: { user_id } }), 400);
+    assert.deepEqual(forwarded, []);
+  }
+  assert.equal(await call('POST', '/subscriptions', token(A)), 400);
+  // fetch would clean this address before sending it
+  const dots = await new Promise((resolve) => {
+    http.request(`${base}/users/x/login`, { method: 'POST', path: '/users/%2e%2e/login' }, (r) => resolve(r.statusCode)).end();
+  });
+  assert.equal(dots, 400);
+  for (const email of ['%2e%2e%2f', '..%2F', '.%2E%2F..']) {
+    await call('POST', `/users/${email}/login`);
+    for (const { url } of forwarded) assert.match(new URL(url).pathname, /^\/[^/]+\/login$/);
   }
 });
 

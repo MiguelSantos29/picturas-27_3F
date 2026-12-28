@@ -92,6 +92,8 @@ router.post("/", function (req, res, next) {
  * @returns An object with { "user": User structure, "jwt": JWT structure }
  */
 router.post("/:email/login", function (req, res, next) {
+  // Encoding does not change "." and "..", which would climb in the address
+  if (/^\.+$/.test(req.params.email)) return res.status(400).jsonp("Invalid email");
   axios
     // encoded: a crafted "email" must not reach the internal quota requests
     .post(usersURL + `${encodeURIComponent(req.params.email)}/login`, req.body, {

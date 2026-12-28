@@ -1,5 +1,15 @@
 const jwt = require("jsonwebtoken");
 
+// Whatever a request pastes into an internal address (path, `owner`, body) must be an
+// identifier: "../", "/", "?" or "#" would reach another route of the internal service.
+const isId = (value) => typeof value === "string" && /^[\w-]+$/.test(value);
+module.exports.isId = isId;
+
+const refuseId = (res) => res.status(400).jsonp("Invalid identifier");
+
+// For router.param
+module.exports.checkId = (req, res, next, id) => (isId(id) ? next() : refuseId(res));
+
 // Verifies the session token. Answers 401 itself and returns null when it is not valid.
 function verifySession(req, res) {
   const auth = req.headers["authorization"];
@@ -47,14 +57,10 @@ module.exports.checkToken = (req, res, next) => {
 // Routes of one project that forward `share` to the projects service, which checks
 // the link, its owner and its permission. Without `share`, same rule as checkToken.
 module.exports.checkProjectAccess = (req, res, next) => {
-  const share = req.query?.share;
+  const { share, owner } = req.query ?? {};
   if (typeof share === "string" && share !== "")
-    return module.exports.checkSession(req, res, next);
+    return module.exports.checkSession(req, res, () =>
+      owner === undefined || isId(owner) ? next() : refuseId(res));
 
   return module.exports.checkToken(req, res, next);
 };
-
-// Identifiers are pasted into internal addresses. One with an encoded "../" would
-// reach another user's project after the session was compared (use with router.param).
-module.exports.checkId = (req, res, next, id) =>
-  /^[\w-]+$/.test(id) ? next() : res.status(400).jsonp("Invalid identifier");

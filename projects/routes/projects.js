@@ -84,6 +84,10 @@ const httpsAgent = new https.Agent({
 const users_ms = "https://users:10001/";
 
 const enforcePresenceLimit = require("../middleware/enforcePresenceLimit");
+const { checkId, checkCaller } = require("../middleware/checkIds");
+
+router.use(checkCaller);
+for (const name of ["user", "owner", "project", "img", "tool", "shareId"]) router.param(name, checkId);
 
 const advanced_tools = [
   "cut_ai",
