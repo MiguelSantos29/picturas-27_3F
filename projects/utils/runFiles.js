@@ -11,6 +11,8 @@ const inputUri = (run, file) => `${runFolder(run)}/src/${file.imgId}/${file.name
 // Each step of an image writes its own file: a repeated step gives the same result
 const outputUri = (run, file, step, name) => `${runFolder(run)}/out/${file.imgId}/${step}/${name}`;
 
+const finalUri = (run) => `${runFolder(run)}/out/final/${run.final.name}`;
+
 function makeParent(uri) {
   fs.mkdirSync(path.dirname(resolve(uri)), { recursive: true });
   return uri;
@@ -28,4 +30,12 @@ function isFilled(uri) {
 
 const remove = (run) => fs.rmSync(resolve(runFolder(run)), { recursive: true, force: true });
 
-module.exports = { resolve, inputUri, outputUri, makeParent, signalCancel, isFilled, remove };
+// Free space of the shared volume, in bytes
+async function freeBytes() {
+  const folder = resolve("./images");
+  fs.mkdirSync(folder, { recursive: true });
+  const { bavail, bsize } = await fs.promises.statfs(folder);
+  return bavail * bsize;
+}
+
+module.exports = { resolve, inputUri, outputUri, finalUri, freeBytes, makeParent, signalCancel, isFilled, remove };

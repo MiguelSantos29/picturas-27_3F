@@ -50,6 +50,10 @@ stub('../../utils/imageStorage', {
 });
 stub('../../utils/presence', { ensureEditorSlot: async () => ({ ok: true }), releaseEditorSlot: async () => {} });
 
+// Room for any run, unless a test says otherwise
+const runFiles = require('../../utils/runFiles');
+runFiles.freeBytes = async () => world.free ?? Infinity;
+
 // Same manager, without the pause between two attempts to save
 const runManager = require('../../utils/runManager');
 const { createRunManager } = runManager;
@@ -202,9 +206,10 @@ async function createWorld({ files, tools = [], users = { ana: 'free' }, left = 
     deleteAccount: () => fetch(`http://127.0.0.1:${server.address().port}/${ownerId}`, { method: 'DELETE' }),
     lastRun: async (options) => (await w.request('GET', '/process/run', options)).body,
 
-    // Last task sent for a file
-    task: (name) => w.sent.findLast(({ parameters }) => path.basename(path.dirname(parameters.inputImageURI ?? parameters.input)) === String(w.id(name))
-      || path.basename(parameters.inputImageURI ?? parameters.input) === name),
+    // Last task sent for a file; `final` is the merge
+    task: (name) => w.sent.findLast(({ parameters }) => (parameters.mode === 'merge') === (name === 'final') && (name === 'final'
+      || path.basename(path.dirname(parameters.inputImageURI ?? parameters.input)) === String(w.id(name))
+      || path.basename(parameters.inputImageURI ?? parameters.input) === name)),
     ids: Object.fromEntries(created.imgs.map((img) => [path.basename(img.og_uri), String(img._id)])),
     id: (name) => w.ids[name],
     outputOf: ({ parameters }) => parameters.output?.uri ?? parameters.outputImageURI,
@@ -224,6 +229,11 @@ async function createWorld({ files, tools = [], users = { ana: 'free' }, left = 
     fail: (name, code, message = 'cause', task) => w.reply(name, { status: 'error', error: { code, message } }, task),
     deliver: (content) => deliver({ content: Buffer.from(JSON.stringify(content)) }),
 
+    // Names of the stored results, as they are shown
+    shown: async () => {
+      const { committedToken } = await w.project();
+      return service.results.getAllByToken(ownerId, projectId, committedToken);
+    },
     results: async () => {
       const { committedToken } = await w.project();
       const list = await service.results.getAllByToken(ownerId, projectId, committedToken);

@@ -154,6 +154,9 @@ services:
       RUN_IMAGE_TIMEOUT_MIN: ${RUN_IMAGE_TIMEOUT_MIN:-30}
       RUN_SAVE_ATTEMPTS: ${RUN_SAVE_ATTEMPTS:-3}
       RUN_SAVE_TIMEOUT_MIN: ${RUN_SAVE_TIMEOUT_MIN:-10}
+      # Free space a merge needs before it starts (docs/F3-contratos.md, L15)
+      MERGE_DISK_BITS_PER_PIXEL: ${MERGE_DISK_BITS_PER_PIXEL:-1}
+      MERGE_DISK_MARGIN_MB: ${MERGE_DISK_MARGIN_MB:-100}
     networks:
       - elk
     volumes:

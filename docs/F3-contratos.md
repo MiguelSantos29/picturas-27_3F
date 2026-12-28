@@ -769,7 +769,7 @@ Um documento por execução, no MongoDB do `projects` (DA-02). Os nomes são pro
 | `status`, `open` | O estado (secção 6.1). `open` é verdadeiro até ao estado final |
 | `tools` | Cópia das ferramentas no momento do pedido |
 | `files` | Por ficheiro: `imgId`, `name`, `inList`, `jobId` (`null` se não precisar de tarefa), operações debitadas, se está pronto, falhou ou falta, e o código do erro |
-| `final` | O mesmo para o vídeo final; `null` sem juntar |
+| `final` | O mesmo para o vídeo final, com a ordem da lista (`order`), o vídeo culpado se a junção falhar (`imgId`) e se a tarefa já chegou à fila (`sent`); `null` sem juntar. Se o serviço parar antes de a enviar, volta a enviá-la, com o mesmo `jobId` |
 | `charged`, `chargeDay`, `refunded`, `refundPending` | Operações debitadas, dia do débito, operações devolvidas, e se a devolução ainda está por confirmar |
 | `token` | Liga a execução aos seus resultados. É o número da execução no projeto (`activeToken`), que a base já usava. Só é atribuído depois de o pedido ser aceite: um pedido recusado, por PROJECT_BUSY ou por versão, não muda nada no projeto |
 | `chargedAdvancedTools` | Quantas ferramentas de IA ficam pagas com esta execução. Só passa para o projeto se ela não for cancelada nem falhar no arranque ou ao guardar |

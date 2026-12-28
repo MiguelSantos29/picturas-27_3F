@@ -1,7 +1,6 @@
 const mongoose = require("mongoose");
 
-// One document per run (docs/F3-contratos.md, section 6.4). `merging` belongs to
-// the merge tool, which is not implemented yet: nothing enters it for now.
+// One document per run (docs/F3-contratos.md, section 6.4)
 const RUN_STATUSES = [
   "starting", "processing", "merging", "finalizing",
   "completed", "completed_with_failures", "failed", "cancelled",
@@ -24,6 +23,21 @@ const fileSchema = new mongoose.Schema({
   outputs: { type: Array, default: [] },       // produced files: { type, imageURI, frames }
 }, { _id: false });
 
+// The final video of a merge, which is one more task
+const finalSchema = new mongoose.Schema({
+  name: { type: String, required: true },
+  order: { type: [String], required: true },   // the merge list
+  ops: { type: Number, required: true },
+  state: { type: String, enum: ["missing", "ready", "failed"], default: "missing" },
+  code: { type: String, default: null },
+  imgId: { type: String, default: null },      // the video that made it fail, if known
+  jobId: { type: String, default: null },
+  sent: { type: Boolean, default: false },     // false after a restart: it is sent again
+  waiting: { type: Boolean, default: false },
+  percent: { type: Number, default: 0 },
+  outputs: { type: Array, default: [] },
+}, { _id: false });
+
 const runSchema = new mongoose.Schema({
   projectId: { type: mongoose.Schema.Types.ObjectId, required: true },
   ownerId: { type: mongoose.Schema.Types.ObjectId, required: true },
@@ -33,7 +47,7 @@ const runSchema = new mongoose.Schema({
   token: { type: Number, default: null },      // links the run to its results; null until the request is accepted
   tools: { type: Array, default: [] },
   files: { type: [fileSchema], default: [] },
-  final: { type: mongoose.Schema.Types.Mixed, default: null },
+  final: { type: finalSchema, default: null }, // null without a merge
   needed: { type: Number, required: true },    // operations asked for
   charged: { type: Number, default: null },    // null until the users service answers
   chargeDay: { type: String, default: null },
@@ -56,5 +70,6 @@ const runSchema = new mongoose.Schema({
 runSchema.index({ projectId: 1 }, { unique: true, partialFilterExpression: { open: true }, name: "one_open_run" });
 runSchema.index({ projectId: 1, startedAt: -1 });
 runSchema.index({ "files.jobId": 1 });
+runSchema.index({ "final.jobId": 1 }, { sparse: true });
 
 module.exports = mongoose.model("run", runSchema);

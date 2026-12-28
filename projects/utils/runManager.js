@@ -7,6 +7,7 @@ const { isVideoMedia, imageTools, videoPipeline, videoOutputName } = require("./
 const { dispatchProcessBatch } = require("./processBatch");
 const { RunError, START_STATUS, isDiskFull, toolErrorCode } = require("./runErrors");
 const { uniqueNames } = require("./uniqueNames");
+const { hasF3 } = require("./toolRules");
 
 const MINUTE = 60 * 1000;
 const CANCELLABLE = ["starting", "processing", "merging"];
@@ -45,6 +46,7 @@ function createRunManager({
 }) {
   const starting = new Map(); // runId -> AbortController of the request being started
   const saving = new Set();   // runs being saved by this process
+  const merging = new Set();  // runs whose merge is being sent
   const pending = new Set();  // work that no request or message waits for
 
   function background(promise) {
@@ -76,9 +78,20 @@ function createRunManager({
   // With the last answer. Read again: another change may have come in between.
   async function removeFolder({ _id }) {
     const run = await runs.get(_id);
-    if (!run || run.open || !run.hasFolder || run.files.some((file) => file.waiting)) return;
+    if (!run || run.open || !run.hasFolder || run.final?.waiting || run.files.some((file) => file.waiting)) return;
     files.remove(run);
     await runs.set(run._id, { hasFolder: false });
+  }
+
+  const listed = (run) => run.files.filter((file) => file.inList);
+  const noFinalVideo = (run) => Boolean(run.final) && run.final.state !== "ready";
+
+  // Operations of what did not get a result. A failed image keeps its charge: repeating
+  // an AI tool is free (RC8). Without the final video, everything that was only for it
+  // comes back, even from the videos that were ready.
+  function lostOps(run) {
+    const lost = run.files.filter((f) => f.mediaType === "video" && (f.state === "failed" || (f.inList && noFinalVideo(run))));
+    return lost.reduce((sum, f) => sum + f.ops, 0) + (noFinalVideo(run) ? run.final.ops : 0);
   }
 
   // Moves the run to a final state. Null if someone else did it first.
@@ -86,11 +99,8 @@ function createRunManager({
     for (;;) {
       const run = await runs.get(runId);
       if (!run || !from.includes(run.status)) return null;
-      // A failed image keeps its charge: repeating an AI tool is free (RC8). While
-      // the charge is on its way nobody knows if it was made, so all is asked back.
-      const lost = refundAll
-        ? run.needed
-        : run.files.filter((f) => f.state === "failed" && f.mediaType === "video").reduce((sum, f) => sum + f.ops, 0);
+      // While the charge is on its way nobody knows if it was made: all is asked back
+      const lost = refundAll ? run.needed : lostOps(run);
       const refundOps = run.charged === null ? run.needed : Math.min(lost, run.charged);
       const change = {
         status, error, open: false, endedAt: now(), stage: null,
@@ -114,6 +124,10 @@ function createRunManager({
     const failed = run.status === "cancelled" ? [] : run.files
       .filter((file) => file.state === "failed")
       .map((file) => ({ imgId: String(file.imgId), name: file.name, code: file.code }));
+    if (run.status !== "cancelled" && run.final?.state === "failed") {
+      const { imgId, code } = run.final;
+      failed.push({ imgId, name: run.files.find((file) => String(file.imgId) === imgId)?.name ?? null, code });
+    }
     if (run.error) failed.unshift({ imgId: null, name: null, code: run.error });
     return {
       projectId: String(run.projectId), runId: String(run._id),
@@ -137,7 +151,11 @@ function createRunManager({
 
   // ------------------------------------------------------------------- saving
 
-  const readyFiles = (run) => run.files.filter((file) => file.state === "ready");
+  // What becomes a result, the final video first. The videos of the list are only part of it.
+  function readyFiles(run) {
+    const ready = run.files.filter((file) => file.state === "ready" && !file.inList);
+    return run.final?.state === "ready" ? [run.final, ...ready] : ready;
+  }
 
   async function save(run, signal) {
     await storage.discardResults(run); // left by an earlier attempt
@@ -146,7 +164,7 @@ function createRunManager({
     const names = uniqueNames(outputs.map(({ file, output }) => path.basename(output.type === "frames" ? String(file.imgId) : output.imageURI)));
     for (const [i, { file, output }] of outputs.entries()) {
       signal.throwIfAborted();
-      await storage.saveResult(run, file, output, names[i], signal);
+      await storage.saveResult(run, file === run.final ? null : file, output, names[i], signal);
     }
     signal.throwIfAborted();
     // From here the new results replace the previous ones, in one update
@@ -176,7 +194,7 @@ function createRunManager({
       // If the project was deleted meanwhile, the run ends normally, without results
       const failed = !saved && (await projects.exists(run.ownerId, run.projectId));
       if (!failed) await settleAdvancedTools(run._id);
-      const partial = run.files.some((file) => file.state === "failed");
+      const partial = noFinalVideo(run) || run.files.some((file) => file.state === "failed");
       const closed = failed
         ? await close(run._id, ["finalizing"], "failed", { refundAll: true, error: "PROCESSING_INTERRUPTED" })
         : await close(run._id, ["finalizing"], partial ? "completed_with_failures" : "completed");
@@ -190,10 +208,36 @@ function createRunManager({
     }
   }
 
-  // When no file is missing, the run is saved or fails
+  // T5: every video of the list is ready. The other files may still be processed. Also
+  // sends again a merge that was registered and may not have reached the queue.
+  async function merge(run) {
+    const key = String(run._id);
+    if (merging.has(key)) return;
+    merging.add(key);
+    try {
+      const jobId = `${run._id}-final`;
+      const started = run.status === "merging" ? run : await runs.startMerge(run._id, jobId, now());
+      if (!started) return;
+      const inputs = started.final.order.map((imgId) => {
+        const file = started.files.find((f) => String(f.imgId) === imgId);
+        return { imgId, uri: file.outputs[0].imageURI };
+      });
+      await sendTask({ jobId, output: files.makeParent(files.finalUri(started)), tool: "video", merge: { run: started, inputs } });
+      await runs.update(run._id, ["merging"], { $set: { "final.sent": true } });
+    } finally {
+      merging.delete(key);
+    }
+  }
+
+  // Takes the run to its next state: merging, saving or failed
   async function advance(run) {
-    if (!run || !WORKING.includes(run.status) || run.files.some((file) => file.state === "missing")) return;
-    // The merge (T5) will start here, before anything is saved
+    if (!run || !WORKING.includes(run.status)) return;
+    if (run.final?.state === "missing" && !run.final.sent && listed(run).every((file) => file.state === "ready")) {
+      await merge(run);
+      return;
+    }
+    if (run.status === "merging" && run.final.state === "missing") return;
+    if (run.files.some((file) => file.state === "missing")) return;
     if (readyFiles(run).length > 0) {
       const finalizing = await runs.update(run._id, WORKING, { $set: { status: "finalizing", stage: null } });
       if (finalizing) background(finish(finalizing));
@@ -211,17 +255,23 @@ function createRunManager({
 
   // -------------------------------------------------------------------- start
 
-  function describeFiles(project, tools, aiOpsPerImage) {
+  function describeFiles(project, tools, aiOpsPerImage, final) {
     const imageChain = imageTools({ tools });
     return project.imgs.map((img) => {
       const video = isVideoMedia(img);
+      const inList = Boolean(final?.order.includes(String(img._id)));
+      const steps = video ? videoPipeline({ tools }, img._id).length : imageChain.length;
+      // Nothing to do to a video of the list, or to an image next to a phase 3 tool:
+      // the copy of the original is what the merge reads, or the result. As in the base,
+      // an image is left out when the pipeline only has video effects.
+      const idle = video ? (inList ? "ready" : "missing") : hasF3(tools) ? "ready" : "skipped";
       return {
+        inList,
         imgId: img._id,
         name: path.basename(img.og_uri),
         mediaType: video ? "video" : "image",
-        ops: video ? videoPipeline({ tools }, img._id).length : aiOpsPerImage,
-        // As before, an image is left out when the pipeline only has video effects
-        state: video || imageChain.length > 0 ? "missing" : "skipped",
+        ops: video ? steps : aiOpsPerImage,
+        state: steps > 0 ? "missing" : idle,
       };
     });
   }
@@ -248,7 +298,12 @@ function createRunManager({
     return { jobId: file.jobId, input: file.input, output, tool: tool.procedure, params: tool.params };
   }
 
-  async function launch(registered, project, signal) {
+  async function launch(registered, project, diskBytes, signal) {
+    // Before the charge (L15). Each run is seen alone: two at a time may not fit.
+    if (diskBytes > 0) {
+      const free = await files.freeBytes();
+      if (free < diskBytes) throw new RunError("INSUFFICIENT_STORAGE", `${free} bytes free, ${Math.ceil(diskBytes)} needed`);
+    }
     // Only an accepted request takes the next number of the project: the results of
     // the open run are published by that number, so a refused one must not move it
     const token = await projects.nextToken(registered.ownerId, registered.projectId);
@@ -264,17 +319,19 @@ function createRunManager({
     }
 
     const jobs = [];
-    for (const file of run.files.filter((f) => f.state === "missing")) {
+    for (const file of run.files.filter((f) => f.state !== "skipped")) {
       signal.throwIfAborted();
-      const job = firstTask(run, file);
+      const job = file.state === "missing" ? firstTask(run, file) : null;
+      const input = job ? job.input : files.makeParent(files.inputUri(run, file));
       const img = project.imgs.find((i) => String(i._id) === String(file.imgId));
       try {
-        await storage.download(project, img, job.input, signal);
+        await storage.download(project, img, input, signal);
       } catch (error) {
         signal.throwIfAborted();
         throw isDiskFull(error) ? error : new RunError("SOURCE_UNAVAILABLE", `${file.name}: ${error.message}`);
       }
-      jobs.push({ ...job, process: job });
+      if (job) jobs.push({ ...job, process: job });
+      else if (!(await runs.setCopy(run._id, file.imgId, { type: file.mediaType, imageURI: input }))) throw new RunError("RUN_CANCELLED");
     }
 
     // Every task is registered before the first one is sent: a fast worker must not
@@ -330,31 +387,35 @@ function createRunManager({
   const versionConflict = (project) =>
     fail(409, { message: "Project version conflict", serverVersion: project.version });
 
-  async function start({ ownerId, projectId, startedBy, expectedVersion, aiOpsPerImage, chargedAdvancedTools, project }) {
+  // `final` describes the final video of a merge: name, order and ops. `diskBytes` is the
+  // space the run needs, when it has to be checked.
+  async function start({
+    ownerId, projectId, startedBy, expectedVersion, aiOpsPerImage, chargedAdvancedTools, project, final = null, diskBytes = 0,
+  }) {
     const tools = sorted(project.tools);
-    const described = describeFiles(project, tools, aiOpsPerImage);
-    if (!described.some((file) => file.state === "missing")) return fail(400, "The project has no files to process");
+    const described = describeFiles(project, tools, aiOpsPerImage, final);
+    if (!final && !described.some((file) => file.state === "missing")) return fail(400, "The project has no files to process");
 
     // Known to be late: registering it, even for an instant, would refuse a valid request
     if (project.version !== expectedVersion) return versionConflict(project);
 
     const run = await runs.create({
-      projectId, ownerId, startedBy, tools, files: described, chargedAdvancedTools,
+      projectId, ownerId, startedBy, tools, files: described, final, chargedAdvancedTools,
       status: "starting", open: true, startedAt: now(), lastActivityAt: now(),
-      needed: described.reduce((sum, file) => sum + file.ops, 0),
+      needed: described.reduce((sum, file) => sum + file.ops, final?.ops ?? 0),
     });
     if (!run) return fail(409, { code: "PROJECT_BUSY" });
 
     const controller = new AbortController();
     starting.set(String(run._id), controller);
     try {
-      return await startRegistered(run, project, expectedVersion, controller);
+      return await startRegistered(run, project, expectedVersion, diskBytes, controller);
     } finally {
       starting.delete(String(run._id));
     }
   }
 
-  async function startRegistered(run, project, expectedVersion, controller) {
+  async function startRegistered(run, project, expectedVersion, diskBytes, controller) {
     // Compared again, with the run already registered: a later change finds the run
     // and cancels it (RC6)
     const current = await projects.getOne(run.ownerId, run.projectId);
@@ -365,7 +426,7 @@ function createRunManager({
     }
 
     try {
-      const processing = await withDeadline((signal) => launch(run, project, signal), startTimeoutMs, controller);
+      const processing = await withDeadline((signal) => launch(run, project, diskBytes, signal), startTimeoutMs, controller);
       // Everything may have been answered while the last tasks were being sent. The run
       // has started: if this fails, maintain() repeats it.
       await advance(processing).catch((error) => log(run, "-", `could not advance: ${error.message}`));
@@ -380,6 +441,7 @@ function createRunManager({
   // Percentage of the run: every task has the same weight and 100 is only for the end
   async function updatePercent(run) {
     const parts = run.files.filter((file) => file.jobId);
+    if (run.final) parts.push(run.final);
     const total = parts.reduce((sum, file) => sum + (file.state === "missing" ? file.percent : 100), 0);
     const percent = Math.min(99, Math.floor(total / Math.max(1, parts.length)));
     return (await runs.update(run._id, CANCELLABLE, { $max: { percent } })) || run;
@@ -410,6 +472,23 @@ function createRunManager({
     return runs.updateFile(run._id, file.jobId, change);
   }
 
+  // The merge ended. When one video is to blame, the worker says which.
+  async function handleFinal(run, { status, output, error }) {
+    const failed = (code, cause, imgId = null) => {
+      log(run, code, cause, run.files.find((file) => String(file.imgId) === String(imgId)) ?? run.final);
+      return runs.updateFinal(run._id, {
+        $set: { "final.state": "failed", "final.code": code, "final.imgId": imgId, lastActivityAt: now() },
+      });
+    };
+    if (status === "cancelled") return failed("PROCESSING_INTERRUPTED", "the task was discarded");
+    if (status === "error") return failed(toolErrorCode(error, true), error?.message, error?.imgId ?? null);
+    if (!output?.imageURI || !files.isFilled(output.imageURI))
+      return failed("OUTPUT_CHECK_FAILED", `missing or empty file: ${output?.imageURI}`);
+    return runs.updateFinal(run._id, {
+      $set: { "final.state": "ready", "final.percent": 100, "final.outputs": [output], lastActivityAt: now() },
+    });
+  }
+
   // One answer of a task. Answers are handled one at a time.
   async function handleReply(reply) {
     const jobId = reply.correlationId;
@@ -418,7 +497,10 @@ function createRunManager({
     const file = run.files.find((f) => f.jobId === jobId);
 
     let updated = null;
-    if (CANCELLABLE.includes(run.status) && file.state === "missing") {
+    if (!file) {
+      updated = await handleFinal(run, reply);
+      if (updated) updated = await updatePercent(updated);
+    } else if (CANCELLABLE.includes(run.status) && file.state === "missing") {
       const { output } = reply;
       const isVideo = file.mediaType === "video";
       const isLast = isVideo || file.step + 1 >= imageTools({ tools: run.tools }).length;
@@ -454,10 +536,16 @@ function createRunManager({
   async function handleActivity({ jobId, percent, stage }) {
     const run = await runs.getByJob(jobId);
     if (!run) return;
-    const updated = await runs.updateFile(run._id, jobId, {
-      $set: { lastActivityAt: now(), stage: stage ?? null, processingStartedAt: run.processingStartedAt ?? now() },
-      $max: { "files.$.percent": Math.min(99, Number(percent) || 0) },
-    });
+    const isFinal = run.final?.jobId === jobId;
+    // A separate video may still be in its effects while the others are being merged
+    const change = {
+      lastActivityAt: now(), stage: run.status === "merging" ? "merge" : stage ?? null,
+      processingStartedAt: run.processingStartedAt ?? now(),
+    };
+    const known = Math.min(99, Number(percent) || 0);
+    const updated = isFinal
+      ? await runs.updateFinal(run._id, { $set: change, $max: { "final.percent": known } })
+      : await runs.updateFile(run._id, jobId, { $set: change, $max: { "files.$.percent": known } });
     if (updated) await updatePercent(updated);
   }
 
@@ -489,7 +577,7 @@ function createRunManager({
   // ------------------------------------------------------- expiry and restart
 
   async function expireIfIdle(run) {
-    const limit = run.files.some((file) => file.mediaType === "video" && file.jobId) ? videoTimeoutMs : imageTimeoutMs;
+    const limit = run.final || run.files.some((file) => file.mediaType === "video" && file.jobId) ? videoTimeoutMs : imageTimeoutMs;
     const idle = now() - run.lastActivityAt;
     if (idle < limit) return;
     const expired = await runs.expire(run, "PROCESSING_TIMEOUT", now());

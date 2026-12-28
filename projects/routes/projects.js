@@ -68,7 +68,7 @@ const {
 } = require("../utils/video");
 const {
   RuleError, checkProfile, prepareTools, hasF3, mergeOf, videoAdded, videoRemoved, presetTools,
-  mergeOps, planMerge, adjustments,
+  mergeOps, planMerge, adjustments, mergeDiskBytes, finalName,
 } = require("../utils/toolRules");
 const runManager = require("../utils/runs");
 const { toolErrorCode } = require("../utils/runErrors");
@@ -946,7 +946,8 @@ router.post("/:user/:project/preview/:img", checkSharePermission, requireEditPer
       const img = project.imgs.filter((i) => i._id == req.params.img)[0];
 
       const orderedTools = [...project.tools].sort((a,b) => a.position - b.position);
-      const cacheKey = makePreviewCacheKey(img.og_sha256, orderedTools);
+      // The merge does not change the preview of a video
+      const cacheKey = makePreviewCacheKey(img.og_sha256, orderedTools.filter((tool) => tool.procedure !== "merge"));
 
       console.log(
         `[T-03][PREVIEW] req user=${ownerId} project=${req.params.project} img=${req.params.img} key=${cacheKey.slice(0,8)} tools=${orderedTools.length}`
@@ -1423,7 +1424,7 @@ router.post("/:user/:project/process", checkSharePermission, requireEditPermissi
     if (!project) return res.status(404).jsonp("Project not found");
     if (project.tools.length === 0) return res.status(400).jsonp("No tools selected");
 
-    const { charged, newTools, operations } = await planRun(project, getCallerId(req));
+    const { merge, charged, newTools, operations } = await planRun(project, getCallerId(req));
     // T-03 short-circuit: no worker events will follow, so the answer says it is done
     if (operations === 0 && (await runManager.nothingChanged(project, makeToolsFingerprint))) {
       res.set("X-Project-Version", String(project.version));
@@ -1438,6 +1439,10 @@ router.post("/:user/:project/process", checkSharePermission, requireEditPermissi
       aiOpsPerImage: newTools,
       chargedAdvancedTools: charged + newTools,
       project,
+      ...(merge && {
+        final: { name: finalName(project.name), order: merge.videos.map(({ img }) => String(img._id)), ops: mergeOps(project.tools) },
+        diskBytes: mergeDiskBytes(project.tools, project.imgs, merge),
+      }),
     });
     if (version !== undefined) res.set("X-Project-Version", String(version));
     return res.status(status).jsonp(body);
