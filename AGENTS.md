@@ -44,7 +44,7 @@ Behind the gateway:
 
 - **Runs**: each "Apply" is one record in the `runs` collection of `projects`, with its files,
   tools, charge and state. `projects/utils/runManager.js` owns every state change (start, replies,
-  cancel, expiry, saving, refund, restart); `utils/runs.js` builds the record and its tasks. A
+  cancel, expiry, saving, refund, restart, merge); `utils/runs.js` builds the record and its tasks. A
   project has at most one open run (`PROJECT_BUSY`). A run may end with some files failed: the
   others are published. Cancelled or failed runs keep the previous results. States and rules:
   `docs/F3-modelos.md` section 4 and `docs/F3-contratos.md`.
@@ -84,6 +84,15 @@ Behind the gateway:
   is a frame manifest; preview is a contact sheet across the edited timeline. The
   orchestrator saves each frame as a separate image Result with the source `img_id`
   and unique result ID/name. Register all batch Process records before dispatch.
+- `merge` is video-only, project-wide, unique and last; it cannot be used with `extract_frames`.
+  Its rules (accepted values, limits, order, cost, permission, forbidden pairs, space) live only in
+  `projects/utils/toolRules.js`; the frontend shows what `POST .../process/estimate` answers. The
+  list (`params.order`) follows the videos added to and deleted from the project. A run with it has
+  two phases: the effects of each video, then state `merging` with one task (`final` in the run)
+  that `Tools/video/merge.py` does. Its result has `img_id: null`. The rules have room for the
+  audio and convert tools, which do not exist yet.
+- Presets (`users/routes/presets.js`) keep no reference to videos: `merge` loses its list, and `trim`
+  and `speed` of one video stay out. `POST .../reorder` with `{source: "preset", tools}` applies one.
 - In projects with videos the frontend hides image-only tools (AI, watermark) and PDF export.
 
 ## Running and testing

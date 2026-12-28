@@ -45,6 +45,7 @@ PictuRAS is a web-based image and video editing platform that combines tradition
   video in the spoken language — see [Video Tools](#-video-tools)
 - **Extract frames**: turn every video into up to 100 PNG/JPEG stills, by count or interval,
   as the last pipeline step
+- **Merge videos**: join the videos of a project into one, in the order you choose
 - **Shared effects**: brightness, contrast, saturation, binarization, border, resize, rotate and
   crop also apply to every frame of a video
 - **Fast preview**: previews render only the first 3 s (`VIDEO_PREVIEW_SECONDS`)
@@ -158,7 +159,10 @@ effects (`Tools/video/effects.py`, the same PIL operations as the image tools), 
 MP4/H.264 + AAC and reports progress as `video-progress` events on `ws_queue`. It acknowledges
 the message only at the end and leaves no partial output on failure. `ffmpeg` is installed only
 inside this container. Automatic subtitles and frame extraction run as ordered stages of the
-same worker (`Tools/video/subtitles.py`, `Tools/video/frame_extraction.py`).
+same worker (`Tools/video/subtitles.py`, `Tools/video/frame_extraction.py`). To merge videos,
+`projects` first sends one message per video with effects, which gives an almost lossless file, and
+then one message with all of them (`Tools/video/merge.py`), so that only the last encoding loses
+quality.
 
 ### Infrastructure
 
@@ -381,6 +385,7 @@ All configuration currently lives as `environment:` entries in `docker-compose.y
 | `RUN_VIDEO_TIMEOUT_MIN` / `RUN_IMAGE_TIMEOUT_MIN` | `360` / `30`              | projects               | Minutes without activity until a run expires, with videos / only images |
 | `RUN_SAVE_ATTEMPTS` / `RUN_SAVE_TIMEOUT_MIN`  | `3` / `10`                    | projects               | Attempts to save the results, and minutes for each |
 | `VIDEO_PREVIEW_SECONDS`                       | `3`                           | video_tool             | Length of a video preview render             |
+| `MERGE_DISK_BITS_PER_PIXEL` / `MERGE_DISK_MARGIN_MB` | `1` / `100`            | `.env`, projects       | Space a merge needs: bits for each pixel of its videos, and a margin |
 | `VIDEO_WORKERS`                               | `1`                           | `.env`, video_tool     | Number of video workers                      |
 | `VIDEO_MEM_LIMIT`                             | `3g`                          | `.env`, video_tool     | Memory limit of each video worker            |
 | `VIDEO_MAX_ATTEMPTS`                          | `2`                           | video_tool             | Times a video may start when the worker dies midway |
@@ -450,7 +455,7 @@ picturas-27/
 
 ## 🎬 Video Tools
 
-Besides `trim` and `speed`, projects with videos have two project-wide, video-only tools. Both
+Besides `trim` and `speed`, projects with videos have three project-wide, video-only tools. They
 run inside the existing `video_tool` worker; images in the same project skip them.
 
 ### Automatic subtitles
@@ -493,6 +498,26 @@ into still images.
 Adapted from the Phase 1 submissions of groups **PL2-G5** (interval sampling, bounded output)
 and **PL5-G6** (count-based PNG/JPEG extraction, frame manifest with timestamps) — see
 [AUTHORS.md](AUTHORS.md).
+
+### Merge videos
+
+Choose **Juntar vídeos** in the toolbar. The list starts with every video of the project: take
+videos out, change the order with the buttons or the keyboard, and **Guardar**. **Apply** says how
+many operations the run costs and, after confirming, gives one final video, `<project>-final.mp4`.
+
+- The first video of the list sets the resolution and the frame rate. The others get black bars
+  when their shape is different, and silence when they have no sound; the list shows it beforehand.
+- The effects of each video come first, then the merge, whatever the order of the clicks. Cuts are
+  straight, and the final sound is stereo at 48 kHz.
+- It counts one operation, plus the ones of the effects. Videos out of the list and images keep
+  their own results.
+- The total duration and size have the limits of the plan. A video that fails stops the merge: its
+  name is shown and the operations are refunded.
+- A merge cannot be used with **Extract frames**, and the preview shows one video without it.
+- Before charging, `projects` checks that the shared volume has room for the merge
+  (`MERGE_DISK_BITS_PER_PIXEL`, `MERGE_DISK_MARGIN_MB`).
+- A preset keeps the merge without its list, which becomes every video of the project it is applied
+  to. It leaves out the trims and speeds of one video, and says so.
 
 ### Playback
 
@@ -567,7 +592,8 @@ docker compose run --rm --no-deps projects sh -c "node --test tests/*.test.js"
 
 `npm test` runs the tests of `users`, `projects` and `apiGateway`. The quota and the runs need a
 real MongoDB, taken from `TEST_MONGO_URL`; without it those tests are skipped. Use a throwaway
-one, never the database of the application:
+one, never the database of the application. Some tests of `projects` also need `ffprobe` on the
+`PATH`:
 
 ```bash
 docker run --rm -d --name picturas-test-mongo -p 127.0.0.1:27099:27017 --tmpfs /data/db mongo:4.4
