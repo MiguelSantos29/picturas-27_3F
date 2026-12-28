@@ -12,12 +12,16 @@ interface RunIds {
   shareId?: string;
 }
 
+// The merge is one more part of the progress, without a video of its own
+const FINAL_VIDEO = "final";
+
 // Time that 100% stays on the screen
 const END_DELAY_MS = 800;
 
 // The state of a run comes from the server, so that a reloaded page finds it again.
-// `onEnd` is called once for each run that this page followed until its end.
-export function useProjectRun(ids: RunIds, files: number, onEnd: (run: ProjectRun) => void) {
+// `parts` is the number of its tasks. `onEnd` is called once for each run that this page
+// followed until its end.
+export function useProjectRun(ids: RunIds, parts: number, onEnd: (run: ProjectRun) => void) {
   const { uid, pid, token, ownerId, shareId } = ids;
   const qc = useQueryClient();
   const socket = useGetSocket(token);
@@ -60,7 +64,7 @@ export function useProjectRun(ids: RunIds, files: number, onEnd: (run: ProjectRu
   useEffect(() => {
     if (!run || run.runId !== followed) return;
     if (isRunOpen(run)) {
-      setProgress((prev) => addRunProgress(prev, run.percent, files));
+      setProgress((prev) => addRunProgress(prev, run.percent, parts));
       return;
     }
     if (starting) return;
@@ -72,7 +76,7 @@ export function useProjectRun(ids: RunIds, files: number, onEnd: (run: ProjectRu
       onEndRef.current(run);
     }, run.status.startsWith("completed") ? END_DELAY_MS : 0);
     return () => clearTimeout(timer);
-  }, [run, followed, files, starting]);
+  }, [run, followed, parts, starting]);
 
   useEffect(() => {
     const s = socket.data;
@@ -80,11 +84,11 @@ export function useProjectRun(ids: RunIds, files: number, onEnd: (run: ProjectRu
 
     const mine = (event: { runId?: string }) => !!event?.runId && event.runId === followed;
     const onProcessUpdate = (event: { runId?: string; percent: number }) => {
-      if (mine(event)) setProgress((prev) => addRunProgress(prev, event.percent, files));
+      if (mine(event)) setProgress((prev) => addRunProgress(prev, event.percent, parts));
     };
-    const onVideoProgress = (event: { runId?: string; imgId: string; percent: number }) => {
+    const onVideoProgress = (event: { runId?: string; imgId: string | null; percent: number }) => {
       if (mine(event)) {
-        setProgress((prev) => addVideoProgress(prev, event.imgId, event.percent, files));
+        setProgress((prev) => addVideoProgress(prev, event.imgId ?? FINAL_VIDEO, event.percent, parts));
       }
     };
     const onFinished = (event: { projectId: string }) => {
@@ -103,7 +107,7 @@ export function useProjectRun(ids: RunIds, files: number, onEnd: (run: ProjectRu
       s.off("process-finished", onFinished);
       s.off("connect", onConnect);
     };
-  }, [socket.data, followed, files, pid, refetch]);
+  }, [socket.data, followed, parts, pid, refetch]);
 
   // The request was accepted
   const started = useCallback(
@@ -151,6 +155,9 @@ export function useProjectRun(ids: RunIds, files: number, onEnd: (run: ProjectRu
     busy: starting || followed !== null,
     status: run && run.runId === followed && isRunOpen(run) ? run.status : null,
     percent: knownPercent(progress),
+    // The progress says it before the next read of the run
+    merging: run?.runId === followed && (run?.status === "merging" ||
+      (run?.status === "processing" && FINAL_VIDEO in progress.videos)),
     notice: showNotice ? run : null,
     closeNotice,
     begin: () => {

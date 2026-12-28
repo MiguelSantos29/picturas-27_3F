@@ -985,6 +985,33 @@ export const processProject = async ({
     return response.headers?.["x-project-version"];
 };
 
+// What a run would cost and do (docs/F3-contratos.md, section 6.1)
+export interface RunEstimate {
+  operations: number;
+  limits: { durationS: number | null; sizeMB: number | null };
+  // Only with a merge
+  totalDuration?: number;
+  totalBytes?: number;
+  adjustments?: { imgId: string; resolution?: string; bars?: boolean; fps?: number; silence?: boolean }[];
+}
+
+// Without `tools`, the ones saved in the project
+export const estimateRun = async (
+  uid: string,
+  pid: string,
+  token: string,
+  ownerId?: string,
+  shareId?: string,
+  tools?: Omit<ProjectTool, "position">[],
+) => {
+  const response = await api.post<RunEstimate>(
+    `/projects/${pathUidFor(uid, ownerId, shareId)}/${pid}/process/estimate${buildQuery({ ownerId, shareId })}`,
+    { tools },
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  return response.data;
+};
+
 // Last run of a project (docs/F3-contratos.md, section 6.1)
 export interface ProjectRun {
   runId: string;

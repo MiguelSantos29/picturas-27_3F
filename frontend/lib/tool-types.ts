@@ -84,6 +84,11 @@ export interface ExtractFramesParams {
   format: "png" | "jpeg";
 }
 
+// Videos to join, in the order of the final video
+export interface MergeToolParams {
+  order: string[];
+}
+
 export type ToolParams =
   | BinarizationToolParams
   | BorderToolParams
@@ -97,6 +102,7 @@ export type ToolParams =
   | SpeedToolParams
   | ExpandAiParams
   | ExtractFramesParams
+  | MergeToolParams
   | object;
 
 export type ToolNames =
@@ -121,4 +127,5 @@ export type ToolNames =
   | "speed"
   | "subtitles"
   | "extract_frames"
+  | "merge"
   | "project";

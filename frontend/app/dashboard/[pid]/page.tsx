@@ -32,7 +32,7 @@ import {
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu"; // shadcn / radix menu
 import { useToast } from "@/hooks/use-toast";
-import { ProjectImage, ProjectRun, isVideo } from "@/lib/projects";
+import { estimateRun, ProjectImage, ProjectRun, isVideo } from "@/lib/projects";
 import { Progress } from "@/components/ui/progress";
 import { Card } from "@/components/ui/card";
 import { Transition } from "@headlessui/react";
@@ -45,6 +45,8 @@ import { useUpdateSession } from "@/lib/mutations/session";
 import { errorCode, getErrorMessage, RUN_TEXTS } from "@/lib/error-messages";
 import { useProjectRun } from "@/hooks/use-project-run";
 import { RunFailuresDialog } from "@/components/project-page/run-failures-dialog";
+import { ConfirmRunDialog } from "@/components/project-page/confirm-run-dialog";
+import { runParts } from "@/lib/merge";
 import { PresetsDialog } from "@/components/presets/presets-dialog";
 import { AiAssistantDialog } from "@/components/assistant/ai-assistant-dialog";
 
@@ -93,6 +95,11 @@ export default function Project({
 
   // estado para saber se o link de partilha foi revogado
   const [shareRevoked, setShareRevoked] = useState(false);
+
+  // confirmação da execução; o número fica enquanto a janela fecha
+  const [confirmingRun, setConfirmingRun] = useState(false);
+  const [operations, setOperations] = useState(0);
+  const [estimating, setEstimating] = useState(false);
 
   // início do processamento
   const processStartTimeRef = useRef<number | null>(null);
@@ -322,7 +329,7 @@ const handleRunEnd = async (ended: ProjectRun) => {
 
 const run = useProjectRun(
   { uid: session.user._id, pid, token: session.token, ownerId, shareId },
-  projectImgs.length,
+  runParts(projectImgs, project.data?.tools ?? []),
   handleRunEnd,
 );
 
@@ -442,6 +449,73 @@ const handleCancel = () => {
   });
 };
 
+const showRunError = (error: unknown) => {
+  const { title, description } = getErrorMessage("project-process", error);
+  toast({ title, description, variant: "destructive" });
+};
+
+// O número de operações aparece antes de confirmar (REQ-F3-COM-006)
+const askToApply = async () => {
+  setEstimating(true);
+  try {
+    const estimate = await estimateRun(session.user._id, pid, session.token, ownerId, shareId);
+    setOperations(estimate.operations);
+    setConfirmingRun(true);
+  } catch (error) {
+    showRunError(error);
+  } finally {
+    setEstimating(false);
+  }
+};
+
+const applyTools = () => {
+  // começa a contar o tempo
+  processStartTimeRef.current = performance.now();
+  run.begin();
+
+  const aiProcedures = [
+    "bg_remove_ai",
+    "cut_ai",
+    "obj_ai",
+    "people_ai",
+    "text_ai",
+    "upgrade_ai",
+    "expand_ai",
+    "subtitles",
+  ];
+
+  processIsAiRef.current = project.data.tools.some((t) =>
+    aiProcedures.includes(t.procedure),
+  );
+
+  processProject.mutate(
+    {
+      projectVersion: project.data.version
+    },
+    {
+      onSuccess: async ({ runId }) => {
+        await run.started(runId);
+        // Nada mudou desde a última execução
+        if (!runId) {
+          processStartTimeRef.current = null;
+          await projectResults.refetch();
+          showResults();
+        }
+      },
+      onError: async (error: unknown) => {
+        processStartTimeRef.current = null;
+        processIsAiRef.current = false;
+        const code = errorCode(error);
+        // Started in another tab: its progress says it all
+        if (await run.rejected(code)) return;
+
+        if (code === "RUN_CANCELLED") return showCancelled();
+        showRunError(error);
+      },
+    },
+  );
+};
+
   const runLabel =
     run.status === "finalizing"
       ? RUN_TEXTS.finalizing
@@ -486,60 +560,11 @@ const handleCancel = () => {
                     disabled={
                       !canEdit ||
                       project.data.tools.length <= 0 ||
-                      waitingForPreview !== ""
+                      waitingForPreview !== "" ||
+                      estimating
                     }
                     className="inline-flex"
-                    onClick={() => {
-                      // começa a contar o tempo
-                      processStartTimeRef.current = performance.now();
-                      run.begin();
-
-                      const aiProcedures = [
-                        "bg_remove_ai",
-                        "cut_ai",
-                        "obj_ai",
-                        "people_ai",
-                        "text_ai",
-                        "upgrade_ai",
-                        "expand_ai",
-                        "subtitles",
-                      ];
-
-                      processIsAiRef.current = project.data.tools.some((t) =>
-                        aiProcedures.includes(t.procedure),
-                      );
-
-                      processProject.mutate(
-                        {
-                          projectVersion: project.data.version
-                        },
-                        {
-                          onSuccess: async ({ runId }) => {
-                            await run.started(runId);
-                            // Nada mudou desde a última execução
-                            if (!runId) {
-                              processStartTimeRef.current = null;
-                              await projectResults.refetch();
-                              showResults();
-                            }
-                          },
-                          onError: async (error: unknown) => {
-                            processStartTimeRef.current = null;
-                            processIsAiRef.current = false;
-                            const code = errorCode(error);
-                            // Started in another tab: its progress says it all
-                            if (await run.rejected(code)) return;
-
-                            if (code === "RUN_CANCELLED") return showCancelled();
-                            const { title, description } = getErrorMessage(
-                              "project-process",
-                              error,
-                            );
-                            toast({ title, description, variant: "destructive" });
-                          },
-                        },
-                      );
-                    }}
+                    onClick={askToApply}
                   >
                     <Play /> Apply
                   </Button>
@@ -697,6 +722,7 @@ const handleCancel = () => {
               <h1>{runLabel}</h1>
               <LoaderCircle className="size-[1em] animate-spin" />
             </div>
+            {run.merging && <p className="text-sm">{RUN_TEXTS.merging}</p>}
             {run.percent !== null && (
               <>
                 <Progress value={run.percent} className="w-96" />
@@ -718,6 +744,13 @@ const handleCancel = () => {
           </Card>
         </div>
       </Transition>
+      <ConfirmRunDialog
+        open={confirmingRun}
+        operations={operations}
+        available={session.user.type === "premium" ? null : session.user.remaining_operations ?? null}
+        onClose={() => setConfirmingRun(false)}
+        onConfirm={applyTools}
+      />
       <RunFailuresDialog
         run={run.notice}
         onClose={run.closeNotice}

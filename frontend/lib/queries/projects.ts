@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   fetchProjects,
   fetchProject,
@@ -6,11 +6,12 @@ import {
   ProjectImage,
   fetchProjectResults,
   fetchLastRun,
+  estimateRun,
   isRunOpen,
 } from "../projects";
 import io from "socket.io-client";
 import { listProjectShareLinks, fetchSharedProject } from "../projects";
-import type { ShareLink } from "../projects";
+import type { ProjectTool, ShareLink } from "../projects";
 import { resolveShareLink } from "../projects";
 
 export const useProjectShareLinks = (
@@ -75,6 +76,21 @@ export const useGetLastRun = (
     refetchInterval: (query) => (isRunOpen(query.state.data) ? 5000 : false),
   });
 };
+
+// Totals, limits and adjustments of a configuration not saved yet
+export const useEstimate = (
+  ids: readonly [uid: string, pid: string, token: string, ownerId?: string, shareId?: string],
+  version: number,
+  tools: Omit<ProjectTool, "position">[],
+  enabled: boolean,
+) =>
+  useQuery({
+    queryKey: ["estimate", ...ids, version, tools],
+    queryFn: () => estimateRun(...ids, tools),
+    placeholderData: keepPreviousData,
+    retry: false,
+    enabled,
+  });
 
 export const useGetSocket = (token: string) => {
   return useQuery({

@@ -32,10 +32,10 @@ let created;
 const folder = () => (created ??= fs.mkdtempSync(path.join(os.tmpdir(), "picturas-e2e-")));
 
 // Test video made with ffmpeg; `sound` is its length in seconds, 0 for none
-function makeVideo(name, { seconds, sound = seconds, size = "640x360" }) {
+function makeVideo(name, { seconds, sound = seconds, size = "640x360", rate = 30 }) {
   const target = path.join(folder(), name);
   execFileSync("ffmpeg", [
-    "-y", "-v", "error", "-f", "lavfi", "-i", `testsrc2=size=${size}:rate=30:duration=${seconds}`,
+    "-y", "-v", "error", "-f", "lavfi", "-i", `testsrc2=size=${size}:rate=${rate}:duration=${seconds}`,
     ...(sound ? ["-f", "lavfi", "-i", `sine=frequency=440:duration=${sound}`, "-c:a", "aac"] : []),
     "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", target,
   ]);
@@ -65,6 +65,11 @@ async function newAccount() {
   }), "register");
   const token = jwt?.token ?? jwt;
   return { id: user._id, user, token, headers: { Authorization: `Bearer ${token}` } };
+}
+
+// Operations left today
+async function remaining({ id, headers }) {
+  return check(await api.get(`users/${id}`, { headers }), "read the user").remaining_operations;
 }
 
 async function newProject(account, files, tools) {
@@ -120,12 +125,18 @@ async function newBrowser(t, account) {
   };
 }
 
-const apply = (page) => page.getByRole("button", { name: "Apply" }).click();
+// Apply, and confirm the number of operations
+async function apply(page) {
+  await page.getByRole("button", { name: "Apply" }).click();
+  const question = page.getByRole("alertdialog").filter({ hasText: "Aplicar as ferramentas?" });
+  await question.getByRole("button", { name: "Aplicar" }).click();
+  await question.waitFor({ state: "hidden" });
+}
 const processing = (page) => page.getByRole("heading", { name: "A processar" });
 const percent = (page) => page.locator("span", { hasText: /^\d+%$/ }).first();
 const showsResults = (page) => page.waitForURL(/mode=results/, { timeout: 60000 });
 
 module.exports = {
-  api, sleep, sample, makeVideo, makeImage, lengths, newAccount, newProject, newBrowser,
+  api, sleep, sample, makeVideo, makeImage, lengths, newAccount, remaining, newProject, newBrowser,
   apply, processing, percent, showsResults, BRIGHTNESS,
 };

@@ -47,12 +47,36 @@ const ERROR_TEXTS: Record<string, string> = {
   INVALID_SPEED: "A velocidade está fora dos valores permitidos.",
   INVALID_EXTRACTION:
     "Não é possível extrair essas imagens deste vídeo (máximo de 100).",
+  PROFILE_NOT_ALLOWED: "Precisas de uma conta para editar vídeo.",
+  INVALID_PARAMETERS: "A configuração desta ferramenta não é válida.",
+  INVALID_CHAIN: 'Não é possível usar "{A}" com "{B}". Retira uma delas.',
+  INSUFFICIENT_INPUTS: "Nenhuma ferramenta se aplica aos ficheiros deste projeto.",
+  "INSUFFICIENT_INPUTS:merge": "São precisos pelo menos 2 vídeos para usar esta ferramenta.",
+  LIMIT_EXCEEDED: "O total é {value} {unit} e o limite do teu perfil é {max} {unit}.",
   UNSUPPORTED_EFFECT: "Um dos efeitos não está disponível para este ficheiro.",
 };
 
+// Names of the tools that the errors and the notices mention
+const TOOL_NAMES: Record<string, string> = {
+  trim: "Recorte temporal",
+  speed: "Velocidade",
+  extract_frames: "Extrair fotogramas",
+  merge: "Juntar vídeos",
+};
+
+export const toolName = (procedure: string) => TOOL_NAMES[procedure] ?? procedure;
+
+export const formatNumber = (value: number) =>
+  String(Math.round(value * 10) / 10).replace(".", ",");
+
 export function errorText(code: string, details: Record<string, unknown> = {}) {
-  const text = ERROR_TEXTS[code] ?? ERROR_TEXTS.PROCESSING_FAILED;
-  return text.replace(/\{(\w+)\}/g, (_, name) => String(details[name] ?? "?"));
+  const text = ERROR_TEXTS[`${code}:${details.tool}`] ?? ERROR_TEXTS[code] ?? ERROR_TEXTS.PROCESSING_FAILED;
+  const [A, B] = Array.isArray(details.tools) ? details.tools.map(toolName) : [];
+  const values: Record<string, unknown> = { ...details, A, B };
+  return text.replace(/\{(\w+)\}/g, (_, name) => {
+    const value = values[name] ?? "?";
+    return typeof value === "number" ? formatNumber(value) : String(value);
+  });
 }
 
 // Code of a rejected request. The errors of the base have none.
@@ -87,7 +111,50 @@ export const RUN_TEXTS = {
   changeWhileSaving:
     "A execução está a guardar os resultados. A alteração conta para a próxima.",
   previewFailed: "Falha na pré-visualização",
+  merging: "Passo: a juntar os vídeos",
+  applyTitle: "Aplicar as ferramentas?",
+  apply: "Aplicar",
+  available: (operations: number) =>
+    operations === 1 ? "Tens 1 disponível hoje." : `Tens ${operations} disponíveis hoje.`,
 };
+
+export function operationsText(operations: number) {
+  if (operations === 0) return "Esta execução não gasta operações.";
+  return `Esta execução gasta ${operations} ${operations === 1 ? "operação" : "operações"}.`;
+}
+
+export const MERGE_TEXTS = {
+  title: "Juntar vídeos",
+  description: "O vídeo final segue a ordem da lista.",
+  video: "Vídeo",
+  duration: "Duração",
+  adjustments: "Ajustes",
+  order: "Ordem",
+  up: "Subir",
+  down: "Descer",
+  separate: "fica separado",
+  cancel: "Cancelar",
+  save: "Guardar",
+  position: (name: string, position: number, total: number) => `${name}: posição ${position} de ${total}`,
+  totalDuration: (total: number, max: number | null) =>
+    `Duração total: ${formatNumber(total)} s${max === null ? "" : ` de ${formatNumber(max)} s`}`,
+  totalSize: (total: number, max: number | null) =>
+    `Tamanho total: ${formatNumber(total)} MB${max === null ? "" : ` de ${formatNumber(max)} MB`}`,
+};
+
+// What the merge does to a video so that it fits the first one
+export function adjustmentText({ resolution, bars, fps, silence }: {
+  resolution?: string;
+  bars?: boolean;
+  fps?: number;
+  silence?: boolean;
+}) {
+  return [
+    resolution && resolution.replace("x", "×") + (bars ? " com barras" : ""),
+    fps !== undefined && `${formatNumber(fps)} fps`,
+    silence && "silêncio",
+  ].filter(Boolean).join(", ");
+}
 
 export function getErrorMessage(
   context: ErrorContext,
