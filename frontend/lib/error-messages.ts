@@ -70,7 +70,7 @@ export function refundText(refunded: number) {
 // Other texts about runs
 export const RUN_TEXTS = {
   starting: "A iniciar",
-  processing: "A processar",
+  processing: "A processar…",
   finalizing: "A guardar os resultados",
   cancel: "Cancelar a execução",
   cancelled: "Execução cancelada",

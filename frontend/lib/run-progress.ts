@@ -11,6 +11,10 @@ export interface RunProgress {
 
 export const NO_PROGRESS: RunProgress = { videos: {}, rest: 0, shown: 0 };
 
+// A page opened in the middle of a run starts without knowing how far it is: until
+// something says so there is no number, because 0% would be wrong
+export const knownPercent = ({ shown }: RunProgress) => (shown > 0 ? shown : null);
+
 const total = (videos: Record<string, number>) =>
   Object.values(videos).reduce((sum, value) => sum + value, 0);
 

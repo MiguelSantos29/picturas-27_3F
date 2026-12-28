@@ -696,8 +696,12 @@ const handleCancel = () => {
               <h1>{runLabel}</h1>
               <LoaderCircle className="size-[1em] animate-spin" />
             </div>
-            <Progress value={run.percent} className="w-96" />
-            <span className="text-xs text-muted-foreground">{run.percent}%</span>
+            {run.percent !== null && (
+              <>
+                <Progress value={run.percent} className="w-96" />
+                <span className="text-xs text-muted-foreground">{run.percent}%</span>
+              </>
+            )}
 
             <Button
               variant="outline"

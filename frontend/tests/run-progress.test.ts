@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addRunProgress, addVideoProgress, NO_PROGRESS } from "../lib/run-progress";
+import { addRunProgress, addVideoProgress, knownPercent, NO_PROGRESS } from "../lib/run-progress";
 
 test("TST-COM-17: the progress never goes down, not even in a second attempt", () => {
   let progress = NO_PROGRESS;
@@ -36,4 +36,16 @@ test("TST-COM-17: the videos known by the server are not counted twice", () => {
   let progress = addVideoProgress(NO_PROGRESS, "v1", 60, 2);
   progress = addRunProgress(progress, 25, 2);
   assert.equal(progress.shown, 30);
+});
+
+test("TST-COM-17: after a reload there is no number until a percentage is known", () => {
+  // The server hears from the worker once a minute: its 0 may be an old one
+  let progress = addRunProgress(NO_PROGRESS, 0, 2);
+  assert.equal(knownPercent(progress), null);
+  progress = addVideoProgress(progress, "v1", 1, 2);
+  assert.equal(knownPercent(progress), null, "half of 1% is still shown as 0");
+  progress = addVideoProgress(progress, "v1", 62, 2);
+  assert.equal(knownPercent(progress), 31);
+  assert.equal(knownPercent(addRunProgress(progress, 0, 2)), 31);
+  assert.equal(knownPercent(addRunProgress(NO_PROGRESS, 40, 2)), 40);
 });

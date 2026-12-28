@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { fetchLastRun, isRunOpen, ProjectRun } from "@/lib/projects";
 import { useGetLastRun, useGetSocket } from "@/lib/queries/projects";
-import { addRunProgress, addVideoProgress, NO_PROGRESS } from "@/lib/run-progress";
+import { addRunProgress, addVideoProgress, knownPercent, NO_PROGRESS } from "@/lib/run-progress";
 
 interface RunIds {
   uid: string;
@@ -144,7 +144,7 @@ export function useProjectRun(ids: RunIds, files: number, onEnd: (run: ProjectRu
   return {
     busy: starting || followed !== null,
     status: run && run.runId === followed && isRunOpen(run) ? run.status : null,
-    percent: progress.shown,
+    percent: knownPercent(progress),
     notice: showNotice ? run : null,
     closeNotice,
     begin: () => {
