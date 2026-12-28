@@ -57,7 +57,7 @@ O número L9 foi retirado e não se volta a usar.
 | A execução é cancelada | RUN_CANCELLED | 409 |
 
 - No último caso a execução fica Cancelada; nos outros fica Falhada. Aparece também na consulta da última execução.
-- **Conflito de versão.** Não é uma falha do arranque. A versão compara-se uma só vez, antes do débito: o pedido recebe o 409 da base (secção 5.3) e não fica nenhuma execução registada. Depois dessa comparação, um ficheiro novo entra só na execução seguinte e mudar ferramentas cancela esta (T4). O arranque deixa de subir a versão do projeto, para essas alterações não receberem um conflito.
+- **Conflito de versão.** Não é uma falha do arranque. A versão compara-se antes de criar o registo e outra vez logo depois, sempre antes do débito: o pedido recebe o 409 da base (secção 5.3) e não fica nenhuma execução registada. Depois dessa comparação, um ficheiro novo entra só na execução seguinte e mudar ferramentas cancela esta (T4). O arranque deixa de subir a versão do projeto, para essas alterações não receberem um conflito.
 - **Débito sem resposta.** O `projects` não sabe se debitou, por isso envia logo a devolução com o mesmo `runId`. Ela fecha a execução no `users`: devolve o que foi debitado e impede um débito atrasado.
 - **Envio para a fila.** Só conta como enviada uma tarefa que o RabbitMQ confirmou. Na base, `projects/utils/rabbit_mq.js` não pede confirmação.
 - As tarefas que já tenham sido enviadas são descartadas pelo sinal de cancelamento.
@@ -543,6 +543,7 @@ PROJECT_BUSY, RUN_FINISHED, RUN_CANCELLED e PRESET_LIMIT também usam o 409, mas
 | Pedido | O que muda |
 | --- | --- |
 | `POST /:user/:project/tool` e `PUT .../tool/:tool` | Aceitam as ferramentas F3, ordenam e validam. Os erros passam a ter código |
+| `POST /:user/:project/dirty` | Guarda só a marca de alterações por guardar. Deixa de exigir `X-Project-Version` e de subir a versão: abrir um projeto noutro separador fazia falhar o Aplicar dos que já estavam abertos. A partilha continua a recusar um projeto com alterações por guardar |
 | `POST /:user/:project/audio` | Novo, também no `api_gateway`. Carrega o áudio de substituição. Não há pedido para o ler |
 | `POST /:user/:project/process/estimate` | Novo, também no `api_gateway`. Estimativa, sem debitar nem guardar nada (abaixo) |
 | `GET /:user/:project/process/run` | Novo, também no `api_gateway`. Devolve a última execução (abaixo). `GET .../process` já existe na base e continua a descarregar o ZIP |
@@ -607,7 +608,7 @@ Exemplo: juntar V1 (20 s, 1920×1080 a 30 fps, com som) e V2 (10 s, 1080×1920 a
 | `status` | Estado |
 | --- | --- |
 | `starting` | A iniciar |
-| `processing` | A processar… |
+| `processing` | A processar |
 | `merging` | A juntar |
 | `finalizing` | A finalizar |
 | `completed` | Concluída |
@@ -615,7 +616,7 @@ Exemplo: juntar V1 (20 s, 1920×1080 a 30 fps, com som) e V2 (10 s, 1080×1920 a
 | `failed` | Falhada |
 | `cancelled` | Cancelada |
 
-`stage` é `effects`, `merge` ou `null`. `percent` vem das respostas das tarefas e do último sinal de atividade, por isso pode ter até 1 min de atraso. Enquanto a execução está em curso, o ecrã de quem a iniciou repete a consulta de 5 em 5 s, para não depender só dos eventos, e junta-lhe a percentagem de cada vídeo que recebe do worker. Enquanto não conhecer nenhuma percentagem, por exemplo logo depois de recarregar, mostra só "A processar…", sem número. `imgId` e `name` são `null` quando a falha não é de um ficheiro, por exemplo no arranque, ao guardar os resultados ou numa junção sem vídeo culpado.
+`stage` é `effects`, `merge` ou `null`. `percent` vem das respostas das tarefas e do último sinal de atividade, por isso pode ter até 1 min de atraso. Um separador que recebe PROJECT_BUSY lê logo a última execução e, se foi iniciada pela mesma conta, acompanha-a até ao fim, sem mostrar o erro. Enquanto a execução está em curso, o ecrã de quem a iniciou repete a consulta de 5 em 5 s, para não depender só dos eventos, e junta-lhe a percentagem de cada vídeo que recebe do worker. Enquanto não conhecer nenhuma percentagem, por exemplo logo depois de recarregar, mostra só o estado, com o texto "A processar…", sem número. `imgId` e `name` são `null` quando a falha não é de um ficheiro, por exemplo no arranque, ao guardar os resultados ou numa junção sem vídeo culpado.
 
 ### 6.2 Mensagens entre serviços
 

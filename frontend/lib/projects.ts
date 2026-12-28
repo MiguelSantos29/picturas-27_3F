@@ -1008,6 +1008,11 @@ export interface ProjectRun {
 export const isRunOpen = (run: ProjectRun | null | undefined) =>
   !!run && ["starting", "processing", "merging", "finalizing"].includes(run.status);
 
+// After PROJECT_BUSY: the run in the way may have ended before it was read. An ended run
+// that this page already knew is an older one.
+export const isRunToFollow = (last: ProjectRun | null, knownRunId: string | undefined) =>
+  !!last && last.startedByMe && (isRunOpen(last) || last.runId !== knownRunId);
+
 export const fetchLastRun = async (
   uid: string,
   pid: string,
@@ -1101,7 +1106,6 @@ export async function setProjectDirty({
   ownerId,
   shareId,
   dirty,
-  projectVersion,
 }: {
   userId: string;
   projectId: string;
@@ -1109,24 +1113,18 @@ export async function setProjectDirty({
   ownerId?: string;
   shareId?: string;
   dirty: boolean;
-  projectVersion: number;
-}): Promise<{ newVersionHeader?: string }> {
+}): Promise<void> {
   const isShare = !!shareId;
   const pathUid = isShare ? (ownerId ?? userId) : userId;
 
   // só buildQuery quando for share
   const query = isShare ? buildQuery({ ownerId, shareId }) : "";
 
-  const resp = await api.post(
+  await api.post(
     `/projects/${pathUid}/${projectId}/dirty${query}`,
     { dirty },
     {
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "X-Project-Version": String(projectVersion),
-      },
+      headers: { Authorization: `Bearer ${token}` },
     },
   );
-
-  return { newVersionHeader: resp.headers?.["x-project-version"] };
 }

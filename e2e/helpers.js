@@ -113,13 +113,8 @@ async function newBrowser(t, account) {
   return {
     async open(project, query = "") {
       const page = await context.newPage();
-      // The page tells the server that nothing is being edited, which gives the project a
-      // new version. Clicking before the answer would send the old one.
-      const ready = page.waitForResponse((r) => new URL(r.url()).pathname.endsWith("/dirty"), { timeout: 20000 });
       await page.goto(`${BASE}/dashboard/${project.id}${query}`);
       await page.getByRole("button", { name: "Apply" }).waitFor({ timeout: 20000 });
-      await ready;
-      await sleep(300);
       return page;
     },
   };

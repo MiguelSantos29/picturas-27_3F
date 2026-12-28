@@ -556,15 +556,6 @@ export const useAssistantSuggest = (
   });
 };
 
-export const useSetProjectDirty = () => {
-  const qc = useQueryClient();
-
-  return useMutation({
-    mutationFn: setProjectDirty,
-    onSuccess: (resp, vars) => {
-      const projectKey = ["project", vars.userId, vars.projectId, vars.token, vars.ownerId, vars.shareId];
-      bumpProjectVersion(qc, projectKey, resp.newVersionHeader);
-    },
-  });
-};
-
+// One at a time and in order: the last mark sent is the one that stays
+export const useSetProjectDirty = (projectId: string) =>
+  useMutation({ mutationFn: setProjectDirty, scope: { id: `dirty:${projectId}` } });

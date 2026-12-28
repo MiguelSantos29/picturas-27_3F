@@ -81,8 +81,20 @@ test("two tabs apply at the same time: one run, and it reaches its end", async (
   const last = await project.ended();
   assert.deepEqual([last.status, last.failed, last.refunded], ["completed", [], 0]);
   assert.equal((await project.results()).length, 2);
-  // The refused tab may have had an old version of the project, and only tells so
-  await Promise.any(tabs.map(h.showsResults));
+  // The refused tab follows the same run
+  await Promise.all(tabs.map(h.showsResults));
+});
+
+test("opening a project in another tab does not stop the first one from applying", async (t) => {
+  const me = await h.newAccount();
+  const project = await h.newProject(me, [h.sample("sample_6s.mov")], [h.BRIGHTNESS]);
+  const browser = await h.newBrowser(t, me);
+  const first = await browser.open(project);
+  await browser.open(project);
+  await h.sleep(1000);
+  await h.apply(first);
+  await h.showsResults(first);
+  assert.equal((await project.run()).status, "completed");
 });
 
 test("reload in the middle: no 0%, the bar goes on, and the run can be cancelled", async (t) => {

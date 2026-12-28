@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { fetchLastRun, isRunOpen, ProjectRun } from "@/lib/projects";
+import { fetchLastRun, isRunOpen, isRunToFollow, ProjectRun } from "@/lib/projects";
 import { useGetLastRun, useGetSocket } from "@/lib/queries/projects";
 import { addRunProgress, addVideoProgress, knownPercent, NO_PROGRESS } from "@/lib/run-progress";
 
@@ -118,13 +118,18 @@ export function useProjectRun(ids: RunIds, files: number, onEnd: (run: ProjectRu
   );
 
   // The request was rejected. If the run was created and failed, the error of the
-  // request was its only notice.
+  // request was its only notice. If another tab of this account got there first, this
+  // one follows that run. Returns whether it does.
   const rejected = useCallback(
-    async (known: boolean) => {
+    async (code: string | undefined) => {
       const previous = run?.runId;
+      let following = false;
       try {
         const last = await fetchLastRun(uid, pid, token, ownerId, shareId);
-        if (known && last && last.runId !== previous && !isRunOpen(last)) {
+        if (code === "PROJECT_BUSY") {
+          following = isRunToFollow(last, previous);
+          if (following) follow(last!.runId);
+        } else if (code && last && last.runId !== previous && !isRunOpen(last)) {
           closeNotice(last.runId);
           setFollowed(null);
         }
@@ -133,8 +138,9 @@ export function useProjectRun(ids: RunIds, files: number, onEnd: (run: ProjectRu
         // The next read tells
       }
       setStarting(false);
+      return following;
     },
-    [run?.runId, uid, pid, token, ownerId, shareId, qc, closeNotice],
+    [run?.runId, uid, pid, token, ownerId, shareId, qc, closeNotice, follow],
   );
 
   const showNotice =

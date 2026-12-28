@@ -74,14 +74,16 @@ const RUN_FIELDS = [
   "prevCommittedToken", "prevCommittedTools", "chargedAdvancedTools", "pendingAdvancedOps",
 ];
 
+const DIRTY_FIELDS = ["dirty", "dirtyUpdatedAt", "dirtyBy"];
+
 module.exports.updateIfVersion = async (user_id, project_id, project, expectedVersion) => {
   const raw = project.toObject ? project.toObject() : project;
 
   // remove campos que não se quer "setar"
   const { _id, user_id: _uid, version, __v, sharedLinks, ...rest } = raw;
-  // These belong to the runs. Writing back the values read before would undo what a
-  // run published while the project was being edited.
-  for (const field of RUN_FIELDS) delete rest[field];
+  // These have their own updates. Writing back the values read before would undo what
+  // a run published, or the mark of unsaved changes, while the project was being edited.
+  for (const field of [...RUN_FIELDS, ...DIRTY_FIELDS]) delete rest[field];
 
   return await Project.findOneAndUpdate(
     { user_id: user_id, _id: project_id, version: expectedVersion },

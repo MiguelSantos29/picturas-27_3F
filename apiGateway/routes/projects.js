@@ -921,16 +921,10 @@ router.post("/:user/:project/dirty", auth.checkProjectAccess, (req, res) => {
       params: req.query.share ? { share: req.query.share } : undefined,
       headers: {
         Authorization: req.headers["authorization"],
-        "X-Project-Version": req.headers["x-project-version"],
         "X-Caller-Id": callerId,
       },
     })
-    .then((resp) => {
-      if (resp.headers?.["x-project-version"]) {
-        res.set("X-Project-Version", resp.headers["x-project-version"]);
-      }
-      return res.sendStatus(204);
-    })
+    .then(() => res.sendStatus(204))
     .catch((err) => forwardAxiosError(res, err, "Error setting dirty flag"));
 });
 

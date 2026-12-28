@@ -527,7 +527,8 @@ const handleCancel = () => {
                             processStartTimeRef.current = null;
                             processIsAiRef.current = false;
                             const code = errorCode(error);
-                            await run.rejected(code !== undefined);
+                            // Started in another tab: its progress says it all
+                            if (await run.rejected(code)) return;
 
                             if (code === "RUN_CANCELLED") return showCancelled();
                             const { title, description } = getErrorMessage(

@@ -103,27 +103,12 @@ export function ProjectProvider({
   }, [preview.waiting, preview]);
 
   // -------------------- DIRTY SYNC (RNF46/RF50 server-side) --------------------
-  const setDirtyMut = useSetProjectDirty();
-
-  // guarda a versão “mais recente” conhecida sem depender só de props
-  const vLocalRef = useRef<number>(Number(project.version) || 0);
+  const setDirtyMut = useSetProjectDirty(project._id);
 
   useEffect(() => {
     const v = Number(project.version);
-    if (Number.isFinite(v)) {
-      vLocalRef.current = v;
-      setVersion(v);
-    }
+    if (Number.isFinite(v)) setVersion(v);
   }, [project.version]);
-
-  function getLatestVersion() {
-    const projectKey = ["project", session.user._id, project._id, session.token, ownerId, shareId];
-    const cached = qc.getQueryData<any>(projectKey);
-    const vCached = Number(cached?.version);
-
-    const candidates = [vLocalRef.current, vCached].filter(Number.isFinite) as number[];
-    return candidates.length ? Math.max(...candidates) : vLocalRef.current;
-  }
 
   // evita repetir chamadas se o boolean não mudou
   const lastDirtySent = useRef<boolean | null>(null);
@@ -144,32 +129,17 @@ export function ProjectProvider({
     // se a mutation não está pronta (ex: sem sessão), não faz nada
     if (!session?.token || !session?.user?._id || !project?._id) return;
 
-    const v = getLatestVersion();
-    if (!Number.isFinite(v)) return;
-
-      setDirtyMut.mutate(
-        {
+    setDirtyMut.mutate(
+      {
         userId: session.user._id,
         projectId: project._id,
         token: session.token,
         ownerId,
         shareId,
         dirty: hasUnsavedChanges,
-        projectVersion: v,
       },
       {
-        onSuccess: (resp: any) => {
-          const newV = Number(resp?.newVersionHeader);
-          if (Number.isFinite(newV)) {
-            vLocalRef.current = newV;
-            setVersion(newV); // <- ESTA LINHA é a diferença
-          }
-        },
-        onError: (err: any) => {
-          // 409 é “normal” se alguém mexeu na versão entre cliques — não precisa toast
-          const status = err?.status ?? err?.response?.status;
-          if (status === 409) return;
-
+        onError: () => {
           // throttling de toast (ex: offline)
           const now = Date.now();
           if (now - lastErrorAt.current < 4000) return;
@@ -227,10 +197,7 @@ export function ProjectProvider({
       applyingRemote.current = true;
       try {
         // atualiza version primeiro
-        if (Number.isFinite(newV)) {
-          vLocalRef.current = newV;
-          setVersion(newV);
-        }
+        if (Number.isFinite(newV)) setVersion(newV);
 
         // aplica operação
         switch (op.type) {

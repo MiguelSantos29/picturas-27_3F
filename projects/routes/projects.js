@@ -2127,42 +2127,19 @@ router.delete("/:owner/:project/presence", async (req, res) => {
   return res.sendStatus(204);
 });
 
-// marcar projeto como dirty/clean (server-side)
+// marcar projeto como dirty/clean (server-side). Only the mark is saved: opening a
+// project must not make the version of another open tab old.
 router.post(
   "/:user/:project/dirty",
   checkSharePermission,
   requireEditPermission,
   enforcePresenceLimit,
-  requireProjectVersion,
   async (req, res) => {
     try {
-      const dirty = !!req.body?.dirty;
-
-      const project = await Project.getOne(req.params.user, req.params.project);
-      if (!project) return res.status(404).jsonp("Project not found");
-
-      // atualiza flags
-      project.dirty = dirty;
-      project.dirtyUpdatedAt = new Date();
-      project.dirtyBy = getCallerId(req) || project.user_id;
-
-      const updated = await Project.updateIfVersion(
-        req.params.user,
-        req.params.project,
-        project,
-        req.expectedVersion
-      );
-
-      if (!updated) {
-        const fresh = await Project.getOne(req.params.user, req.params.project);
-        return res.status(409).jsonp({
-          message: "Project version conflict",
-          serverVersion: fresh?.version ?? null,
-        });
-      }
-
-      res.set("X-Project-Version", String(updated.version));
-      return res.sendStatus(204);
+      const { matchedCount } = await Project.updateRaw(req.params.user, req.params.project, {
+        $set: { dirty: !!req.body?.dirty, dirtyUpdatedAt: new Date(), dirtyBy: getCallerId(req) || req.params.user },
+      });
+      return matchedCount ? res.sendStatus(204) : res.status(404).jsonp("Project not found");
     } catch (err) {
       console.error("Error setting dirty:", err);
       return res.status(500).jsonp("Error setting dirty flag");

@@ -755,4 +755,32 @@ describe('runs', { skip }, () => {
     await w.reply('b.mp4');
     assert.equal((await w.lastRun()).status, 'completed');
   });
+
+  // Every page that opens sends the mark; it used to give the project a new version
+  test('the mark of unsaved changes does not touch the version', async () => {
+    await open({ files: ['a.mp4'], tools: [brightness], users: { ana: 'free', rui: 'free' } });
+    const { version } = await w.project();
+    const mark = (dirty, options) => w.request('POST', '/dirty', { body: { dirty }, version: null, ...options });
+
+    assert.equal((await mark(false)).status, 204);
+    assert.equal((await mark(true, { version: version - 1 })).status, 204, 'an old version is not compared');
+    let project = await w.project();
+    assert.deepEqual([project.version, project.dirty, String(project.dirtyBy)], [version, true, w.ownerId]);
+
+    // Sharing still refuses unsaved changes
+    const share = () => w.request('POST', '/share', { body: { permission: 'edit' }, version });
+    let answer = await share();
+    assert.deepEqual([answer.status, answer.body.code], [409, 'UNSAVED_CHANGES']);
+    assert.equal((await w.process({ version })).status, 201, 'a tab that was already open can still apply');
+    await w.reply('a.mp4');
+
+    // An edit that read the project before the mark does not undo it
+    const read = await w.project();
+    await mark(false);
+    await w.projects.updateIfVersion(w.ownerId, w.projectId, read, version);
+    project = await w.project();
+    assert.deepEqual([project.version, project.dirty], [version + 1, false]);
+    answer = await w.request('POST', '/share', { body: { permission: 'edit' } });
+    assert.equal(answer.status, 201);
+  });
 });
