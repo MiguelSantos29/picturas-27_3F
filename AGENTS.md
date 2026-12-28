@@ -135,7 +135,8 @@ cd Tools/video && python3 -m venv .venv && .venv/bin/pip install -r requirements
   (`rejectUnauthorized: false`); several secrets are committed. Known issues, not patterns.
 - RabbitMQ consumers must survive broker restarts.
 - The image tools auto-acknowledge messages: if one dies midway, the run only ends when it
-  expires (`RUN_IMAGE_TIMEOUT_MIN`). A message without a parameter the tool needs kills it.
+  expires (`RUN_IMAGE_TIMEOUT_MIN`). A request it cannot read, e.g. without a parameter, is answered
+  with an error by `Tools/utils/tool_msg.py`.
 - The users service answers some errors with non-standard 701/702 statuses. A refused charge is a
   403 with `QUOTA_EXCEEDED`.
 - Every step of `runManager.js` may be repeated: `maintain()` takes up what a passing failure left

@@ -627,7 +627,7 @@ Exemplo: juntar V1 (20 s, 1920×1080 a 30 fps, com som) e V2 (10 s, 1080×1920 a
 | Pré-visualização de um vídeo | `projects` → `video_tool` | `video_queue` | `mode: "effects"`, `preview: true`, `progress` e `audio`. Leva `previewId` em vez de `runId`. Não envia sinal de atividade |
 | Resposta do worker | `video_tool` → `projects` | `project_queue` | `runId`, `jobId`; `output.playerURI` no MOV; códigos novos; num erro, `error.imgId` com o vídeo culpado, também na junção, ou `null` se não houver um. `status` passa a ter também `cancelled`: a tarefa foi interrompida ou descartada na fila |
 | Sinal de atividade | `video_tool` → `projects` | `project_queue` | Novo: `type: "activity"`, `runId`, `jobId`, `attempt`, `stage`, `percent`. Sai no início de cada tentativa e, com o progresso, no máximo 1 por minuto |
-| Erro de uma ferramenta de imagem | ferramenta → `projects` | `project_queue` | Mesmos campos. Corrige-se `Tools/utils/tool_msg.py`, que hoje falha ao enviar um erro |
+| Erro de uma ferramenta de imagem | ferramenta → `projects` | `project_queue` | Mesmos campos. Corrige-se `Tools/utils/tool_msg.py`, que hoje falha ao enviar um erro. Um pedido que a ferramenta não consegue ler, por exemplo sem um parâmetro, também recebe este erro e a ferramenta continua a trabalhar |
 | Progresso | `video_tool` → `ws_gateway` | `ws_queue` | `runId`, `stage` (`effects` ou `merge`). Só serve para o ecrã |
 | Progresso de uma imagem | `projects` → `ws_gateway` | `ws_queue` | O `process-update` da base, agora com `projectId`, `runId` e `percent`. Serve só para o progresso e não indica o fim |
 | Erro durante uma execução | — | — | O `process-error` da base deixa de sair. As falhas vão todas no `process-finished` (RC7) |
