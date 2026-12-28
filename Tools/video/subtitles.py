@@ -49,11 +49,12 @@ def write_captions(segments, path, duration, progress):
     return count
 
 
-def caption_video(input_path, output_path, info, progress):
+def caption_video(input_path, output_path, info, progress, encoding, timeout):
+    """Returns False if there was nothing to write, and the output is a copy of the input."""
     if not info["has_audio"]:
         shutil.copyfile(input_path, output_path)
         progress(100)
-        return
+        return False
 
     with tempfile.TemporaryDirectory(prefix="speech-", dir=Path(output_path).parent) as work:
         # Detect input language; transcribe, never silently translate it.
@@ -65,18 +66,19 @@ def caption_video(input_path, output_path, info, progress):
         if not write_captions(segments, captions, info["duration"], progress):
             shutil.copyfile(input_path, output_path)
             progress(100)
-            return
+            return False
 
         # Fixed relative filename avoids FFmpeg filter escaping of user paths.
         cmd = [
             "ffmpeg", "-y", "-v", "error", "-i", str(Path(input_path).resolve()),
             "-map", "0:v:0", "-map", "0:a:0?",
             "-vf", "subtitles=captions.srt:force_style='FontName=DejaVu Sans,FontSize=20,Outline=1,MarginV=16'",
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
-            "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart",
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", encoding["crf"],
+            "-pix_fmt", "yuv420p", *encoding["audio"], "-movflags", "+faststart",
             str(Path(output_path).resolve()),
         ]
-        result = subprocess.run(cmd, cwd=work, capture_output=True, text=True, timeout=1800)
+        result = subprocess.run(cmd, cwd=work, capture_output=True, text=True, timeout=timeout)
         if result.returncode:
             raise RuntimeError(f"Could not render subtitles: {result.stderr[-500:]}")
         progress(100)
+        return True

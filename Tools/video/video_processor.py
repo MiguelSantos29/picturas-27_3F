@@ -14,6 +14,7 @@ in sync. Trim times always refer to the original video.
 """
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 import time
@@ -54,6 +55,16 @@ class OutputCheckFailed(Exception):
 
 # Accepted difference between the expected and the real duration of a result
 DURATION_TOLERANCE_S = 0.1
+
+# How a video is written. In a pipeline of phase 3 only the last step compresses with
+# loss: the others are almost lossless (DA-04).
+FINAL = {"crf": "23", "audio": ["-c:a", "aac", "-b:a", "128k"]}
+CAPTIONS = {"crf": "23", "audio": ["-c:a", "aac"]}  # without phase 3 tools
+INTERMEDIATE = {"crf": "12", "audio": ["-c:a", "pcm_s16le"]}
+# Longest time to burn captions: as before, or up to the deadline of the task (L14)
+CAPTIONS_TIMEOUT_S = 1800
+LONG_CAPTIONS_TIMEOUT_S = 3 * 3600
+
 # Progress goes out at least this often, even if it did not rise 2%
 PROGRESS_INTERVAL_S = 3
 
@@ -127,8 +138,11 @@ def probe(path: str, prefer_video_duration: bool = False) -> dict:
         "fps": fps,
         "fps_str": fps_str,
         "video_codec": video.get("codec_name"),
+        "pix_fmt": video.get("pix_fmt"),
+        "major_brand": (fmt.get("tags") or {}).get("major_brand"),
         "audio_codec": audio.get("codec_name") if audio else None,
         "has_audio": audio is not None,
+        "audio_channels": int(audio.get("channels") or 0) if audio else 0,
         "format_name": fmt.get("format_name"),
         "size_bytes": int(fmt.get("size") or os.path.getsize(path)),
     }
@@ -204,14 +218,37 @@ def validate_tools(tools: list) -> None:
             )
 
 
-def check_output(path: str, expected: float, fps: float) -> dict:
+def even(n: int) -> int:
+    """H.264/yuv420p requires even dimensions: an odd one gains a pixel."""
+    return n + n % 2
+
+
+def throttled(progress_cb, expected: int):
+    """Counts one more frame each time it is called, and reports the percentage now and then."""
+    frames, last_pct, last_time = 0, -1, time.monotonic()
+
+    def count():
+        nonlocal frames, last_pct, last_time
+        frames += 1
+        pct = min(99, int(frames * 100 / expected))
+        late = time.monotonic() - last_time >= PROGRESS_INTERVAL_S
+        if progress_cb and (late or (pct != last_pct and (pct - last_pct >= 2 or pct == 99))):
+            last_pct, last_time = pct, time.monotonic()
+            progress_cb(pct)
+
+    return count
+
+
+def check_output(path: str, expected: float, fps: float, tolerance: float = None) -> dict:
     """Opens a produced video and compares its duration with the expected one."""
     try:
         result = probe(path, prefer_video_duration=True)
     except InvalidVideo as error:
         raise OutputCheckFailed(str(error))
     # with very few frames per second, one frame is more than the tolerance
-    if abs(result["duration"] - expected) > max(DURATION_TOLERANCE_S, 1 / fps) + 1e-3:
+    if tolerance is None:
+        tolerance = max(DURATION_TOLERANCE_S, 1 / fps)
+    if abs(result["duration"] - expected) > tolerance + 1e-3:
         raise OutputCheckFailed(
             f"The result has {result['duration']:.2f} s and should have {expected:.2f} s"
         )
@@ -219,7 +256,7 @@ def check_output(path: str, expected: float, fps: float) -> dict:
 
 
 def _process_video(input_path: str, output_path: str, tools: list,
-                  progress_cb=None, preview: bool = False) -> dict:
+                  progress_cb=None, preview: bool = False, encoding: dict = FINAL) -> dict:
     """Applies `tools` (ordered) to the video at `input_path` and writes MP4 to `output_path`.
 
     `progress_cb(percent: int)` is called as frames are processed.
@@ -261,7 +298,7 @@ def _process_video(input_path: str, output_path: str, tools: list,
     decoder = subprocess.Popen(decode_cmd, stdout=subprocess.PIPE, stderr=dec_err)
     encoder = None
     frames = 0
-    last_pct, last_time = -1, time.monotonic()
+    report = throttled(progress_cb, expected_frames)
 
     try:
         while True:
@@ -273,24 +310,19 @@ def _process_video(input_path: str, output_path: str, tools: list,
 
             if encoder is None:
                 encoder = _start_encoder(input_path, tmp_out, out.size, info,
-                                         start, duration, speed, enc_err)
+                                         start, duration, speed, enc_err, encoding)
             encoder.stdin.write(out.tobytes())
             frames += 1
-
-            pct = min(99, int(frames * 100 / expected_frames))
-            late = time.monotonic() - last_time >= PROGRESS_INTERVAL_S
-            if progress_cb and (late or (pct != last_pct and (pct - last_pct >= 2 or pct == 99))):
-                last_pct, last_time = pct, time.monotonic()
-                progress_cb(pct)
+            report()
 
         decoder.stdout.close()
         if decoder.wait() != 0:
-            raise ProcessingError(_read(dec_err) or "Failed to decode the video")
+            raise ProcessingError(read_errors(dec_err) or "Failed to decode the video")
         if encoder is None:
             raise InvalidVideo("The video has no readable frames in the requested window")
         encoder.stdin.close()
         if encoder.wait() != 0:
-            raise ProcessingError(_read(enc_err) or "Failed to encode the video")
+            raise ProcessingError(read_errors(enc_err) or "Failed to encode the video")
 
         # When the file does not say how long the picture is, the images read do
         expected = duration / speed if info["video_duration"] else frames / info["fps"]
@@ -315,7 +347,7 @@ def _process_video(input_path: str, output_path: str, tools: list,
     return result
 
 
-def _start_encoder(input_path, out_path, size, info, start, duration, speed, err_file):
+def _start_encoder(input_path, out_path, size, info, start, duration, speed, err_file, encoding):
     ow, oh = size
     cmd = [
         "ffmpeg", "-y", "-v", "error",
@@ -325,7 +357,7 @@ def _start_encoder(input_path, out_path, size, info, start, duration, speed, err
     if info["has_audio"]:
         # same time window as the video => audio in sync with the picture
         cmd += ["-ss", f"{start:.3f}", "-t", f"{duration:.3f}", "-i", input_path,
-                "-map", "0:v:0", "-map", "1:a:0", "-c:a", "aac", "-b:a", "128k"]
+                "-map", "0:v:0", "-map", "1:a:0", *encoding["audio"]]
         # silence past the end of the picture, where -shortest cuts. Without it, a
         # short sound would end the encoder while there still are images to write
         filters = [f"apad=whole_dur={duration / speed + 1:.3f}"]
@@ -338,26 +370,69 @@ def _start_encoder(input_path, out_path, size, info, start, duration, speed, err
     cmd += [
         # H.264/yuv420p requires even dimensions
         "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2",
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", encoding["crf"],
         "-pix_fmt", "yuv420p", "-movflags", "+faststart",
         "-shortest", "-f", "mp4", out_path,
     ]
     return subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=err_file)
 
 
-def _read(f) -> str:
+def read_errors(f) -> str:
     f.seek(0)
     return f.read().decode(errors="replace").strip()[-500:]
 
 
+def _copy_video(input_path: str, output_path: str):
+    """The result of a video that nothing changes, or None if the picture must be encoded.
+
+    The picture is kept. Without anything to convert, the file is the original one.
+    """
+    info = probe(input_path)
+    # ffprobe gives MP4 and MOV the same name; without a brand, it is a MOV
+    is_mp4 = "mp4" in (info["format_name"] or "") and (info["major_brand"] or "qt").strip() != "qt"
+    if info["video_codec"] != "h264" or info["pix_fmt"] not in ("yuv420p", "yuvj420p"):
+        return None
+    same_audio = info["audio_codec"] in (None, "aac")
+    tmp_out = output_path + ".part.mp4"
+    try:
+        if is_mp4 and same_audio:
+            shutil.copyfile(input_path, tmp_out)
+            result = probe(tmp_out)
+        else:
+            audio = ["-c:a", "copy"] if same_audio else FINAL["audio"]
+            res = subprocess.run(
+                ["ffmpeg", "-y", "-v", "error", "-i", input_path, "-map", "0:v:0", "-map", "0:a:0?",
+                 "-c:v", "copy", *audio, "-movflags", "+faststart", "-f", "mp4", tmp_out],
+                capture_output=True, text=True)
+            if res.returncode:
+                raise ProcessingError(res.stderr.strip()[-500:])
+            result = check_output(tmp_out, info["video_duration"] or info["duration"], info["fps"])
+        os.replace(tmp_out, output_path)
+    finally:
+        if os.path.exists(tmp_out):
+            os.remove(tmp_out)
+    result["frames"] = round(result["duration"] * result["fps"])
+    return result
+
+
 def process_video(input_path: str, output_path: str, tools: list,
-                  progress_cb=None, preview: bool = False) -> dict:
+                  progress_cb=None, preview: bool = False,
+                  intermediate: bool = False, allow_copy: bool = False) -> dict:
     """Run caption stages in order, keeping the existing fast path for other tools.
 
     Captioning is a video-to-video effect. Effects after it act on the captioned
     frames too. Work stays temporary until the entire pipeline succeeds.
+
+    `intermediate`: another task will read the result, so it is written almost without
+    loss. `allow_copy`: what nothing changes is copied. One of them comes in every
+    pipeline with phase 3 tools; the others give the same result as before.
     """
     validate_tools(tools)
+    if allow_copy and not tools and (copied := _copy_video(input_path, output_path)):
+        if progress_cb:
+            progress_cb(100)
+        return copied
+    last_encoding = INTERMEDIATE if intermediate else FINAL
     if tools and tools[-1].get("procedure") == "extract_frames":
         from frame_extraction import extract_frames
         if len(tools) == 1:
@@ -381,8 +456,9 @@ def process_video(input_path: str, output_path: str, tools: list,
                                   lambda pct: progress_cb(70 + int(pct * 0.3)) if progress_cb else None,
                                   preview=preview)
     if not any(t.get("procedure") == "subtitles" for t in tools):
-        return _process_video(input_path, output_path, tools, progress_cb, preview)
+        return _process_video(input_path, output_path, tools, progress_cb, preview, last_encoding)
 
+    lossless_steps = intermediate or allow_copy
     from subtitles import caption_video
 
     stages, pending = [], []
@@ -421,14 +497,21 @@ def process_video(input_path: str, output_path: str, tools: list,
                 if progress_cb:
                     progress_cb(min(99, int((index + percent / 100) * 100 / len(stages))))
 
+            is_last = index == len(stages) - 1
+            encoding = INTERMEDIATE if lossless_steps and not is_last else last_encoding
             progress(0)
             if stage is None:
                 source = probe(current, prefer_video_duration=True)
-                caption_video(current, next_path, probe(current), progress)
+                burned = caption_video(current, next_path, probe(current), progress,
+                                       encoding if lossless_steps else CAPTIONS,
+                                       LONG_CAPTIONS_TIMEOUT_S if lossless_steps else CAPTIONS_TIMEOUT_S)
+                if not burned and is_last and lossless_steps and not intermediate:
+                    # Nothing to write: what was copied still has to be compressed
+                    _process_video(current, next_path, [], progress, encoding=encoding)
                 check_output(next_path, source["duration"], source["fps"])
             else:
                 _process_video(current, next_path, stage, progress,
-                               preview=preview and index == preview_stage)
+                               preview=preview and index == preview_stage, encoding=encoding)
             current = next_path
         result = probe(current)
         result["frames"] = round(result["duration"] * result["fps"])

@@ -26,6 +26,7 @@ import utils.env as env
 from cancellation import CancelWatch
 from effects import UnsupportedEffect
 from frame_extraction import InvalidExtraction
+from merge import merge_videos
 from video_processor import (InvalidSpeed, InvalidTrim, InvalidVideo, OutputCheckFailed,
                              process_video)
 
@@ -59,7 +60,6 @@ ERRORS = {
 # Times a job may start, counting the first
 MAX_ATTEMPTS = int(os.getenv("VIDEO_MAX_ATTEMPTS", "2"))
 ACTIVITY_INTERVAL_S = 60
-STAGE = "effects"
 
 
 def error_code(error):
@@ -154,13 +154,14 @@ class VideoWorker:
             output["frames"] = video_info["frames"]
         self._reply(job, started, "success", output=output)
 
-    def _reply_error(self, job, started, code, message):
-        print(f"[video] run={job['runId']} job={job['jobId']} video={job['imgId']} "
+    def _reply_error(self, job, started, code, message, img_id=None):
+        img_id = img_id or job["imgId"]
+        print(f"[video] run={job['runId']} job={job['jobId']} video={img_id} "
               f"code={code} cause={message}", flush=True)
         self._reply(job, started, "error", error={
             "code": CODES[code],
             "message": message,
-            "imgId": job["imgId"],
+            "imgId": img_id,  # null when the merge fails and no video is to blame
             "details": {"inputFileURI": job["input"]},
         })
 
@@ -175,7 +176,7 @@ class VideoWorker:
                 "projectId": progress.get("projectId"),
                 "imgId": progress.get("imgId"),
                 "runId": job["runId"],
-                "stage": STAGE,
+                "stage": job["stage"],
                 "preview": job["preview"],
                 "percent": percent,
             })
@@ -188,21 +189,26 @@ class VideoWorker:
         job["last_activity"] = time.monotonic()
         self._publish(PROJECT_QUEUE, {
             "type": "activity", "runId": job["runId"], "jobId": job["jobId"],
-            "attempt": job["attempt"], "stage": STAGE, "percent": percent,
+            "attempt": job["attempt"], "stage": job["stage"], "percent": percent,
         })
 
     @staticmethod
     def _read_job(body):
         info = json.loads(body.decode())
         params = info["parameters"]
+        merging = params.get("mode") == "merge"
         return {
             "msg_id": info["messageId"],
             "procedure": info.get("procedure"),
             "runId": params.get("runId"),
             "jobId": params.get("jobId"),
             "imgId": params.get("imgId"),
-            "input": params["input"],
+            "stage": "merge" if merging else "effects",
+            "input": None if merging else params["input"],
+            "inputs": params["inputs"] if merging else None,
             "output": params["output"]["uri"],
+            "intermediate": bool(params["output"].get("intermediate")),
+            "allow_copy": bool(params["output"].get("allowCopy")),
             "tools": params.get("tools") or [],
             "preview": bool(params.get("preview")),
             "progress": params.get("progress") or {},
@@ -220,12 +226,12 @@ class VideoWorker:
             ch.basic_ack(delivery_tag=method.delivery_tag)
             return
 
-        print(f"[video] run={job['runId']} job={job['jobId']} preview={job['preview']} "
+        print(f"[video] run={job['runId']} job={job['jobId']} stage={job['stage']} preview={job['preview']} "
               f"tools={[t.get('procedure') for t in job['tools']]}", flush=True)
         try:
             self._process(job, started)
         except Exception as e:  # noqa: BLE001 - every failure is reported
-            self._reply_error(job, started, error_code(e), str(e))
+            self._reply_error(job, started, error_code(e), str(e), getattr(e, "img_id", None))
 
         # manual ack only at the end
         ch.basic_ack(delivery_tag=method.delivery_tag)
@@ -252,8 +258,12 @@ class VideoWorker:
 
         with CancelWatch(lambda: is_cancelled(job["folder"])) as watch:
             try:
-                result = process_video(job["input"], job["output"], job["tools"],
-                                       preview=job["preview"], progress_cb=progress)
+                if job["stage"] == "merge":
+                    result = merge_videos(job["inputs"], job["output"], progress_cb=progress)
+                else:
+                    result = process_video(job["input"], job["output"], job["tools"],
+                                           preview=job["preview"], progress_cb=progress,
+                                           intermediate=job["intermediate"], allow_copy=job["allow_copy"])
             except Exception:
                 if not watch.cancelled:
                     raise
