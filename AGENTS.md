@@ -42,14 +42,28 @@ Behind the gateway:
 
 ### Processing flow
 
+- **Runs**: each "Apply" is one record in the `runs` collection of `projects`, with its files,
+  tools, charge and state. `projects/utils/runManager.js` owns every state change (start, replies,
+  cancel, expiry, saving, refund, restart); `utils/runs.js` builds the record and its tasks. A
+  project has at most one open run (`PROJECT_BUSY`). A run may end with some files failed: the
+  others are published. Cancelled or failed runs keep the previous results. States and rules:
+  `docs/F3-modelos.md` section 4 and `docs/F3-contratos.md`.
+- **Quota**: `users` charges and refunds by `runId`, once each, on the day of the charge.
 - **Images**: `projects` sends one message per (image, tool) step and advances the chain when
   the tool replies on `project_queue`. Progress goes to the browser through `ws_queue`.
 - **Videos**: `projects` sends **one** message per video carrying the whole pipeline to
   `video_queue`. The worker probes with ffprobe, decodes once, applies the frame effects
   (`Tools/video/effects.py`, same PIL operations as the image tools), and encodes once to
   MP4/H.264 + AAC, keeping the audio. It reports progress as `video-progress` events on
-  `ws_queue`, acks only at the end and leaves no partial output on failure. Preview mode
-  renders only the first `VIDEO_PREVIEW_SECONDS` (3 s).
+  `ws_queue`, checks the output file, acks only at the end and leaves no partial output on
+  failure. Preview mode renders only the first `VIDEO_PREVIEW_SECONDS` (3 s).
+- **Folder of a run** (in `image_data`): `projects` leaves there the cancel signal, which the
+  worker looks for twice a second, and the worker counts its attempts (at most 2). While it works
+  it also sends an `activity` message to `project_queue`, at most once a minute, which renews the
+  expiry of the run.
+- **End of a run**: a single `process-finished` event with the state, the refund and the failures
+  as codes. The frontend reads `GET .../process/run` when the page opens and has the texts of all
+  codes in `frontend/lib/error-messages.ts`. Never send a technical message to the browser.
 
 ### Media types
 
@@ -86,6 +100,7 @@ Replacing an older (e.g. Phase 1) checkout: it shares the Compose project name `
 its volumes, whose S3 layout (one bucket per user) is incompatible. Run
 `docker compose down -v --remove-orphans` once before the first `up`.
 
+Tests of `apiGateway`, `users`, `projects` and `frontend`: see "Testing" in `README.md`.
 Video worker tests run on the host (needs ffmpeg/ffprobe on the PATH, no Docker):
 
 ```bash
@@ -101,7 +116,7 @@ cd Tools/video && python3 -m venv .venv && .venv/bin/pip install -r requirements
 
 ## Conventions
 
-- Code, comments, identifiers and user-facing messages in English.
+- Code, comments and identifiers in English. New user-facing messages in European Portuguese.
 - Extend the existing design instead of rewriting it; change base behaviour only when needed.
 - Small commits with descriptive subjects (under 72 characters).
 - Keep each file's existing line endings: some files are stored with CRLF. Do not reformat
@@ -119,9 +134,13 @@ cd Tools/video && python3 -m venv .venv && .venv/bin/pip install -r requirements
 - Internal service-to-service TLS certificates are expired and not validated
   (`rejectUnauthorized: false`); several secrets are committed. Known issues, not patterns.
 - RabbitMQ consumers must survive broker restarts.
-- The image tools auto-acknowledge messages and swap `messageId`/`correlationId` in their error
-  replies, so their errors do not reach the user.
-- The users service answers errors with a non-standard 701 status (including "daily limit
-  reached"); `projects` maps that case to 403 before replying.
-- Image/video handling is branched in the orchestrator, PIL effects are duplicated in
-  `Tools/video/effects.py`, and there is a single `video_tool` with no replicas.
+- The image tools auto-acknowledge messages: if one dies midway, the run only ends when it
+  expires (`RUN_IMAGE_TIMEOUT_MIN`). A message without a parameter the tool needs kills it.
+- The users service answers some errors with non-standard 701/702 statuses. A refused charge is a
+  403 with `QUOTA_EXCEEDED`.
+- `proxy_read_timeout` of `/api-gateway/` must stay above `RUN_START_TIMEOUT_MIN`.
+- Image/video handling is branched in the orchestrator and PIL effects are duplicated in
+  `Tools/video/effects.py`. `video_tool` handles one video at a time; `VIDEO_WORKERS` sets how
+  many run. It needs `init: true`: as process 1 it would ignore signals sent from inside.
+- The ffmpeg of Homebrew has no `subtitles` filter: the 6 caption tests only pass in the container.
+- A video whose audio ends well before the image fails (`-shortest` closes the encoder early).

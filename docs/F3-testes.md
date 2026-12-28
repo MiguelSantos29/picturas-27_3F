@@ -1,6 +1,6 @@
 # F3 — Plano de testes
 
-Como se testam as três ferramentas da fase 3. Nenhum teste desta lista foi ainda escrito ou executado e nenhum ficheiro de teste foi guardado.
+Como se testam as três ferramentas da fase 3. Os testes da base comum (etapa 1) já estão escritos nos serviços; os das três ferramentas ainda não. A coluna "Resultado" da secção 6 diz o que já foi executado e quando.
 
 O texto Dado/Quando/Então de cada teste está nos ficheiros de requisitos. Aqui está o resto: tipo, dados, passos e resultado resumido. Limites (L) e erros em [F3-contratos.md](F3-contratos.md); decisões (DA) e componentes em [F3-arquitetura.md](F3-arquitetura.md).
 
@@ -281,14 +281,14 @@ Antes de cada medição regista-se a máquina: modelo, processador, memória, si
 | TST-COM-24 | Tempo do pedido à resposta, no browser | 20 pedidos, cada um depois de a execução anterior terminar | 19 em ≤ 2 s |
 | TST-COM-25 | Hora de chegada de cada atualização ao browser | 1 com 60 s (D03); 1 com 600 s em Premium (D24) | Maior intervalo ≤ 5 s |
 | TST-COM-26 | Do pedido até não haver processo ffmpeg nem temporários | 10 cancelamentos, mais 1 a gravar legendas e 1 com uma tarefa na fila | Todos em ≤ 5 s |
-| TST-COM-27 | Enviar SIGKILL ao processo do worker, a cerca de 50%. O contentor termina e o Docker volta a arrancá-lo (com `init: true`; a confirmar na implementação). Parar o contentor com `docker kill` não serve, porque o Docker não o deve reiniciar | 2 interrupções, 3 vezes | Máximo de 2 tentativas e quota devolvida |
+| TST-COM-27 | Enviar SIGKILL ao processo do worker, a cerca de 50%. O contentor termina e o Docker volta a arrancá-lo (com `init: true`). Parar o contentor com `docker kill` não serve, porque o Docker não o deve reiniciar | 2 interrupções, 3 vezes | Máximo de 2 tentativas e quota devolvida |
 | TST-COM-28 | Procurar caminhos, comandos e nomes de serviços nas mensagens | 5 falhas | 0 ocorrências |
 | TST-COM-29 | Mudar a variável, reiniciar e repetir | 2 perfis, 3 limites | O novo valor aplica-se sem mudar o código |
 | TST-COM-46 | Contar as entregas da tarefa no RabbitMQ | 1 | 1 entrega |
 | TST-COM-47 | Reiniciar `projects`; contar resultados e execuções abertas; comparar a quota antes e depois de cada execução | 5 reinícios: 1 no arranque, 2 a meio dos efeitos, 2 a meio da junção | Arranque: Falhada, 0 resultados, diferença de 0 e novo pedido aceite. Efeitos: 3 resultados e diferença de 3. Junção: 1 vídeo final e diferença de 4. Em todos: 0 execuções abertas |
 | TST-COM-48 | Tempo total com 1 e com 2 workers | 3 de cada | Mediana com 2 ≤ 70% da mediana com 1 |
 | TST-COM-49 | Revisão manual dos ecrãs e do ficheiro de textos | 1 | 0 textos novos em inglês |
-| TST-COM-50 | Enviar SIGSTOP ao processo do worker e medir o tempo até o Docker mudar o estado do contentor (com `init: true`; a confirmar na implementação) | 5 | Todos em ≤ 60 s |
+| TST-COM-50 | Enviar SIGSTOP ao processo do worker e medir o tempo até o Docker mudar o estado do contentor (com `init: true`) | 5 | Todos em ≤ 60 s |
 
 Se um alvo falhar, regista-se o valor medido. Mudar o alvo é uma decisão minha, justificada no requisito, e nunca se faz só para o teste passar.
 
@@ -318,7 +318,7 @@ Estes testes usam o perfil Free e precisam de mais de 5 operações no mesmo dia
 
 ## 6. Rastreabilidade
 
-Requisito → caso de uso → componente → decisão → teste. "Comum" quer dizer que o requisito vale para os três casos de uso.
+Requisito → caso de uso → componente → decisão → teste. "Comum" quer dizer que o requisito vale para os três casos de uso. No resultado, **parcial** quer dizer que os passos executados passaram e que falta o que está indicado, quase sempre porque depende de uma ferramenta de outra etapa. Só "passou" fecha o requisito.
 
 | Requisito | Caso de uso | Componentes | Decisão | Teste | Resultado |
 | --- | --- | --- | --- | --- | --- |
@@ -377,9 +377,9 @@ Requisito → caso de uso → componente → decisão → teste. "Comum" quer di
 | REQ-F3-AUDIO-023 | UC-F3-02 | Regras das ferramentas | DA-10 | TST-AUDIO-23 | por executar |
 | REQ-F3-AUDIO-024 | UC-F3-02 | Módulo áudio | DA-04 | TST-AUDIO-24 | por executar |
 | REQ-F3-AUDIO-025 | UC-F3-02 | Módulo áudio | DA-05 | TST-AUDIO-25 | por executar |
-| REQ-F3-AUDIO-026 | UC-F3-02 | Rotas, Armazenamento, Configuração | DA-09 | TST-AUDIO-26 | por executar |
+| REQ-F3-AUDIO-026 | UC-F3-02 | Rotas, Armazenamento, Configuração | DA-09 | TST-AUDIO-26 | parcial (2026-12-28): sessões, partilha, portos na configuração e consola; faltam os áudios e a tentativa a partir de outra máquina |
 | REQ-F3-AUDIO-027 | UC-F3-02 | Módulo áudio | DA-05 | TST-AUDIO-27 | por executar |
-| REQ-F3-AUDIO-028 | UC-F3-02 | Armazenamento, Rotas | DA-09 | TST-AUDIO-28 | por executar |
+| REQ-F3-AUDIO-028 | UC-F3-02 | Armazenamento, Rotas | DA-09 | TST-AUDIO-28 | parcial (2026-12-28): pedido de apagar os projetos com a conta; faltam os áudios |
 | REQ-F3-AUDIO-029 | UC-F3-02 | Gestor de execuções, Armazenamento | DA-09 | TST-AUDIO-29 | por executar |
 | REQ-F3-AUDIO-030 | UC-F3-02 | Regras das ferramentas, Interface | DA-10 | TST-AUDIO-30 | por executar |
 | REQ-F3-AUDIO-031 | UC-F3-02 | Regras das ferramentas | DA-10 | TST-AUDIO-31 | por executar |
@@ -411,53 +411,53 @@ Requisito → caso de uso → componente → decisão → teste. "Comum" quer di
 | REQ-F3-CONVERT-026 | UC-F3-03 | Interface, Regras das ferramentas | DA-10 | TST-CONVERT-26 | por executar |
 | REQ-F3-CONVERT-027 | UC-F3-03 | Módulo conversão, Worker | DA-04 | TST-CONVERT-27 | por executar |
 | REQ-F3-COM-001 | Comum | Rotas | DA-10 | TST-COM-01 | por executar |
-| REQ-F3-COM-002 | Comum | Rotas | DA-10 | TST-COM-02 | por executar |
+| REQ-F3-COM-002 | Comum | Rotas | DA-10 | TST-COM-02 | parcial (2026-12-28): executar e cancelar com partilha de leitura; falta acrescentar juntar |
 | REQ-F3-COM-003 | Comum | Regras das ferramentas | DA-03 | TST-COM-03 | por executar |
 | REQ-F3-COM-004 | Comum | Regras das ferramentas | DA-10 | TST-COM-04 | por executar |
-| REQ-F3-COM-005 | Comum | Regras das ferramentas, Quota | DA-02 | TST-COM-05 | por executar |
+| REQ-F3-COM-005 | Comum | Regras das ferramentas, Quota | DA-02 | TST-COM-05 | parcial (2026-12-28): débito único por execução; falta a cadeia com áudio |
 | REQ-F3-COM-006 | Comum | Interface, Regras das ferramentas, Rotas | DA-02 | TST-COM-06 | por executar |
-| REQ-F3-COM-007 | Comum | Quota, Gestor de execuções | DA-02 | TST-COM-07 | por executar |
-| REQ-F3-COM-008 | Comum | Gestor de execuções, Quota | DA-02 | TST-COM-08 | por executar |
-| REQ-F3-COM-009 | Comum | Gestor de execuções, Quota | DA-02 | TST-COM-09 | por executar |
-| REQ-F3-COM-010 | Comum | Gestor de execuções, Quota | DA-02 | TST-COM-10 | por executar |
-| REQ-F3-COM-011 | Comum | Gestor de execuções, Configuração | DA-02 | TST-COM-11 | por executar |
-| REQ-F3-COM-012 | Comum | Worker, Gestor de execuções | DA-07 | TST-COM-12 | por executar |
-| REQ-F3-COM-013 | Comum | Gestor de execuções | DA-02 | TST-COM-13 | por executar |
-| REQ-F3-COM-014 | Comum | Gestor de execuções | DA-02 | TST-COM-14 | por executar |
-| REQ-F3-COM-015 | Comum | Gestor de execuções, Avisos, Rotas | DA-02 | TST-COM-15 | por executar |
+| REQ-F3-COM-007 | Comum | Quota, Gestor de execuções | DA-02 | TST-COM-07 | passou (2026-12-28) |
+| REQ-F3-COM-008 | Comum | Gestor de execuções, Quota | DA-02 | TST-COM-08 | passou (2026-12-28) |
+| REQ-F3-COM-009 | Comum | Gestor de execuções, Quota | DA-02 | TST-COM-09 | passou (2026-12-28) |
+| REQ-F3-COM-010 | Comum | Gestor de execuções, Quota | DA-02 | TST-COM-10 | parcial (2026-12-28): com brilho; falta converter para WebM |
+| REQ-F3-COM-011 | Comum | Gestor de execuções, Configuração | DA-02 | TST-COM-11 | parcial (2026-12-28): falta a cópia do áudio |
+| REQ-F3-COM-012 | Comum | Worker, Gestor de execuções | DA-07 | TST-COM-12 | passou (2026-12-28) |
+| REQ-F3-COM-013 | Comum | Gestor de execuções | DA-02 | TST-COM-13 | passou (2026-12-28) |
+| REQ-F3-COM-014 | Comum | Gestor de execuções | DA-02 | TST-COM-14 | parcial (2026-12-28): sem juntar |
+| REQ-F3-COM-015 | Comum | Gestor de execuções, Avisos, Rotas | DA-02 | TST-COM-15 | passou (2026-12-28) |
 | REQ-F3-COM-016 | Comum | Interface, Worker | DA-10 | TST-COM-16 | por executar |
-| REQ-F3-COM-017 | Comum | Interface, Avisos | DA-02 | TST-COM-17 | por executar |
+| REQ-F3-COM-017 | Comum | Interface, Avisos | DA-02 | TST-COM-17 | parcial (2026-12-28): com efeitos; falta a junção |
 | REQ-F3-COM-018 | Comum | Worker, Armazenamento | DA-01 | TST-COM-18 | por executar |
-| REQ-F3-COM-019 | Comum | Gestor de execuções | DA-02 | TST-COM-19 | por executar |
-| REQ-F3-COM-020 | Comum | Worker, Rotas | DA-01 | TST-COM-20 | por executar |
-| REQ-F3-COM-021 | Comum | Gestor de execuções | DA-02 | TST-COM-21 | por executar |
-| REQ-F3-COM-022 | Comum | Gestor de execuções | DA-02 | TST-COM-22 | por executar |
-| REQ-F3-COM-023 | Comum | Quota | DA-02 | TST-COM-23 | por executar |
+| REQ-F3-COM-019 | Comum | Gestor de execuções | DA-02 | TST-COM-19 | parcial (2026-12-28): nomes iguais com efeitos; falta converter |
+| REQ-F3-COM-020 | Comum | Worker, Rotas | DA-01 | TST-COM-20 | passou (2026-12-28) |
+| REQ-F3-COM-021 | Comum | Gestor de execuções | DA-02 | TST-COM-21 | passou (2026-12-28) |
+| REQ-F3-COM-022 | Comum | Gestor de execuções | DA-02 | TST-COM-22 | passou (2026-12-28) |
+| REQ-F3-COM-023 | Comum | Quota | DA-02 | TST-COM-23 | passou (2026-12-28) |
 | REQ-F3-COM-024 | Comum | Rotas, Gestor de execuções | DA-02 | TST-COM-24 | por executar |
-| REQ-F3-COM-025 | Comum | Worker, Avisos | DA-08 | TST-COM-25 | por executar |
-| REQ-F3-COM-026 | Comum | Worker, Gestor de execuções | DA-07 | TST-COM-26 | por executar |
-| REQ-F3-COM-027 | Comum | Worker, Gestor de execuções | DA-07 | TST-COM-27 | por executar |
-| REQ-F3-COM-028 | Comum | Gestor de execuções, Avisos | DA-10 | TST-COM-28 | por executar |
+| REQ-F3-COM-025 | Comum | Worker, Avisos | DA-08 | TST-COM-25 | parcial (2026-12-28): 60 s: no máximo 1,3 s; falta 600 s em Premium |
+| REQ-F3-COM-026 | Comum | Worker, Gestor de execuções | DA-07 | TST-COM-26 | parcial (2026-12-28): 10 cancelamentos em 0,5 s ou menos e 1 na fila; falta a gravar legendas |
+| REQ-F3-COM-027 | Comum | Worker, Gestor de execuções | DA-07 | TST-COM-27 | passou (2026-12-28) |
+| REQ-F3-COM-028 | Comum | Gestor de execuções, Avisos | DA-10 | TST-COM-28 | parcial (2026-12-28): códigos nos testes; no browser só INVALID_TRIM |
 | REQ-F3-COM-029 | Comum | Configuração, Regras das ferramentas | DA-10 | TST-COM-29 | por executar |
-| REQ-F3-COM-030 | Comum | Worker, Rotas | DA-01 | TST-COM-30 | por executar |
+| REQ-F3-COM-030 | Comum | Worker, Rotas | DA-01 | TST-COM-30 | passou (2026-12-28) |
 | REQ-F3-COM-031 | Comum | Conjuntos | DA-10 | TST-COM-31 | por executar |
 | REQ-F3-COM-032 | Comum | Conjuntos | DA-10 | TST-COM-32 | por executar |
 | REQ-F3-COM-033 | Comum | Interface, Conjuntos | DA-10 | TST-COM-33 | por executar |
 | REQ-F3-COM-034 | UC-F3-01, UC-F3-02 | Regras das ferramentas, Rotas, Interface | DA-10 | TST-COM-34 | por executar |
 | REQ-F3-COM-035 | UC-F3-01, UC-F3-02 | Regras das ferramentas | DA-10 | TST-COM-35 | por executar |
-| REQ-F3-COM-036 | Comum | Gestor de execuções, Worker, Configuração | DA-08 | TST-COM-36 | por executar |
-| REQ-F3-COM-037 | Comum | Gestor de execuções | DA-02 | TST-COM-37 | por executar |
-| REQ-F3-COM-038 | Comum | Gestor de execuções | DA-02 | TST-COM-38 | por executar |
-| REQ-F3-COM-039 | Comum | Interface, Avisos, Rotas | DA-02 | TST-COM-39 | por executar |
-| REQ-F3-COM-040 | Comum | Gestor de execuções, Rotas | DA-02 | TST-COM-40 | por executar |
-| REQ-F3-COM-041 | UC-F3-01 | Gestor de execuções, Rotas | DA-02 | TST-COM-41 | por executar |
-| REQ-F3-COM-042 | Comum | Ferramentas de imagem | DA-08 | TST-COM-42 | por executar |
-| REQ-F3-COM-043 | UC-F3-03 | Gestor de execuções | DA-02 | TST-COM-43 | por executar |
+| REQ-F3-COM-036 | Comum | Gestor de execuções, Worker, Configuração | DA-08 | TST-COM-36 | passou (2026-12-28) |
+| REQ-F3-COM-037 | Comum | Gestor de execuções | DA-02 | TST-COM-37 | parcial (2026-12-28): sem juntar |
+| REQ-F3-COM-038 | Comum | Gestor de execuções | DA-02 | TST-COM-38 | passou (2026-12-28) |
+| REQ-F3-COM-039 | Comum | Interface, Avisos, Rotas | DA-02 | TST-COM-39 | passou (2026-12-28) |
+| REQ-F3-COM-040 | Comum | Gestor de execuções, Rotas | DA-02 | TST-COM-40 | parcial (2026-12-28): falta aplicar um conjunto |
+| REQ-F3-COM-041 | UC-F3-01 | Gestor de execuções, Rotas | DA-02 | TST-COM-41 | passou (2026-12-28) |
+| REQ-F3-COM-042 | Comum | Ferramentas de imagem | DA-08 | TST-COM-42 | passou (2026-12-28) |
+| REQ-F3-COM-043 | UC-F3-03 | Gestor de execuções | DA-02 | TST-COM-43 | passou (2026-12-28) |
 | REQ-F3-COM-044 | Comum | Regras das ferramentas | DA-10 | TST-COM-44 | por executar |
 | REQ-F3-COM-045 | UC-F3-01, UC-F3-03 | Regras das ferramentas | DA-10 | TST-COM-45 | por executar |
 | REQ-F3-COM-046 | Comum | Fila, Worker | DA-08 | TST-COM-46 | por executar |
-| REQ-F3-COM-047 | Comum | Gestor de execuções | DA-02 | TST-COM-47 | por executar |
+| REQ-F3-COM-047 | Comum | Gestor de execuções | DA-02 | TST-COM-47 | parcial (2026-12-28): com serviços simulados, e 1 reinício real a meio dos efeitos; falta a junção |
 | REQ-F3-COM-048 | Comum | Configuração, Worker | DA-01 | TST-COM-48 | por executar |
-| REQ-F3-COM-049 | Comum | Interface | DA-10 | TST-COM-49 | por executar |
-| REQ-F3-COM-050 | Comum | Worker, Configuração | DA-07 | TST-COM-50 | por executar |
-| REQ-F3-COM-051 | Comum | Worker, Rotas | DA-01 | TST-COM-51 | por executar |
+| REQ-F3-COM-049 | Comum | Interface | DA-10 | TST-COM-49 | parcial (2026-12-28): só os textos desta etapa |
+| REQ-F3-COM-050 | Comum | Worker, Configuração | DA-07 | TST-COM-50 | passou (2026-12-28) |
+| REQ-F3-COM-051 | Comum | Worker, Rotas | DA-01 | TST-COM-51 | parcial (2026-12-28): com brilho; falta remover áudio |
