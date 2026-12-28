@@ -1,9 +1,17 @@
 const mongoose = require("mongoose");
 const { encrypt, decrypt, hashEmail } = require("../utils/fieldCrypto");
 
+// What a run charged and gave back; refunded stays null until its only refund
+const runSchema = new mongoose.Schema({
+  runId: { type: String, required: true },
+  charged: { type: Number, required: true },
+  refunded: { type: Number, default: null },
+}, { _id: false });
+
 const daySchema = new mongoose.Schema({
   day: { type: Date, required: true },
   processed: { type: Number, default: 0, required: true },
+  runs: { type: [runSchema], default: [] },
 });
 
 const userSchema = new mongoose.Schema({

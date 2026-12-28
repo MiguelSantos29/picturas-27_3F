@@ -53,13 +53,16 @@ module.exports.create = async (user) => {
 };
 
 module.exports.updatePassword = async (user_id, user) => {
-  const encrypt_user = await encrypt_password(user);
+  const { operations, ...encrypt_user } = await encrypt_password(user);
 
   return User.updateOne({ _id: user_id }, encrypt_user);
 };
 
+// The quota only changes in controllers/quota.js: writing back the operations read
+// before would undo a charge made in the meantime.
 module.exports.update = async (user_id, user) => {
-  return User.updateOne({ _id: user_id }, user);
+  const { operations, ...fields } = user;
+  return User.updateOne({ _id: user_id }, fields);
 };
 
 module.exports.delete = (user_id) => {
