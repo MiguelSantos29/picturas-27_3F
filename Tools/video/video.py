@@ -6,21 +6,28 @@ project_queue. Progress is sent straight to the WebSocket gateway (ws_queue),
 as a percentage.
 
 Unlike the image tools, the message is only acknowledged after the job ends:
-if the worker dies midway, RabbitMQ redelivers it.
+if the worker dies midway, RabbitMQ redelivers it. The folder of the run carries
+the cancellation signal and the number of attempts of each job.
 """
 import datetime
+import errno
 import json
 import os
 import time
 import uuid
+from pathlib import Path
 
 import pika
 import pytz
 from pika.exchange_type import ExchangeType
 
+import heartbeat
 import utils.env as env
+from cancellation import CancelWatch
 from effects import UnsupportedEffect
-from video_processor import InvalidSpeed, InvalidTrim, InvalidVideo, process_video
+from frame_extraction import InvalidExtraction
+from video_processor import (InvalidSpeed, InvalidTrim, InvalidVideo, OutputCheckFailed,
+                             process_video)
 
 EXCHANGE = "picturas"
 VIDEO_QUEUE = "video_queue"
@@ -35,7 +42,54 @@ CODES = {
     "invalid_trim": 2003,
     "invalid_video": 2004,
     "invalid_speed": 2005,
+    "invalid_extraction": 2006,
+    "output_check_failed": 2008,
+    "insufficient_storage": 2009,
+    "interrupted": 2010,
 }
+ERRORS = {
+    UnsupportedEffect: "unsupported_effect",
+    InvalidTrim: "invalid_trim",
+    InvalidVideo: "invalid_video",
+    InvalidSpeed: "invalid_speed",
+    InvalidExtraction: "invalid_extraction",
+    OutputCheckFailed: "output_check_failed",
+}
+
+# Times a job may start, counting the first
+MAX_ATTEMPTS = int(os.getenv("VIDEO_MAX_ATTEMPTS", "2"))
+ACTIVITY_INTERVAL_S = 60
+STAGE = "effects"
+
+
+def error_code(error):
+    # ffmpeg reports a full disk as text
+    if getattr(error, "errno", None) == errno.ENOSPC or "no space left on device" in str(error).lower():
+        return "insufficient_storage"
+    return ERRORS.get(type(error), "error_processing")
+
+
+def job_folder(output_uri):
+    """Folder of the run (.../runs/<runId>) or of the preview (.../preview/<previewId>)."""
+    for folder in Path(output_uri).parents:
+        if folder.parent.name in ("runs", "preview"):
+            return folder
+    raise ValueError(f"The output is outside a run: {output_uri}")
+
+
+def is_cancelled(folder):
+    # the orchestrator only deletes the folder of a run that no longer matters
+    return not folder.is_dir() or (folder / "cancel").exists()
+
+
+def count_attempt(folder, job_id):
+    """Counts this attempt. RabbitMQ does not say how many times it delivered a job."""
+    counter = folder / "attempts" / Path(job_id).name
+    counter.parent.mkdir(exist_ok=True)
+    with open(counter, "a+") as f:
+        f.write("x")
+        f.flush()
+        return f.tell()
 
 
 def now():
@@ -70,104 +124,146 @@ class VideoWorker:
         raise RuntimeError("Could not connect to RabbitMQ")
 
     def _publish(self, queue, msg):
-        self._channel.basic_publish(exchange=EXCHANGE, routing_key=queue,
-                                    body=json.dumps(msg))
+        self._channel.basic_publish(
+            exchange=EXCHANGE, routing_key=queue, body=json.dumps(msg),
+            # an answer must survive a restart of RabbitMQ
+            properties=pika.BasicProperties(delivery_mode=2) if queue == PROJECT_QUEUE else None,
+        )
 
-    def _reply_success(self, msg_id, started, output_uri, video_info):
+    def _reply(self, job, started, status, **content):
+        self._publish(PROJECT_QUEUE, {
+            "messageId": f"video-{uuid.uuid4()}",
+            "correlationId": job["msg_id"],
+            "timestamp": now().isoformat(),
+            "status": status,
+            "runId": job["runId"],
+            "jobId": job["jobId"],
+            **content,
+            "metadata": {
+                "processingTime": (now() - started).total_seconds() * 1000,
+                "microservice": MICROSERVICE,
+                **({"video": content["output"].pop("video")} if status == "success" else {}),
+            },
+        })
+
+    def _reply_success(self, job, started, video_info):
         output = {"type": video_info.get("output_type", "video"),
-                  "imageURI": video_info.get("output_path", output_uri)}
+                  "imageURI": video_info.get("output_path", job["output"]),
+                  "video": video_info}
         if output["type"] == "frames":
             output["frames"] = video_info["frames"]
-        self._publish(PROJECT_QUEUE, {
-            "messageId": f"video-{uuid.uuid4()}",
-            "correlationId": msg_id,
-            "timestamp": now().isoformat(),
-            "status": "success",
-            "output": output,
-            "metadata": {
-                "processingTime": (now() - started).total_seconds() * 1000,
-                "microservice": MICROSERVICE,
-                "video": video_info,
-            },
+        self._reply(job, started, "success", output=output)
+
+    def _reply_error(self, job, started, code, message):
+        print(f"[video] run={job['runId']} job={job['jobId']} video={job['imgId']} "
+              f"code={code} cause={message}", flush=True)
+        self._reply(job, started, "error", error={
+            "code": CODES[code],
+            "message": message,
+            "imgId": job["imgId"],
+            "details": {"inputFileURI": job["input"]},
         })
 
-    def _reply_error(self, msg_id, started, code, message, input_uri):
-        self._publish(PROJECT_QUEUE, {
-            "messageId": f"video-{uuid.uuid4()}",
-            "correlationId": msg_id,
-            "timestamp": now().isoformat(),
-            "status": "error",
-            "error": {
-                "code": code,
-                "message": message,
-                "msg": message,  # the orchestrator reads error.msg
-                "details": {"inputFileURI": input_uri},
-            },
-            "metadata": {
-                "processingTime": (now() - started).total_seconds() * 1000,
-                "microservice": MICROSERVICE,
-            },
-        })
+    def _progress(self, job, percent):
+        progress = job["progress"]
+        if progress.get("user"):
+            self._publish(WS_QUEUE, {
+                "messageId": f"update-client-video-progress-{uuid.uuid4()}",
+                "timestamp": now().isoformat(),
+                "status": "success",
+                "user": progress["user"],
+                "projectId": progress.get("projectId"),
+                "imgId": progress.get("imgId"),
+                "runId": job["runId"],
+                "stage": STAGE,
+                "preview": job["preview"],
+                "percent": percent,
+            })
+        self._activity(job, percent)
 
-    def _progress(self, progress, preview, percent):
-        if not progress or not progress.get("user"):
+    def _activity(self, job, percent):
+        """Tells the orchestrator that the run is alive, at most once a minute."""
+        if job["preview"] or time.monotonic() - job["last_activity"] < ACTIVITY_INTERVAL_S:
             return
-        self._publish(WS_QUEUE, {
-            "messageId": f"update-client-video-progress-{uuid.uuid4()}",
-            "timestamp": now().isoformat(),
-            "status": "success",
-            "user": progress["user"],
-            "projectId": progress.get("projectId"),
-            "imgId": progress.get("imgId"),
-            "preview": bool(preview),
-            "percent": percent,
+        job["last_activity"] = time.monotonic()
+        self._publish(PROJECT_QUEUE, {
+            "type": "activity", "runId": job["runId"], "jobId": job["jobId"],
+            "attempt": job["attempt"], "stage": STAGE, "percent": percent,
         })
+
+    @staticmethod
+    def _read_job(body):
+        info = json.loads(body.decode())
+        params = info["parameters"]
+        return {
+            "msg_id": info["messageId"],
+            "procedure": info.get("procedure"),
+            "runId": params.get("runId"),
+            "jobId": params.get("jobId"),
+            "imgId": params.get("imgId"),
+            "input": params["input"],
+            "output": params["output"]["uri"],
+            "tools": params.get("tools") or [],
+            "preview": bool(params.get("preview")),
+            "progress": params.get("progress") or {},
+            "folder": job_folder(params["output"]["uri"]),
+            "attempt": 0,
+            "last_activity": float("-inf"),
+        }
 
     def callback(self, ch, method, properties, body):
         started = now()
-        info = {}
         try:
-            info = json.loads(body.decode())
-            msg_id = info["messageId"]
-            params = info["parameters"]
-            input_uri = params["inputImageURI"]
-            output_uri = params["outputImageURI"]
-            tools = params.get("tools") or []
-            preview = bool(params.get("preview"))
-            progress = params.get("progress") or {}
-        except (ValueError, KeyError) as e:
+            job = self._read_job(body)
+        except (ValueError, KeyError, TypeError) as e:
             print(f"[video] invalid message discarded: {e}", flush=True)
             ch.basic_ack(delivery_tag=method.delivery_tag)
             return
 
-        print(f"[video] msg={msg_id} preview={preview} tools={[t.get('procedure') for t in tools]}",
-              flush=True)
-
-        if info.get("procedure") != "video":
-            self._reply_error(msg_id, started, CODES["wrong_procedure"],
-                              "The procedure received does not fit into this tool", input_uri)
-        else:
-            try:
-                result = process_video(
-                    input_uri, output_uri, tools, preview=preview,
-                    progress_cb=lambda pct: self._progress(progress, preview, pct),
-                )
-                self._reply_success(msg_id, started, output_uri, result)
-                print(f"[video] msg={msg_id} ok frames={result['frames']} "
-                      f"t={(now() - started).total_seconds():.1f}s", flush=True)
-            except UnsupportedEffect as e:
-                self._reply_error(msg_id, started, CODES["unsupported_effect"], str(e), input_uri)
-            except InvalidTrim as e:
-                self._reply_error(msg_id, started, CODES["invalid_trim"], str(e), input_uri)
-            except InvalidSpeed as e:
-                self._reply_error(msg_id, started, CODES["invalid_speed"], str(e), input_uri)
-            except InvalidVideo as e:
-                self._reply_error(msg_id, started, CODES["invalid_video"], str(e), input_uri)
-            except Exception as e:  # noqa: BLE001 - any other failure is reported
-                self._reply_error(msg_id, started, CODES["error_processing"], str(e), input_uri)
+        print(f"[video] run={job['runId']} job={job['jobId']} preview={job['preview']} "
+              f"tools={[t.get('procedure') for t in job['tools']]}", flush=True)
+        try:
+            self._process(job, started)
+        except Exception as e:  # noqa: BLE001 - every failure is reported
+            self._reply_error(job, started, error_code(e), str(e))
 
         # manual ack only at the end
         ch.basic_ack(delivery_tag=method.delivery_tag)
+
+    def _process(self, job, started):
+        if job["procedure"] != "video":
+            self._reply_error(job, started, "wrong_procedure",
+                              "The procedure received does not fit into this tool")
+            return
+        if is_cancelled(job["folder"]):
+            self._reply(job, started, "cancelled")
+            return
+        job["attempt"] = count_attempt(job["folder"], job["jobId"] or job["msg_id"])
+        if job["attempt"] > MAX_ATTEMPTS:
+            self._reply_error(job, started, "interrupted",
+                              f"The worker stopped in the {MAX_ATTEMPTS} attempts")
+            return
+
+        self._activity(job, 0)
+
+        def progress(percent):
+            watch.check()  # speech recognition has no process to kill
+            self._progress(job, percent)
+
+        with CancelWatch(lambda: is_cancelled(job["folder"])) as watch:
+            try:
+                result = process_video(job["input"], job["output"], job["tools"],
+                                       preview=job["preview"], progress_cb=progress)
+            except Exception:
+                if not watch.cancelled:
+                    raise
+        if watch.cancelled:
+            self._reply(job, started, "cancelled")
+            print(f"[video] run={job['runId']} job={job['jobId']} cancelled", flush=True)
+            return
+        self._reply_success(job, started, result)
+        print(f"[video] run={job['runId']} job={job['jobId']} ok "
+              f"t={(now() - started).total_seconds():.1f}s", flush=True)
 
     def run(self):
         self._channel.basic_consume(queue=VIDEO_QUEUE, on_message_callback=self.callback,
@@ -177,4 +273,5 @@ class VideoWorker:
 
 
 if __name__ == "__main__":
+    heartbeat.start()
     VideoWorker().run()

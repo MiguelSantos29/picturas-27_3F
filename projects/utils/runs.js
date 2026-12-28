@@ -79,8 +79,10 @@ function sendTask({ jobId, input, output, tool, params, video }) {
   if (!video) return send_msg_tool(jobId, new Date().toISOString(), input, output, tool, params);
   const { run, file, tools } = video;
   const imgId = String(file.imgId);
-  return send_msg_video(jobId, input, output, {
-    runId: String(run._id), jobId, imgId, tools, preview: false,
+  return send_msg_video(jobId, {
+    mode: "effects", runId: String(run._id), jobId, imgId, input, tools, preview: false,
+    // Same result as before phase 3: always MP4, always encoded again
+    output: { format: "mp4", quality: "medium", allowCopy: false, uri: output },
     progress: { user: run.startedBy, projectId: String(run.projectId), imgId },
   });
 }

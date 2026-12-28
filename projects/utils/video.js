@@ -80,6 +80,13 @@ function ffprobe(filePath) {
   });
 }
 
+// Rotation stored in the file, in degrees (phones record portrait this way)
+function streamRotation(stream) {
+  const sideData = (stream.side_data_list || []).find((d) => d.rotation !== undefined);
+  const degrees = Math.round(Number(sideData ? sideData.rotation : (stream.tags || {}).rotate) || 0);
+  return ((degrees % 360) + 360) % 360;
+}
+
 // Reads the characteristics of an in-memory video
 async function probeVideoBuffer(buffer, originalname) {
   const tmp = path.join(os.tmpdir(), `${uuidv4()}${path.extname(originalname || ".mp4")}`);
@@ -95,10 +102,17 @@ async function probeVideoBuffer(buffer, originalname) {
     const [n, d] = String(video.avg_frame_rate || video.r_frame_rate || "0/1").split("/");
     const fps = parseFloat(d) ? parseFloat(n) / parseFloat(d) : 0;
 
+    // Width and height as the viewer sees them, with the rotation applied
+    const rotation = streamRotation(video);
+    const sideways = rotation % 180 === 90;
+
     return {
       duration,
-      width: video.width,
-      height: video.height,
+      width: sideways ? video.height : video.width,
+      height: sideways ? video.width : video.height,
+      rotation,
+      pix_fmt: video.pix_fmt,
+      major_brand: ((data.format || {}).tags || {}).major_brand,
       fps: Math.round(fps * 100) / 100,
       video_codec: video.codec_name,
       audio_codec: audio ? audio.codec_name : null,

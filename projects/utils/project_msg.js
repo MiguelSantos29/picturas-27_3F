@@ -32,24 +32,26 @@ function notify(msg) {
 }
 
 // Resolves when RabbitMQ confirms the task
-async function send_msg_tool(msg_id, timestamp, og_img_uri, new_img_uri, tool, params) {
-    const queue = queues[tool];
-    const msg = {
+function send_task(msg_id, timestamp, tool, parameters) {
+    return send_rabbit_msg({
         "messageId": msg_id,
         "timestamp": timestamp,
         "procedure": tool,
-        "parameters": {
-            "inputImageURI": og_img_uri,
-            "outputImageURI": new_img_uri,
-            ... params
-        }
-    };
-
-    await send_rabbit_msg(msg, queue);
+        "parameters": parameters
+    }, queues[tool]);
 }
 
-function send_msg_video(msg_id, input, output, params) {
-    return send_msg_tool(msg_id, new Date().toISOString(), input, output, 'video', params);
+function send_msg_tool(msg_id, timestamp, og_img_uri, new_img_uri, tool, params) {
+    return send_task(msg_id, timestamp, tool, {
+        "inputImageURI": og_img_uri,
+        "outputImageURI": new_img_uri,
+        ... params
+    });
+}
+
+// The parameters are described in docs/F3-contratos.md, section 6.2
+function send_msg_video(msg_id, parameters) {
+    return send_task(msg_id, new Date().toISOString(), 'video', parameters);
 }
 
 // Progress of the images of a run. The end only comes in process-finished.

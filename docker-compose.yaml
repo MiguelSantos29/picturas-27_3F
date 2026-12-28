@@ -267,8 +267,20 @@ services:
       context: ./Tools
       dockerfile: video/Dockerfile
     restart: on-failure
+    # The worker must not be process 1, or it could not be killed or suspended from inside
+    init: true
+    mem_limit: ${VIDEO_MEM_LIMIT:-3g}
+    deploy:
+      replicas: ${VIDEO_WORKERS:-1}
+    healthcheck:
+      test: ["CMD", "python", "heartbeat.py"]
+      interval: 10s
+      timeout: 5s
+      retries: 2
+      start_period: 10s
     environment:
       VIDEO_PREVIEW_SECONDS: 3
+      VIDEO_MAX_ATTEMPTS: ${VIDEO_MAX_ATTEMPTS:-2}
       WHISPER_MODEL: small
       WHISPER_CACHE_DIR: /models/whisper
       WHISPER_CPU_THREADS: 2

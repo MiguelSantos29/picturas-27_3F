@@ -18,6 +18,7 @@ const { v4: uuidv4 } = require('uuid');
 
 const {
   send_msg_tool,
+  send_msg_video,
   send_msg_client_preview,
   send_msg_client_preview_error,
   read_msg,
@@ -913,13 +914,7 @@ router.post("/:user/:project/preview/:img", checkSharePermission, requireEditPer
       }
 
       const tool_name = tool.procedure;
-      const params = previewIsVideo
-        ? {
-            tools: videoPipeline(project, req.params.img),
-            preview: true,
-            progress: { user: runnerUserId, projectId: req.params.project, imgId: req.params.img },
-          }
-        : tool.params;
+      const params = tool.params;
 
       const img = project.imgs.filter((i) => i._id == req.params.img)[0];
 
@@ -1034,14 +1029,17 @@ router.post("/:user/:project/preview/:img", checkSharePermission, requireEditPer
 
       Process.create(process)
         .then(async () => {
-          await send_msg_tool(
-            msg_id,
-            timestamp,
-            og_img_uri,
-            new_img_uri,
-            tool_name,
-            params
-          );
+          if (previewIsVideo) {
+            await send_msg_video(msg_id, {
+              mode: "effects", preview: true, previewId, jobId: msg_id, imgId: req.params.img,
+              input: og_img_uri,
+              tools: videoPipeline(project, req.params.img),
+              output: { format: "mp4", quality: "medium", allowCopy: false, uri: new_img_uri },
+              progress: { user: runnerUserId, projectId: req.params.project, imgId: req.params.img },
+            });
+          } else {
+            await send_msg_tool(msg_id, timestamp, og_img_uri, new_img_uri, tool_name, params);
+          }
           res.sendStatus(201);
         })
         .catch((err) => {

@@ -16,6 +16,7 @@ import json
 import os
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 from fractions import Fraction
 
@@ -47,8 +48,42 @@ class ProcessingError(Exception):
     """ffmpeg failure while decoding or encoding."""
 
 
+class OutputCheckFailed(Exception):
+    """The produced file is truncated or cannot be opened."""
+
+
+# Accepted difference between the expected and the real duration of a result
+DURATION_TOLERANCE_S = 0.1
+# Progress goes out at least this often, even if it did not rise 2%
+PROGRESS_INTERVAL_S = 3
+
+
+def _rotation(stream: dict) -> int:
+    """Rotation stored in the file, in degrees (phones record portrait this way)."""
+    values = [d["rotation"] for d in stream.get("side_data_list", []) if "rotation" in d]
+    values.append((stream.get("tags") or {}).get("rotate", 0))
+    return round(float(values[0])) % 360
+
+
+def _stream_duration(stream):
+    """Duration of one stream in seconds, or None if the file does not say it."""
+    if not stream:
+        return None
+    if stream.get("duration"):
+        return float(stream["duration"])
+    try:  # WebM: "00:00:10.040000000"
+        hours, minutes, seconds = stream["tags"]["DURATION"].split(":")
+        return int(hours) * 3600 + int(minutes) * 60 + float(seconds)
+    except (KeyError, ValueError):
+        return None
+
+
 def probe(path: str, prefer_video_duration: bool = False) -> dict:
-    """Reads the video characteristics with ffprobe."""
+    """Reads the video characteristics with ffprobe.
+
+    Width and height are the visible ones: ffmpeg applies the rotation stored in
+    the file while decoding, so a 1920x1080 stream with 90 degrees is 1080x1920.
+    """
     cmd = [
         "ffprobe", "-v", "error", "-print_format", "json",
         "-show_format", "-show_streams", path,
@@ -80,10 +115,16 @@ def probe(path: str, prefer_video_duration: bool = False) -> dict:
     if fps <= 0:
         fps_str, fps = "25/1", 25.0
 
+    width, height = int(video["width"]), int(video["height"])
+    if _rotation(video) % 180 == 90:
+        width, height = height, width
+
     return {
         "duration": duration,
-        "width": int(video["width"]),
-        "height": int(video["height"]),
+        "video_duration": _stream_duration(video),
+        "audio_duration": _stream_duration(audio),
+        "width": width,
+        "height": height,
         "fps": fps,
         "fps_str": fps_str,
         "video_codec": video.get("codec_name"),
@@ -164,6 +205,20 @@ def validate_tools(tools: list) -> None:
             )
 
 
+def check_output(path: str, expected: float, fps: float) -> dict:
+    """Opens a produced video and compares its duration with the expected one."""
+    try:
+        result = probe(path, prefer_video_duration=True)
+    except InvalidVideo as error:
+        raise OutputCheckFailed(str(error))
+    # with very few frames per second, one frame is more than the tolerance
+    if abs(result["duration"] - expected) > max(DURATION_TOLERANCE_S, 1 / fps) + 1e-3:
+        raise OutputCheckFailed(
+            f"The result has {result['duration']:.2f} s and should have {expected:.2f} s"
+        )
+    return probe(path)
+
+
 def _process_video(input_path: str, output_path: str, tools: list,
                   progress_cb=None, preview: bool = False) -> dict:
     """Applies `tools` (ordered) to the video at `input_path` and writes MP4 to `output_path`.
@@ -201,7 +256,7 @@ def _process_video(input_path: str, output_path: str, tools: list,
     decoder = subprocess.Popen(decode_cmd, stdout=subprocess.PIPE, stderr=dec_err)
     encoder = None
     frames = 0
-    last_pct = -1
+    last_pct, last_time = -1, time.monotonic()
 
     try:
         while True:
@@ -218,8 +273,9 @@ def _process_video(input_path: str, output_path: str, tools: list,
             frames += 1
 
             pct = min(99, int(frames * 100 / expected_frames))
-            if progress_cb and pct != last_pct and (pct - last_pct >= 2 or pct == 99):
-                last_pct = pct
+            late = time.monotonic() - last_time >= PROGRESS_INTERVAL_S
+            if progress_cb and (late or (pct != last_pct and (pct - last_pct >= 2 or pct == 99))):
+                last_pct, last_time = pct, time.monotonic()
                 progress_cb(pct)
 
         decoder.stdout.close()
@@ -231,6 +287,11 @@ def _process_video(input_path: str, output_path: str, tools: list,
         if encoder.wait() != 0:
             raise ProcessingError(_read(enc_err) or "Failed to encode the video")
 
+        # The picture and the sound may have different lengths; the encoder stops at
+        # the shorter one (-shortest)
+        source_end = min(d for d in (end, info["video_duration"], info["audio_duration"]) if d)
+        expected = (source_end - start) / speed
+        result = check_output(tmp_out, expected if expected > 0 else frames / info["fps"], info["fps"])
         os.replace(tmp_out, output_path)
     except BaseException:
         for p in (decoder, encoder):
@@ -247,7 +308,6 @@ def _process_video(input_path: str, output_path: str, tools: list,
     if progress_cb:
         progress_cb(100)
 
-    result = probe(output_path)
     result["frames"] = frames
     return result
 
@@ -356,7 +416,9 @@ def process_video(input_path: str, output_path: str, tools: list,
 
             progress(0)
             if stage is None:
+                source = probe(current, prefer_video_duration=True)
                 caption_video(current, next_path, probe(current), progress)
+                check_output(next_path, source["duration"], source["fps"])
             else:
                 _process_video(current, next_path, stage, progress,
                                preview=preview and index == preview_stage)

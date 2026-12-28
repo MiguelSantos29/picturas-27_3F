@@ -151,7 +151,7 @@ exchange:
 > (`prcsousa/picturas-watermark-tool-ms`) instead of being built from this repository — it is a
 > deliberate example of integrating a third-party service.
 
-**Videos** are handled by a single worker, `video_tool` (`Tools/video/`), instead of the image
+**Videos** are handled by one kind of worker, `video_tool` (`Tools/video/`), instead of the image
 tools. For each video, `projects` sends **one** message with the whole pipeline to
 `video_queue`; the worker probes the file with `ffprobe`, decodes it once, applies the frame
 effects (`Tools/video/effects.py`, the same PIL operations as the image tools), encodes once to
@@ -381,6 +381,9 @@ All configuration currently lives as `environment:` entries in `docker-compose.y
 | `RUN_VIDEO_TIMEOUT_MIN` / `RUN_IMAGE_TIMEOUT_MIN` | `360` / `30`              | projects               | Minutes without activity until a run expires, with videos / only images |
 | `RUN_SAVE_ATTEMPTS` / `RUN_SAVE_TIMEOUT_MIN`  | `3` / `10`                    | projects               | Attempts to save the results, and minutes for each |
 | `VIDEO_PREVIEW_SECONDS`                       | `3`                           | video_tool             | Length of a video preview render             |
+| `VIDEO_WORKERS`                               | `1`                           | `.env`, video_tool     | Number of video workers                      |
+| `VIDEO_MEM_LIMIT`                             | `3g`                          | `.env`, video_tool     | Memory limit of each video worker            |
+| `VIDEO_MAX_ATTEMPTS`                          | `2`                           | video_tool             | Times a video may start when the worker dies midway |
 | `WHISPER_MODEL`                               | `small`                       | video_tool             | Faster-Whisper model for automatic subtitles |
 | `WHISPER_CACHE_DIR`                           | `/models/whisper`             | video_tool             | Model cache (the `whisper_models` volume)    |
 | `WHISPER_CPU_THREADS`                         | `2`                           | video_tool             | CPU threads for speech recognition           |
@@ -397,6 +400,8 @@ written to the host at `./backups/mongo` (git-ignored). `docker compose down -v`
 ### Scaling
 
 - Run more instances of a busy tool: `docker compose up -d --scale brightness_tool=3`
+- Run more video workers: set `VIDEO_WORKERS=2` in `.env`. Each one has its own memory limit
+  (`VIDEO_MEM_LIMIT`) and loads its own speech model for captions
 - Watch queue depth in the RabbitMQ management UI (<http://localhost:15672>)
 - Tune per-container CPU/memory limits in `docker-compose.yaml` to match your machine
 
@@ -622,7 +627,7 @@ is a valid MP4, MOV or WebM. Videos must go to `POST /:user/:project/video`; the
 endpoint rejects them.
 
 **A video stays at 0% or never finishes**
-There is a single `video_tool` with no replicas, so videos are processed one at a time. Check
+Each `video_tool` processes one video at a time and there is one by default (`VIDEO_WORKERS`). Check
 `docker compose logs -f video_tool` and the depth of `video_queue` in RabbitMQ.
 
 **`expand_ai` fails**
