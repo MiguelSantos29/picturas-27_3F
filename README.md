@@ -435,6 +435,7 @@ picturas-27/
 │   ├── bg_remove_ai/  cut_ai/  expand_ai/  obj_ai/  people_ai/  text_ai/  upgrade_ai/
 │   ├── binarization/  border/  brightness/  contrast/  cut/  resize/  rotate/  saturation/
 │   └── video/                #   video_tool: ffmpeg worker for whole video pipelines
+├── e2e/                      # Browser tests of the whole application (Playwright)
 ├── samples/video/            # Sample videos for manual tests (valid, MOV, too long, corrupted)
 ├── rabbitMQ/                 # Broker image with queue/exchange definitions
 ├── nginx/nginx.conf          # Reverse proxy, TLS, CORS, WebSocket routing
@@ -574,6 +575,20 @@ export TEST_MONGO_URL=mongodb://127.0.0.1:27099
 (cd projects && npm install && npm test)      # the same in users and apiGateway
 docker stop picturas-test-mongo
 ```
+
+### Testing in the browser
+
+`e2e/` has browser tests of the whole application, with its own `package.json` so that Playwright
+stays out of the services. They need Node 20+, `ffmpeg`/`ffprobe` on the `PATH` and the application
+running. They create accounts (`e2e-...@example.test`) and projects and do not delete them, so
+use an instance without real data; `BASE_URL` has no default for that reason:
+
+```bash
+cd e2e && npm install && npx playwright-core install chromium   # once
+BASE_URL=https://localhost:8080 npm test
+```
+
+To use a browser that is already installed, give its path in `CHROME`.
 
 For manual tests, `samples/video/` has a valid 10 s 720p MP4, a MOV, a 90 s video that the free
 plan must reject and a corrupted file — see its `README.md` for the expected result of each.

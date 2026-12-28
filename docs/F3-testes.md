@@ -10,7 +10,7 @@ O texto Dado/Quando/Então de cada teste está nos ficheiros de requisitos. Aqui
 | --- | --- | --- | --- |
 | Unitário (U) | Regras, contas de operações, verificação de ficheiros | `node --test` em `projects` e `users`; `pytest` em `Tools/video` e `Tools/convert` | Sem serviços; base de dados em memória |
 | Integração (I) | Vários componentes: execução, quota, worker com ffmpeg real | As mesmas, mais MongoDB 4.4 e RabbitMQ em contentores | Instância Docker separada, com dados próprios |
-| Ponta a ponta (E) | O que o utilizador vê | Playwright (proposta; não existe no repositório) | Aplicação completa em `https://localhost:8080` |
+| Ponta a ponta (E) | O que o utilizador vê | Playwright, em `e2e/` (`README.md` diz como se corre) | Aplicação completa em `https://localhost:8080` |
 | Regressão (R) | O que já existia | Testes atuais de `projects` e de `Tools/video`, e os casos novos dos limites da base | Contentores do `docker-compose.yaml` |
 | Não funcional (N) | Tempos, memória, fiabilidade, segurança | Guiões próprios, `docker stats`, ffprobe | Aplicação completa, máquina registada |
 

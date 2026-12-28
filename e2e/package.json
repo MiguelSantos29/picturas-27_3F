@@ -1,0 +1,14 @@
+{
+  "name": "picturas-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Browser tests of the whole application. Kept apart so that Playwright stays out of the services.",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 tests/*.test.js"
+  },
+  "dependencies": {
+    "axios": "1.23.0",
+    "form-data": "4.0.7",
+    "playwright-core": "1.66.1"
+  }
+}

@@ -108,6 +108,9 @@ cd Tools/video && python3 -m venv .venv && .venv/bin/pip install -r requirements
 .venv/bin/python -m pytest -q tests
 ```
 
+Browser tests of the whole application: `e2e/`, see "Testing in the browser" in `README.md`. They
+leave accounts and projects behind, so never point them at an instance with real data.
+
 - Open `https://localhost:8080` (https, port 8080) and accept the self-signed certificate.
 - `users`, `subscriptions` and `apiGateway` bind-mount their source and reload with nodemon.
   The frontend is a production build and Python tools have no bind mount: rebuild them.
