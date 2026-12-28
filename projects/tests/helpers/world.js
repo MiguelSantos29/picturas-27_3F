@@ -194,7 +194,7 @@ async function createWorld({ files, tools = [], users = { ana: 'free' }, left = 
       const { version } = await w.project();
       const body = new FormData();
       body.append(kind, new Blob([content], { type: 'video/mp4' }), file);
-      return fetch(`http://127.0.0.1:${server.address().port}/${ownerId}/${projectId}/${kind}`, {
+      return fetch(`http://127.0.0.1:${server.address().port}/${ownerId}/${projectId}/${kind}${options.query ?? ''}`, {
         method: 'POST', body,
         headers: { 'x-caller-id': ownerId, 'x-project-version': String(version), ...options.headers },
       });

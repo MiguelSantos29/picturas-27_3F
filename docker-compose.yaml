@@ -147,6 +147,9 @@ services:
       VIDEO_FREE_MAX_SIZE_MB: 100
       VIDEO_PREMIUM_MAX_DURATION_S: 600
       VIDEO_PREMIUM_MAX_SIZE_MB: 1024
+      # Size of a replacement audio, per profile (docs/F3-contratos.md, L8)
+      AUDIO_FREE_MAX_SIZE_MB: ${AUDIO_FREE_MAX_SIZE_MB:-50}
+      AUDIO_PREMIUM_MAX_SIZE_MB: ${AUDIO_PREMIUM_MAX_SIZE_MB:-50}
       # Runs: deadlines and attempts. nginx waits 11 min for a start: raise
       # proxy_read_timeout (nginx/nginx.conf) together with RUN_START_TIMEOUT_MIN
       RUN_START_TIMEOUT_MIN: ${RUN_START_TIMEOUT_MIN:-10}

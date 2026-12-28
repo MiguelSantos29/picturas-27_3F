@@ -34,11 +34,21 @@ const imgSchema = new mongoose.Schema({
 });
 
 
+// Not a file of the project: it only serves the tool that points to its _id
+const audioSchema = new mongoose.Schema({
+  name: { type: String, required: true },
+  key: { type: String, required: true },
+  duration: { type: Number, required: true },
+  size_bytes: { type: Number, required: true },
+});
+
 const projectSchema = new mongoose.Schema({
   name: { type: String, required: true },
   user_id: { type: mongoose.Schema.Types.ObjectId, required: true },
   imgs: { type: [imgSchema], default: [] },
   tools: { type: [toolSchema], default: [] },
+  // Replacement audio. Changed only by its own updates, without a new project version.
+  audios: { type: [audioSchema], default: [] },
   version: { type: Number, default: 0 },
   activeToken: { type: Number, default: 0 },
   resultsToken: { type: Number, default: 0 },

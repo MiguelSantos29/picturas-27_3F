@@ -176,6 +176,32 @@ test('the estimate is forwarded with the caller, the tools and the share', async
   assert.deepEqual([share, caller, JSON.parse(sentBody)], ['s1', B, body]);
 });
 
+test('TST-AUDIO-26: an audio goes to the projects service as it arrives, with access to the project', async () => {
+  const send = async (path, session) => {
+    forwarded = [];
+    const body = new FormData();
+    body.append('audio', new Blob(['the sound']), 'a.mp3');
+    const response = await fetch(`${base}/projects/${path}`, { method: 'POST', body, headers: { Authorization: `Bearer ${session}` } });
+    const answer = await response.text();
+    return { status: response.status, answer };
+  };
+  for (const [path, session] of [[`${A}/${PROJECT}/audio`, token(B)], [`${B}/${PROJECT}/audio?owner=${A}`, token(B)],
+    [`${A}/${PROJECT}/audio`, token(A, { expiresIn: -10 })]]) {
+    assert.equal((await send(path, session)).status, 401);
+    assert.deepEqual(forwarded, []);
+  }
+  upstream = { status: 201, data: { audioId: 'x' } };
+  const { status, answer } = await send(`${B}/${PROJECT}/audio?owner=${A}&share=s1`, token(B));
+  assert.deepEqual([status, JSON.parse(answer)], [201, { audioId: 'x' }]);
+  const [{ url, share, caller }] = forwarded;
+  assert.deepEqual([url, share, caller], [`https://projects:9001/${A}/${PROJECT}/audio`, 's1', B]);
+  assert.equal(typeof sentBody.pipe, 'function', 'a stream, not a file held in memory');
+
+  upstream = { status: 413, data: { code: 'LIMIT_EXCEEDED' } };
+  assert.equal((await send(`${A}/${PROJECT}/audio`, token(A))).status, 413);
+  upstream = { status: 200, data: {} };
+});
+
 test('TST-COM-15: the last run needs access to the project', async () => {
   const path = `/projects/${A}/${PROJECT}/process/run`;
   assert.equal(await call('GET', path, token(A)), 200);

@@ -20,6 +20,7 @@ const STATUS = {
   INVALID_PARAMETERS: 400,
   INSUFFICIENT_INPUTS: 400,
   LIMIT_EXCEEDED: 400,
+  UNSUPPORTED_AUDIO: 415,
 };
 
 class RuleError extends Error {
@@ -202,6 +203,9 @@ const originalSize = (img) => img.video?.size_bytes ?? img.size_bytes ?? 0;
 // Rounded up, so that a total above the limit never reads as the limit
 const oneDecimal = (n) => Math.ceil(n * 10 - 1e-6) / 10;
 
+const sizeExceeded = (bytes, max) =>
+  new RuleError("LIMIT_EXCEEDED", { limit: "size", value: oneDecimal(bytes / MIB), max, unit: "MB" }, 413);
+
 // What the merge does, or the rule that forbids it with the profile of who runs it
 function planMerge(tools, imgs, profile) {
   if (!mergeOf(tools)) return null;
@@ -214,7 +218,7 @@ function planMerge(tools, imgs, profile) {
   if (totalDuration > maxDurationS + DURATION_TOLERANCE_S + 1e-6)
     throw new RuleError("LIMIT_EXCEEDED", { limit: "duration", value: oneDecimal(totalDuration), max: maxDurationS, unit: "s" });
   if (totalBytes > maxSizeMB * MIB)
-    throw new RuleError("LIMIT_EXCEEDED", { limit: "size", value: oneDecimal(totalBytes / MIB), max: maxSizeMB, unit: "MB" }, 413);
+    throw sizeExceeded(totalBytes, maxSizeMB);
   return { videos, totalDuration, totalBytes };
 }
 
@@ -254,5 +258,5 @@ function finalName(projectName) {
 
 module.exports = {
   RuleError, checkProfile, prepareTools, hasF3, mergeOf, videoAdded, videoRemoved, presetTools,
-  mergeOps, allowCopy, planMerge, adjustments, mergeDiskBytes, finalName,
+  mergeOps, allowCopy, planMerge, adjustments, mergeDiskBytes, finalName, sizeExceeded,
 };

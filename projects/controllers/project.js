@@ -83,7 +83,7 @@ module.exports.updateIfVersion = async (user_id, project_id, project, expectedVe
   const { _id, user_id: _uid, version, __v, sharedLinks, ...rest } = raw;
   // These have their own updates. Writing back the values read before would undo what
   // a run published, or the mark of unsaved changes, while the project was being edited.
-  for (const field of [...RUN_FIELDS, ...DIRTY_FIELDS]) delete rest[field];
+  for (const field of [...RUN_FIELDS, ...DIRTY_FIELDS, "audios"]) delete rest[field];
 
   return await Project.findOneAndUpdate(
     { user_id: user_id, _id: project_id, version: expectedVersion },
@@ -103,6 +103,10 @@ module.exports.updateRaw = async (user_id, project_id, update) => {
 // Characteristics of a video added before they were all stored
 module.exports.setVideoInfo = (project_id, img_id, video) =>
   ProjectModel.updateOne({ _id: project_id, "imgs._id": img_id }, { $set: { "imgs.$.video": video } }).exec();
+
+// Null when the project no longer exists
+module.exports.addAudio = (user_id, project_id, audio) =>
+  Project.findOneAndUpdate({ user_id, _id: project_id }, { $push: { audios: audio } }, { new: true }).exec();
 
 // Commit only if cancellation/new processing has not changed the active run.
 module.exports.commitRunIfActive = async (user_id, project_id, token, tools) => {

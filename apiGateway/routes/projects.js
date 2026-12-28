@@ -547,6 +547,32 @@ router.post(
 );
 
 /**
+ * Add a replacement audio to a project (.mp3, .m4a)
+ * @file "audio". It goes through as it arrives: this service never holds it, and the
+ * projects service applies the limit
+ * @returns { audioId, name, duration, size_bytes }
+ */
+router.post("/:user/:project/audio", auth.checkProjectAccess, (req, res) => {
+  const ownerId = req.query.owner || req.params.user;
+
+  axios
+    .post(projectsURL + `${ownerId}/${req.params.project}/audio`, req, {
+      httpsAgent,
+      params: req.query.share ? { share: req.query.share } : undefined,
+      headers: {
+        "Content-Type": req.headers["content-type"],
+        ...(req.headers["content-length"] && { "Content-Length": req.headers["content-length"] }),
+        Authorization: req.headers["authorization"],
+        "X-Caller-Id": req.authUserId,
+      },
+      maxBodyLength: Infinity,
+      maxRedirects: 0, // following one would keep the whole file in memory
+    })
+    .then((resp) => res.status(201).jsonp(resp.data))
+    .catch((err) => forwardAxiosError(res, err, "Error adding the audio"));
+});
+
+/**
  * Add tool to project
  * @body { "procedure": String, "params": Object }
  * @returns Post answer structure in case of success

@@ -266,6 +266,8 @@ Primeiro carrega-se o ficheiro (`POST /:user/:project/audio`, novo) e depois acr
 | Áudio mais longo | Cortado no fim do vídeo |
 | Vídeo sem som | Passa a ter som e conta 1 operação |
 | MP3 com imagem de capa | Aceite; a capa é ignorada |
+| Nome ou extensão que não corresponde ao conteúdo | Conta só o conteúdo: um MP3 chamado `a.m4a` é aceite e um WAV chamado `a.mp3` não |
+| M4A com um vídeo, ou com outro codec que não AAC ou ALAC | Rejeitado: UNSUPPORTED_AUDIO |
 | Alvo `final` | Música contínua ao longo de todos os vídeos |
 | Trocar o ficheiro ou retirar a ferramenta a meio da execução | A execução é cancelada; o ficheiro é apagado logo que deixe de estar a ser copiado |
 | Guardar num conjunto de ferramentas | A ferramenta fica de fora e o utilizador é avisado |
@@ -544,7 +546,7 @@ PROJECT_BUSY, RUN_FINISHED, RUN_CANCELLED e PRESET_LIMIT também usam o 409, mas
 | --- | --- |
 | `POST /:user/:project/tool` e `PUT .../tool/:tool` | Aceitam as ferramentas F3, ordenam e validam. Os erros passam a ter código |
 | `POST /:user/:project/dirty` | Guarda só a marca de alterações por guardar. Deixa de exigir `X-Project-Version` e de subir a versão: abrir um projeto noutro separador fazia falhar o Aplicar dos que já estavam abertos. A partilha continua a recusar um projeto com alterações por guardar |
-| `POST /:user/:project/audio` | Novo, também no `api_gateway`. Carrega o áudio de substituição. Não há pedido para o ler |
+| `POST /:user/:project/audio` | Novo, também no `api_gateway`. Carrega o áudio de substituição e responde 201 (secção 2.3). Não leva `X-Project-Version` nem muda a versão, porque o projeto só muda quando a ferramenta é guardada. Não há pedido para o ler |
 | `POST /:user/:project/process/estimate` | Novo, também no `api_gateway`. Estimativa, sem debitar nem guardar nada (abaixo) |
 | `GET /:user/:project/process/run` | Novo, também no `api_gateway`. Devolve a última execução (abaixo). `GET .../process` já existe na base e continua a descarregar o ZIP |
 | `POST /:user/:project/video` | Passa a guardar também a rotação (`rotation`), o formato de cor (`pix_fmt`) e a marca do ficheiro (`major_brand`). Num vídeo carregado antes, leem-se quando forem precisos |

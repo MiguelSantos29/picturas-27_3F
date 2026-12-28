@@ -68,8 +68,9 @@ const {
 } = require("../utils/video");
 const {
   RuleError, checkProfile, prepareTools, hasF3, mergeOf, videoAdded, videoRemoved, presetTools,
-  mergeOps, planMerge, adjustments, mergeDiskBytes, finalName,
+  mergeOps, planMerge, adjustments, mergeDiskBytes, finalName, sizeExceeded,
 } = require("../utils/toolRules");
+const { AUDIO_LIMITS_MB, uploadAudio, readAudio } = require("../utils/audio");
 const runManager = require("../utils/runs");
 const { toolErrorCode } = require("../utils/runErrors");
 
@@ -1211,6 +1212,56 @@ router.post(
 router.post(
   "/:user/:project/video", checkSharePermission, requireEditPermission, enforcePresenceLimit, requireProjectVersion, upload.single("video"),
   addProjectMedia("video")
+);
+
+// Size limit of who uploads, known before the file is read
+async function limitAudio(req, res, next) {
+  try {
+    const profile = await profileOf(getCallerId(req));
+    if (!AUDIO_LIMITS_MB[profile]) throw new RuleError("PROFILE_NOT_ALLOWED");
+    req.maxAudioMB = AUDIO_LIMITS_MB[profile];
+    req.maxAudioBytes = req.maxAudioMB * 1024 * 1024;
+    return next();
+  } catch (err) {
+    return answerError(res, err, 500, "Error checking the profile");
+  }
+}
+
+// Replacement audio, for the tool that is added afterwards. It does not change the
+// project, so it needs no version. Nothing reads it back (REQ-F3-AUDIO-026).
+router.post(
+  "/:user/:project/audio", checkSharePermission, requireEditPermission, enforcePresenceLimit, limitAudio,
+  (req, res, next) => uploadAudio(req, res, (err) => (err ? res.status(400).jsonp({ code: "INVALID_PARAMETERS" }) : next())),
+  async (req, res) => {
+    const { user, project } = req.params;
+    try {
+      if (!(await Project.exists(user, project))) return res.status(404).jsonp("Project not found");
+      if (!req.file) throw new RuleError("UNSUPPORTED_AUDIO");
+      const { size } = req.file;
+      if (size > req.maxAudioBytes) throw sizeExceeded(size, req.maxAudioMB);
+      const audio = await readAudio(req.file.path);
+      if (!audio) throw new RuleError("UNSUPPORTED_AUDIO");
+
+      // multer reads the name as latin1
+      const name = path.basename(Buffer.from(req.file.originalname, "latin1").toString("utf8")).slice(0, 200);
+      const data = new FormData();
+      data.append("file", fs.createReadStream(req.file.path), { filename: "audio", contentType: audio.mime });
+      const stored = await post_image(user, project, "audio", data);
+      const key = stored.data.data.imageKey.split("/").pop();
+      const updated = await Project.addAudio(user, project, { name, key, duration: audio.duration, size_bytes: size })
+        .catch(async (err) => { await delete_image(user, project, "audio", key).catch(() => {}); throw err; });
+      if (!updated) { // deleted meanwhile
+        await delete_image(user, project, "audio", key);
+        return res.status(404).jsonp("Project not found");
+      }
+      const { _id } = updated.audios.find((a) => a.key === key);
+      return res.status(201).jsonp({ audioId: String(_id), name, duration: audio.duration, size_bytes: size });
+    } catch (err) {
+      return answerError(res, err, 500, "Error storing the audio");
+    } finally {
+      if (req.file) fs.rmSync(req.file.path, { force: true });
+    }
+  }
 );
 
 // Add new tool to a project
