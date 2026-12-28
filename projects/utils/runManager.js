@@ -327,10 +327,16 @@ function createRunManager({
   }
 
   // Returns { status, body, version } for the HTTP answer
+  const versionConflict = (project) =>
+    fail(409, { message: "Project version conflict", serverVersion: project.version });
+
   async function start({ ownerId, projectId, startedBy, expectedVersion, aiOpsPerImage, chargedAdvancedTools, project }) {
     const tools = sorted(project.tools);
     const described = describeFiles(project, tools, aiOpsPerImage);
     if (!described.some((file) => file.state === "missing")) return fail(400, "The project has no files to process");
+
+    // Known to be late: registering it, even for an instant, would refuse a valid request
+    if (project.version !== expectedVersion) return versionConflict(project);
 
     const run = await runs.create({
       projectId, ownerId, startedBy, tools, files: described, chargedAdvancedTools,
@@ -349,13 +355,13 @@ function createRunManager({
   }
 
   async function startRegistered(run, project, expectedVersion, controller) {
-    // Compared once, with the run already registered: a later change finds the run
+    // Compared again, with the run already registered: a later change finds the run
     // and cancels it (RC6)
     const current = await projects.getOne(run.ownerId, run.projectId);
-    if (!current || current.version !== expectedVersion || project.version !== expectedVersion) {
+    if (current?.version !== expectedVersion) {
       await runs.discard(run._id);
       if (!current) return fail(404, "Project not found");
-      return fail(409, { message: "Project version conflict", serverVersion: current.version });
+      return versionConflict(current);
     }
 
     try {

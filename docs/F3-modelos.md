@@ -101,7 +101,7 @@ Os diagramas estão em `docs/diagramas/`: o ficheiro `.puml` é a fonte e o `.sv
 
 - As transições T14 a T17 não estão no desenho, para ele se ler bem.
 - Só pode existir uma execução nos quatro primeiros estados por projeto. Outro pedido recebe `PROJECT_BUSY`.
-- **Versão do projeto.** Compara-se uma só vez, logo depois de criar o registo e antes do débito. Se tiver mudado, o registo é apagado, como se a T1 não tivesse acontecido, e o pedido recebe o 409 da base. Depois disso, um ficheiro novo entra só na execução seguinte e mudar ferramentas é sempre a T4. O arranque deixa de subir a versão: hoje sobe-a, e o browser só a recebe no fim, por isso qualquer alteração feita durante o arranque daria um conflito.
+- **Versão do projeto.** Compara-se antes de criar o registo, para um pedido com uma versão antiga não ocupar o lugar de um pedido válido, e outra vez logo depois de o criar e antes do débito. Se tiver mudado, o pedido recebe o 409 da base e o registo, se já existir, é apagado, como se a T1 não tivesse acontecido. Depois disso, um ficheiro novo entra só na execução seguinte e mudar ferramentas é sempre a T4. O arranque deixa de subir a versão: hoje sobe-a, e o browser só a recebe no fim, por isso qualquer alteração feita durante o arranque daria um conflito.
 - **Resultados anteriores.** Só são substituídos por uma execução Concluída ou Concluída com falhas, no momento em que esta publica os seus. Uma execução Falhada ou Cancelada mantém-nos.
 - **Devolução.** É uma só por execução e faz-se ao chegar ao estado final. O que a T14 manda devolver é devolvido com a T13 ou, se guardar falhar, com a T18.
 - O pedido de execução só recebe 201 na T2. Na T3 recebe o erro da falha e na T4 recebe 409 com RUN_CANCELLED (`F3-contratos.md`, L22).

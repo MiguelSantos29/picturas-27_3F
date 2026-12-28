@@ -326,6 +326,20 @@ describe('runs', { skip }, () => {
     }
   });
 
+  test('TST-COM-21: a request with an old version does not take the place of a valid one', async (t) => {
+    for (let round = 0; round < 10; round++) {
+      await open({ files: ['a.mp4'], tools: [brightness] });
+      const create = t.mock.method(w.runs, 'create');
+      const [old, valid] = await Promise.all([w.process({ version: 99 }), w.process()]);
+      assert.deepEqual([old.status, valid.status], [409, 201], `round ${round}`);
+      assert.equal(create.mock.callCount(), 1, 'the old one never registers a run');
+      await w.reply('a.mp4');
+      assert.equal((await w.lastRun()).status, 'completed');
+      create.mock.restore();
+      w.cleanup();
+    }
+  });
+
   test('TST-COM-21: a request refused by its version changes nothing in the project', async () => {
     await open({ files: ['a.mp4'], tools: [brightness] });
     const before = JSON.stringify(await w.project());
