@@ -32,6 +32,13 @@ export const createBlobUrlFromFile = async (file: File) => {
   throw new Error("File stream not available");
 };
 
+// Name of one downloaded result, with the extension it already has: a browser does not
+// guess the one of a MOV. Without any, the browser chooses it from the content.
+export const resultFileName = (name: string) => {
+  const extension = name.match(/\.(?=\w*[a-z])\w{2,5}$/i)?.[0] ?? "";
+  return name.split(".")[0] + "_edited" + extension;
+};
+
 export const downloadBlob = (name: string, blobUrl: string) => {
   const a = document.createElement("a");
   a.href = blobUrl;

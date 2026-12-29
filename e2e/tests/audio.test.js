@@ -167,7 +167,7 @@ test("TST-AUDIO-20, TST-AUDIO-19: M4A results with a player, their downloads, an
     assert.equal(fs.readFileSync(file).subarray(4, 8).toString(), "ftyp");
     return (await saved).suggestedFilename();
   };
-  assert.match(await plays(page), /^a_edited/);
+  assert.equal(await plays(page), "a_edited.m4a");
 
   const zipped = page.waitForEvent("download");
   await page.getByTitle("Download project").first().click();

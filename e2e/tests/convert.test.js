@@ -172,6 +172,25 @@ test("TST-CONVERT-10, TST-CONVERT-11: the MOV is seen through its copy and downl
   assert.equal(address(await guest.locator("video").first().getAttribute("src")), address(results[0].player_url));
 });
 
+test("one downloaded result has the extension of its format, once", async (t) => {
+  const me = await h.newAccount();
+  const project = await h.newProject(me, [video("a.mp4"), video("b.mov.mp4"), h.makeImage("c.png")],
+    [h.BRIGHTNESS, convert({ video: { format: "webm", quality: "low" }, image: { format: "jpeg" } })]);
+  assert.equal((await project.apply()).status, 201);
+  await project.ended();
+  const page = await openPage(t, me, project, "?mode=edit&view=grid");
+  await page.goto(page.url().replace("mode=edit", "mode=results"));
+  for (const [element, position, expected, codecs] of [["video", 0, "a_edited.webm", /vp9/], ["video", 1, "b_edited.webm", /vp9/], ["img", 0, "c_edited.jpg", /mjpeg/]]) {
+    const download = page.waitForEvent("download");
+    await page.locator(`div.group ${element}`).nth(position).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Download" }).click();
+    const file = await download;
+    assert.equal(file.suggestedFilename(), expected);
+    const codec = execFileSync("ffprobe", ["-v", "error", "-select_streams", "v", "-show_entries", "stream=codec_name", "-of", "csv=p=0", await file.path()], { encoding: "utf8" });
+    assert.match(codec, codecs);
+  }
+});
+
 test("TST-CONVERT-19, TST-CONVERT-20, TST-COM-01: an anonymous user converts images; a video is refused", async (t) => {
   const me = await h.newAccount({ anonymous: true });
   const file = path.join(path.dirname(video("folder.mp4")), "logo.png");

@@ -23,7 +23,7 @@ import {
   setProjectDirty,  
 } from "../projects";
 import { downloadProjectPdf } from "../projects";
-import { createBlobUrlFromFile, downloadBlob } from "../utils";
+import { createBlobUrlFromFile, downloadBlob, resultFileName } from "../utils";
 import { validateSession, SessionData } from "../session";
 import type { ProjectTool, ProjectToolResponse } from "../projects";
 import { assistantSuggest, AssistantSuggestion, uploadAudio } from "../projects";
@@ -193,8 +193,7 @@ export const useDownloadProjectImage = (edited?: boolean) => {
     onSuccess: async (image) => {
       const blobUrl = await createBlobUrlFromFile(image.file);
       downloadBlob(
-        // with its extension: a browser does not guess the one of a MOV
-        edited ? image.name.split(".")[0] + "_edited" + (image.name.match(/\.\w+$/)?.[0] ?? "") : image.name,
+        edited ? resultFileName(image.name) : image.name,
         blobUrl,
       );
     },

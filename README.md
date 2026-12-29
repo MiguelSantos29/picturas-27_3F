@@ -566,6 +566,12 @@ images have separate choices, and a project may use only one of them:
 The estimated sizes come from `PICTURE_FACTORS` in `projects/utils/conversion.js`.
 `Tools/video/tests/calibrate_estimate.py` measures them with videos of your own.
 
+### Downloading one result
+
+A result downloaded by itself is called `<name>_edited` with the extension of its format, e.g.
+`beach_edited.mov`. This corrects the original application, which left the extension out: the browser
+chose one, and a MOV was saved as `.txt`. The names inside the ZIP are the same as before.
+
 ### Playback
 
 Videos never autoplay or loop: they play only when started, and pause when you leave their
