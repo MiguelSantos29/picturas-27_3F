@@ -1,6 +1,8 @@
 # F3 — Arquitetura
 
-Como as três ferramentas da fase 3 se integram no PictuRAS. Descreve **o que se vai fazer** a partir do repositório oficial (`main`, commit de partida `0523102`). Até ao commit `32d37e6`, o meu fork só acrescenta ficheiros em `docs/`: o código é igual ao oficial. Depois disso foram implementados a base comum (etapa 1) e juntar vídeos (etapa 2); áudio e converter ainda não.
+Como as três ferramentas da fase 3 se integraram no PictuRAS. Descreve **o que está feito**, a partir do repositório oficial (`main`, commit de partida `0523102`). Até ao commit `32d37e6`, o meu fork só acrescenta ficheiros em `docs/`: o código é igual ao oficial. Depois disso foram implementados, por esta ordem, a base comum, juntar vídeos, gerir áudio e converter formato.
+
+"A base" é a aplicação nesse commit de partida, antes da fase 3. "Na base" diz como era; o resto descreve a versão atual.
 
 Termos no glossário de [F3-modelos.md](F3-modelos.md); limites (L), erros e mensagens em [F3-contratos.md](F3-contratos.md). As referências a slides indicam o conjunto e a página, por exemplo "slide 8, p. 10". O que não tem slide é decisão ou leitura do código minha.
 
@@ -210,11 +212,11 @@ O slide 9, p. 6 refere também táticas de modificabilidade, segurança, testabi
 
 - **Contexto.** Na base não há forma de avisar o worker. Enquanto processa, ele não lê mensagens. O RabbitMQ diz que uma tarefa foi reentregue, mas não quantas vezes.
 - **Decisão.** Cada execução tem uma pasta no volume `image_data`. O `projects` deixa lá um sinal de cancelamento. O worker procura-o antes de começar e pelo menos uma vez por segundo, e para o ffmpeg, também o que grava as legendas. Na mesma pasta fica o número de tentativas de cada tarefa (L12). Uma execução expirada deixa o mesmo sinal. Todas as tarefas respondem, incluindo as descartadas na fila.
-- **Sinal de vida.** Uma linha de execução à parte escreve a hora num ficheiro do contentor, de 10 em 10 s. O health check do Docker dá o worker como parado quando o ficheiro tem mais de 30 s; medido, passa a "unhealthy" 40 a 50 s depois de o worker parar (TST-COM-50). Funciona também enquanto o worker processa e não lê mensagens. Mostra que o processo está vivo, não que o ffmpeg avança: disso trata a expiração (L13). O `convert_tool` usa o mesmo mecanismo.
+- **Sinal de vida.** Uma linha de execução à parte escreve a hora num ficheiro do contentor, de 10 em 10 s. O health check do Docker dá o worker como parado quando o ficheiro tem mais de 30 s; medido, o estado muda para "unhealthy" 32 a 47 s depois de o worker parar (TST-COM-50). Funciona também enquanto o worker processa e não lê mensagens. Mostra que o processo está vivo, não que o ffmpeg avança: disso trata a expiração (L13). O `convert_tool` usa o mesmo mecanismo.
 - **Processo principal.** O `video_tool` passa a ter `init: true` no `docker-compose.yaml`, para o worker não ser o processo principal do contentor, que ignora um SIGKILL ou um SIGSTOP enviado de dentro. Se o worker morrer, o contentor termina e o Docker volta a arrancá-lo (confirmado com o TST-COM-27).
 - **Alternativas.** Uma fila de controlo para todos os workers: funciona em várias máquinas, mas exige outra ligação e outra tarefa a correr no worker.
 - **Boas consequências.** Sem filas novas. As tarefas canceladas ainda na fila são descartadas.
-- **Más consequências.** Depende do volume partilhado, tal como a base. O reconhecimento de voz das legendas só para entre frases, por isso aí o prazo de 5 s pode não se cumprir (a confirmar por medição).
+- **Más consequências.** Depende do volume partilhado, tal como a base. O reconhecimento de voz das legendas só para entre frases, por isso aí o cancelamento demora mais: medido, 3,5 s no pior caso, dentro do alvo de 5 s (TST-COM-26).
 - **Riscos.** R9. A pasta só pode ser apagada depois da última resposta. Se alguma não chegar, é apagada no arranque seguinte do `projects`. Uma tarefa que já não encontre a sua pasta é descartada.
 - **Requisitos.** REQ-F3-COM-012, REQ-F3-COM-026, REQ-F3-COM-027, REQ-F3-COM-050.
 
@@ -244,7 +246,7 @@ O slide 9, p. 6 refere também táticas de modificabilidade, segurança, testabi
 - **Decisão.** O `projects` valida combinações, limites e os valores das ferramentas F3 num só módulo, que também decide se um vídeo pode ser copiado (`allowCopy`) e calcula os totais e os ajustes da junção, para o acrescentar, o reordenar, o aplicar um conjunto, a estimativa e a execução. As ferramentas da base não ganham validação nova: um recorte inválido só falha na execução. O servidor envia códigos e o frontend tem todos os textos em português num só ficheiro. A causa técnica fica no registo, em inglês. O `users` limpa os conjuntos antes de os guardar, incluindo o recorte e a velocidade definidos para um vídeo. Os conjuntos antigos não são alterados: é o `projects` que ignora essas ferramentas ao aplicar. Sabe que é um conjunto porque o pedido `reorder` o diz (`source: "preset"`).
 - **Alternativas.** Validar só no frontend: rejeitada, um pedido direto passava. Enviar o texto já em português: rejeitada, espalha traduções por vários serviços.
 - **Boas consequências.** A mesma regra vale em todas as rotas. Os testes não dependem do texto.
-- **Más consequências.** O `AGENTS.md` pede mensagens em inglês; tem de ser atualizado para esta regra.
+- **Más consequências.** O `AGENTS.md` da base pedia mensagens em inglês e teve de ser atualizado para esta regra.
 - **Riscos.** R10 e R11. Um código sem texto aparece como erro genérico.
 - **Requisitos.** REQ-F3-COM-001, REQ-F3-COM-002, REQ-F3-COM-004, REQ-F3-COM-016, REQ-F3-COM-028, REQ-F3-COM-029, REQ-F3-COM-031 a REQ-F3-COM-035, REQ-F3-COM-044, REQ-F3-COM-045, REQ-F3-COM-049, REQ-F3-MERGE-001 a REQ-F3-MERGE-006, REQ-F3-MERGE-014 a REQ-F3-MERGE-016, REQ-F3-MERGE-021, REQ-F3-MERGE-023, REQ-F3-MERGE-028, REQ-F3-MERGE-030, REQ-F3-AUDIO-002, REQ-F3-AUDIO-003, REQ-F3-AUDIO-008, REQ-F3-AUDIO-016, REQ-F3-AUDIO-021 a REQ-F3-AUDIO-023, REQ-F3-AUDIO-030, REQ-F3-AUDIO-031, REQ-F3-CONVERT-002, REQ-F3-CONVERT-004 a REQ-F3-CONVERT-006, REQ-F3-CONVERT-011, REQ-F3-CONVERT-014, REQ-F3-CONVERT-015, REQ-F3-CONVERT-018, REQ-F3-CONVERT-026.
 
@@ -302,18 +304,6 @@ As execuções que estiverem a meio quando se instalar esta versão não têm re
 - Na base, `GET /users/:user` não verifica a sessão: quem souber o identificador de outra pessoa lê o seu nome, email e perfil. Lido no código, não experimentado.
 - Na base, o `ws_gateway` deixa entrar na sala de qualquer projeto (`join-project`) sem verificar o acesso, nem sequer a sessão. Quem souber o identificador do projeto recebe as alterações às ferramentas e os números de versão, mas não os ficheiros. O progresso e o aviso final não passam por essa sala. Lido no código, não experimentado.
 - Dois segredos da base continuam no repositório: a palavra-passe do RabbitMQ e as chaves privadas dos certificados, do `nginx` e dos serviços internos. Servem só para usar em `localhost`. Os certificados internos já expiraram e não são verificados. As chaves das sessões e de cifra já vêm do `.env`, com valores de desenvolvimento por omissão.
-
-### Por fazer na implementação
-
-| O quê | Onde |
-| --- | --- |
-| Dizer que as três ferramentas estão prontas, quando estiverem. A secção da fase 3 já credita o PL2-G4 e as equipas das ideias aceites | `AUTHORS.md` |
-| Explicar as três ferramentas ao utilizador | `README.md` |
-| Retirar `/s3-console/` da tabela de endereços, dizer que os outros portos só funcionam no próprio computador, e juntar o prazo do `nginx` e o limite de memória | `README.md` |
-| Atualizar arquitetura, filas, limites e a regra da língua das mensagens | `AGENTS.md` |
-| Instruções para lançar a solução e correr os testes | `README.md` e anexo do relatório |
-| Registo do código reaproveitado, adaptado ou reescrito, por funcionalidade | Relatório |
-| Confirmar que nenhum segredo fica no código; variáveis novas em `.env.example` | Repositório |
 
 ## 8. Trabalho futuro
 
