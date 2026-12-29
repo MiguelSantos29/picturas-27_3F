@@ -93,3 +93,46 @@ Nenhum. O auxiliar `newAccount` dos testes do browser passou a poder criar uma c
 - Fatores da estimativa com vídeos de telemóvel (TST-CONVERT-26, D23), que ainda não existem. O guião é `Tools/video/tests/calibrate_estimate.py`.
 
 Resultados e medições: secção 6 de `docs/F3-testes.md`. Os guiões das medições eram temporários e não estão no repositório.
+
+## Respostas às dúvidas e requisitos parciais
+
+### Prompt
+
+````
+Respostas às dúvidas da etapa 4:
+
+1. Aceite: o descarregamento de um só ficheiro leva a extensão certa. Regista nos contratos e no README que é uma correção a um comportamento da base, e confirma que há um teste para vídeo, imagem, áudio extraído e nomes que já trazem extensão.
+2. Fica assim: quando o som é recodificado, passa a ter a duração da imagem, com ou sem conversão. Confirma que a regra está escrita como geral e não só na conversão.
+3. Completa já os quatro requisitos, em commits próprios no f3/4-converter:
+   - COM-025: corre o caso de 600 s em Premium.
+   - COM-026: cancela durante as legendas e confirma que o processo para, que a operação é devolvida e que não ficam ficheiros.
+   - COM-028: mostra no browser todos os códigos de erro que o ecrã pode receber. Podes simular a resposta do servidor nos que são difíceis de provocar, e a matriz deve dizer quais foram simulados.
+   - COM-047: cobre os momentos de reinício que faltam. Se algum obrigar a mudar código de produção só para o teste, não o faças: deixa-o como limitação, com a razão.
+4. Não apagues as contas nem os projetos de teste: servem para a revisão e para as passagens manuais. Deixa também projects/images como está.
+
+O push das 00:45 foi feito por mim. Não faças push nem merge.
+Não alteres os fatores da estimativa (PICTURE_FACTORS) com base nos vídeos sintéticos: espera pelos vídeos de telemóvel. O CONVERT-026 continua por executar.
+Não pares a meio. No fim, dá-me o resumo do que mudou, os testes que passaram, o estado de cada um dos quatro requisitos e todas as dúvidas numa só lista numerada.
+````
+
+### O que foi feito
+
+| Pedido | Commit |
+| --- | --- |
+| Nome ao descarregar um só resultado, nos contratos, no README e nos testes | `db65e5d` |
+| Duração do som como regra geral, com um teste sem conversão | `e7bae3a` |
+| COM-025 | `8ed6f41` |
+| COM-026 | `23ac605` |
+| COM-028 | `49d57da` |
+| COM-047 | `8b71bbf` |
+
+### O que foi corrigido pelo caminho
+
+| Problema | Correção |
+| --- | --- |
+| Cancelar mal começava o reconhecimento da fala demorou 5,1 s, acima do alvo de 5 s | O worker vê o cancelamento também depois de detetar a língua: 3,5 s no pior caso |
+| Quando o `projects` reiniciava durante o pedido, o texto solto do `api_gateway` ("mensagem fallback" ou "Projects service unavailable") chegava ao ecrã | Num pedido do projeto, um erro 5xx sem código mostra o texto da ação, em português |
+
+### Testes existentes que mudaram
+
+O teste do M4A em `e2e/tests/audio.test.js` ficou mais exigente: o nome tem de ser `a_edited.m4a`, e não só começar por `a_edited`.
