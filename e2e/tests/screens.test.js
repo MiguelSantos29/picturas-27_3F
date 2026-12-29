@@ -9,7 +9,7 @@ const convert = (params) => ({ procedure: "convert", params });
 async function notice(page, title) {
   const shown = page.locator("ol > li").filter({ hasText: title });
   await shown.waitFor();
-  await shown.locator("[toast-close]").click({ force: true });
+  await shown.locator("[toast-close]").dispatchEvent("click"); // it may still be moving
   await shown.waitFor({ state: "hidden" });
 }
 const button = (page, name) => page.getByRole("button", { name, exact: true });

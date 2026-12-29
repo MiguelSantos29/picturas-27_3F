@@ -209,7 +209,7 @@ test("TST-AUDIO-30: the notices of the tools whose videos are gone", async (t) =
 
   await h.api.post(`${project.url}/tool`, audioOf({ target: "each" }), { headers: await project.versioned() });
   await removeVideo("v2.mp4");
-  await page.getByText("v2.mp4 deleted").first().waitFor();
+  await page.getByText("v2.mp4 foi eliminado.").first().waitFor();
   await removeVideo("v3.mp4");
   await notice(page, "Remover áudio foi retirada, porque o projeto já não tem vídeos.");
 });
