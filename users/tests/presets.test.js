@@ -56,6 +56,15 @@ test('TST-COM-31: the merge is saved without its list', options, async () => {
   assert.deepEqual((await p.saved())[0].tools, [brightness, { procedure: 'merge', params: {} }]);
 });
 
+test('TST-COM-31: a merge, the sound of one video and a conversion', options, async () => {
+  const p = await presets();
+  const convert = { procedure: 'convert', params: { video: { format: 'webm', quality: 'high' }, image: { format: 'png' } } };
+  const { data } = await p.save('a', [merge, { procedure: 'audio_remove', params: { target: 'one', imgId: 'v1' } }, convert]);
+  assert.deepEqual([data.omitted, data.widened], [[], ['audio_remove']]);
+  assert.deepEqual((await p.saved())[0].tools,
+    [{ procedure: 'merge', params: {} }, { procedure: 'audio_remove', params: { target: 'each' } }, convert]);
+});
+
 test('TST-COM-32: what belongs to one video stays out, and its name comes in the answer', options, async () => {
   const p = await presets();
   const { data } = await p.save('a', [brightness, trim, speed, trim, merge]);
