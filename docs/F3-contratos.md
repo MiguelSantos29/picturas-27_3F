@@ -22,8 +22,8 @@ A base comum e as três ferramentas estão implementadas. *Novo* quer dizer que 
 | L11 | Execuções em simultâneo por projeto | 1 | 1 | fixo | PROJECT_BUSY | Novo | REQ-F3-COM-021 |
 | L12 | Tentativas de processamento de uma tarefa | 2 | 2 | `VIDEO_MAX_ATTEMPTS` | PROCESSING_INTERRUPTED | Novo | REQ-F3-COM-027 |
 | L13 | Expiração de uma execução sem atividade | 360 min com vídeos, 30 min só com imagens | igual | `RUN_VIDEO_TIMEOUT_MIN`, `RUN_IMAGE_TIMEOUT_MIN` | PROCESSING_TIMEOUT | Novo | REQ-F3-COM-036 |
-| L22 | Prazo do arranque de uma execução | 10 min (a confirmar por medição) | igual | `RUN_START_TIMEOUT_MIN` | PROCESSING_TIMEOUT | Novo | REQ-F3-COM-011 |
-| L24 | Guardar os resultados no fim da execução | 3 tentativas de 10 min cada (a confirmar por medição) | igual | `RUN_SAVE_ATTEMPTS`, `RUN_SAVE_TIMEOUT_MIN` | PROCESSING_INTERRUPTED | Novo | REQ-F3-COM-036 |
+| L22 | Prazo do arranque de uma execução | 10 min (proposta não medida) | igual | `RUN_START_TIMEOUT_MIN` | PROCESSING_TIMEOUT | Novo | REQ-F3-COM-011 |
+| L24 | Guardar os resultados no fim da execução | 3 tentativas de 10 min cada (proposta não medida) | igual | `RUN_SAVE_ATTEMPTS`, `RUN_SAVE_TIMEOUT_MIN` | PROCESSING_INTERRUPTED | Novo | REQ-F3-COM-036 |
 | L14 | Tempo máximo de uma tarefa até ser confirmada | 3 h (10 800 000 ms) | igual | `consumer_timeout` em `rabbitMQ/rabbitmq.conf` | PROCESSING_INTERRUPTED | Alterado: por omissão são 30 min | REQ-F3-COM-046 |
 | L15 | Espaço em disco livre para juntar | fórmula abaixo | igual | `MERGE_DISK_BITS_PER_PIXEL` (1), `MERGE_DISK_MARGIN_MB` (100) | INSUFFICIENT_STORAGE | Novo | REQ-F3-MERGE-026 |
 | L16 | Workers de vídeo | 1 | igual | `VIDEO_WORKERS` | — | Novo | REQ-F3-COM-048 |
@@ -91,7 +91,7 @@ Os intermédios são quase sem perda, por isso contam por inteiro; os resultados
 
 ### 1.1 Valores de qualidade
 
-Um valor por formato e por nível (REQ-F3-CONVERT-003, REQ-F3-CONVERT-027). A média do MP4 é a compressão atual da base, lida em `Tools/video/video_processor.py`. Os outros valores são propostas (a confirmar por medição).
+Um valor por formato e por nível (REQ-F3-CONVERT-003, REQ-F3-CONVERT-027). A média do MP4 é a compressão atual da base, lida em `Tools/video/video_processor.py`. Os outros valores são propostas não medidas: a qualidade não foi comparada entre níveis.
 
 | Formato | Alta | Média | Baixa |
 | --- | --- | --- | --- |
@@ -103,12 +103,12 @@ Um valor por formato e por nível (REQ-F3-CONVERT-003, REQ-F3-CONVERT-027). A m�
 - CRF menor quer dizer melhor qualidade e ficheiro maior.
 - O VP9 usa `-deadline good -cpu-used 4 -row-mt 1`, com 8 fios. Medido com D03 e com um vídeo 4K: o nível 5 demora mais do dobro no 1080p e dá o mesmo tamanho.
 - Sem a ferramenta converter, um vídeo editado sai em MP4 com o nível médio, como hoje.
-- Intermédios (DA-04): H.264 com CRF 12 e som sem compressão (a confirmar por medição). Vale também para a gravação das legendas em cadeias com ferramentas F3. Sem ferramentas F3, as legendas ficam como na base, com CRF 23 e AAC.
-- Imagens: JPEG e WebP com qualidade 90, PNG sem perda (a confirmar por medição). O utilizador não escolhe a qualidade das imagens.
+- Intermédios (DA-04): H.264 com CRF 12 e som sem compressão (proposta não medida). Vale também para a gravação das legendas em cadeias com ferramentas F3. Sem ferramentas F3, as legendas ficam como na base, com CRF 23 e AAC.
+- Imagens: JPEG e WebP com qualidade 90, PNG sem perda (proposta não medida). O utilizador não escolhe a qualidade das imagens.
 
 ### 1.2 Tamanho estimado de uma conversão
 
-O tamanho é calculado pelo `projects`, no pedido de estimativa (secção 6.1). Todos os fatores são propostas (a confirmar por medição; REQ-F3-CONVERT-026) e estão num só sítio, `PICTURE_FACTORS` em `projects/utils/conversion.js`. `Tools/video/tests/calibrate_estimate.py` mede-os. Antes de se medir o erro, são calibrados com 4 excertos de 2 vídeos de telemóvel (D23, em `F3-testes.md`, secção 2). O erro mede-se com 10 vídeos que não entram na calibração: 8 excertos de outros 4 vídeos de telemóvel, 1 do Mandela (D22) e 1 sintético (D19).
+O tamanho é calculado pelo `projects`, no pedido de estimativa (secção 6.1). Todos os fatores são propostas não medidas, porque falta a calibração com vídeos de telemóvel (REQ-F3-CONVERT-026). Estão num só sítio, `PICTURE_FACTORS` em `projects/utils/conversion.js`. `Tools/video/tests/calibrate_estimate.py` mede-os. Antes de se medir o erro, são calibrados com 4 excertos de 2 vídeos de telemóvel (D23, em `F3-testes.md`, secção 2). O erro mede-se com 10 vídeos que não entram na calibração: 8 excertos de outros 4 vídeos de telemóvel, 1 do Mandela (D22) e 1 sintético (D19).
 
 ```
 imagem  = taxa do original × fator × (píxeis por segundo da saída ÷ píxeis por segundo do original) × duração da saída ÷ 8
@@ -296,7 +296,7 @@ Resposta ao carregamento do ficheiro:
 | Saída | Valor |
 | --- | --- |
 | Ficheiros | 1 M4A por cada vídeo do alvo com som. Os vídeos fora do alvo saem como em 2.2: sem efeitos, a imagem H.264 de 8 bits é copiada |
-| Formato | M4A com AAC. Copiado se o original já for AAC e não houver recorte nem velocidade; nos outros casos, 192 kbps (a confirmar por medição) |
+| Formato | M4A com AAC. Copiado se o original já for AAC e não houver recorte nem velocidade; nos outros casos, 192 kbps (proposta não medida) |
 | Nome | O do original, com a extensão `.m4a` |
 | Duração | A do vídeo depois do recorte e da velocidade (± 0,1 s) |
 
