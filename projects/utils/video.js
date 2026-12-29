@@ -21,7 +21,7 @@ const VIDEO_TOOLS = [
 const VIDEO_ONLY_TOOLS = ["trim", "speed", "subtitles", "extract_frames"];
 
 // Phase 3 tools, which come after the effects. Their rules are in toolRules.js.
-const PROJECT_TOOLS = ["merge", "audio_remove", "audio_replace", "audio_extract"];
+const PROJECT_TOOLS = ["merge", "audio_remove", "audio_replace", "audio_extract", "convert"];
 
 // Effects that belong to the video they were defined on (params.imgId),
 // because their values only make sense for that video
@@ -59,10 +59,10 @@ function isVideoMedia(img) {
   return img && img.media_type === "video";
 }
 
-// Result name: edited video is always MP4
-function videoOutputName(originalname) {
+// Result name: an edited video is MP4, unless it is converted
+function videoOutputName(originalname, format = "mp4") {
   const base = path.basename(originalname, path.extname(originalname));
-  return `${base}.mp4`;
+  return `${base}.${format}`;
 }
 
 function ffprobe(filePath) {
@@ -124,6 +124,7 @@ async function probeVideoBuffer(buffer, originalname) {
       width: sideways ? video.height : video.width,
       height: sideways ? video.width : video.height,
       rotation,
+      start: Math.max(0, (parseFloat(video.start_time) || 0) - (parseFloat(format.start_time) || 0)),
       pix_fmt: video.pix_fmt,
       major_brand: ((data.format || {}).tags || {}).major_brand,
       fps: Math.round(fps * 100) / 100,

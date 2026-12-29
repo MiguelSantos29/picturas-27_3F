@@ -21,6 +21,7 @@ const imgSchema = new mongoose.Schema({
       width: Number,
       height: Number,
       rotation: Number,
+      start: Number, // of the picture, in seconds after the start of the file
       pix_fmt: String,
       major_brand: String,
       fps: Number,
