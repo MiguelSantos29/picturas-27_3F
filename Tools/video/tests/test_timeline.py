@@ -164,3 +164,42 @@ def test_audio_tools(tmp_path, picture, heard):
     m4a = str(tmp_path / "out.m4a")
     info = extract_sound(path, m4a, [], allow_copy=True)
     assert info["duration"] == pytest.approx(picture + LENGTH, abs=0.1) and beep(m4a) == pytest.approx(MARK, abs=0.05)
+
+
+# --------------------------------------------------------------------- color range
+
+def grey(path, level, full):
+    """An exact level of light, in a file with the full range (0-255) or the usual one (16-235)."""
+    pixels, spread, value = ("yuvj420p", "pc", level) if full else ("yuv420p", "tv", round(16 + level * 219 / 255))
+    ffmpeg("-f", "lavfi", "-i", f"color=black:s=160x120:r=25,format={pixels},geq=lum={value}:cb=128:cr=128,setparams=range={spread}",
+           "-t", 1, "-c:v", "libx264", "-qp", 0, "-pix_fmt", pixels, "-color_range", spread, path)
+    assert light(path, 0) == value
+    return str(path)
+
+
+def light(path, frame):
+    """The level written in the middle of one image, as it is in the file."""
+    info = probe(path)
+    width, height = info["width"], info["height"]
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-map", "0:v:0", "-f", "rawvideo", "-"], capture_output=True, check=True).stdout
+    image = np.frombuffer(raw, np.uint8).reshape(-1, height * 3 // 2, width)[frame, :height]
+    return image[height // 2 - 10:height // 2 + 10, width // 2 - 20:width // 2 + 20].mean()
+
+
+@pytest.mark.parametrize("full_first", [True, False])
+@pytest.mark.parametrize("size", ["160x120", "320x120"])
+def test_full_range_next_to_the_usual_one(tmp_path, full_first, size):
+    """TST-MERGE-08: white and grey are the same in both, whichever comes first."""
+    videos = [grey(tmp_path / f"{level}{full}.mp4", level, full)
+              for level in (255, 128) for full in (full_first, not full_first)]
+    if size != "160x120":  # the others are fitted
+        videos.append(videos.pop(0))
+        videos.insert(0, clip(tmp_path / "wide.mp4", "blue", size=size, fps=25, seconds=1))
+        levels = [None, 235, 126, 126, 235]
+    else:
+        levels = [235, 235, 126, 126]
+    out, _ = join(tmp_path, *videos)
+    assert stream(out, "v", "pix_fmt", "color_range") in (["yuv420p", "tv"], ["yuv420p", "unknown"])  # the usual one, if not said
+    for index, level in enumerate(levels):
+        if level:
+            assert light(out, 12 + 25 * index) == pytest.approx(level, abs=1)

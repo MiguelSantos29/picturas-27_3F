@@ -36,9 +36,11 @@ def _picture_duration(path, info):
 
 
 def _fit(info, width, height):
+    # Some phones record light from 0 to 255. Here all the videos get the usual 16 to 235,
+    # or the whites and greys of one would change next to another (REQ-F3-MERGE-008).
     if (even(info["width"]), even(info["height"])) == (width, height):
-        return f"pad={width}:{height}"  # an odd size gains one pixel, as in the effects
-    return (f"scale={width}:{height}:force_original_aspect_ratio=decrease:force_divisible_by=2,"
+        return f"scale=out_range=tv,pad={width}:{height}"  # an odd size gains one pixel, as in the effects
+    return (f"scale={width}:{height}:force_original_aspect_ratio=decrease:force_divisible_by=2:out_range=tv,"
             f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:black")
 
 
