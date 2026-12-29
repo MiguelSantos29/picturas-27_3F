@@ -178,7 +178,7 @@ O slide 9, p. 6 refere também táticas de modificabilidade, segurança, testabi
 ### DA-04 — Uma só compressão final com perda
 
 - **Contexto.** Cada compressão com perda piora a imagem. Com a DA-03, um vídeo é escrito pelo menos duas vezes.
-- **Decisão.** Os intermédios ficam quase sem perda e só a última escrita comprime, com o nível escolhido. Se a imagem não muda e já tem o codec de saída, é copiada; em H.264, só se for de 8 bits.
+- **Decisão.** Os intermédios ficam quase sem perda e só a última escrita comprime, com o nível escolhido. Se a imagem não muda e já tem o codec de saída, é copiada; em H.264, só se for de 8 bits e se começar com o ficheiro (até 0,1 s de atraso).
 - **Alternativas.** Comprimir normalmente em cada passo: gasta menos disco, mas perde qualidade em cada um.
 - **Boas consequências.** A qualidade não depende do número de passos.
 - **Más consequências.** Muito mais espaço temporário. Por isso os ficheiros produzidos são estimados pela duração, resolução e fps, e não pelo tamanho dos originais, que só conta para as suas cópias (L15).

@@ -349,6 +349,15 @@ No caso de 600 s, o pico é quase todo cache, que o sistema liberta quando preci
 
 A fala foi reconhecida e as legendas veem-se nos resultados. O pico com cache da junção passa de 2,5 GB, mas a cache é libertada quando é precisa: os processos não passam de 2,04 GiB.
 
+**Som e imagem que não começam ao mesmo tempo (2026-12-29).** O fim do vídeo passou a ser o fim da imagem (início mais duração) e só o som é cortado. Os limites de memória mantêm-se, medidos com o mesmo guião:
+
+| Caso | Tempo total (junção) | Processos: efeitos / junção | Pico com cache | Reinícios |
+| --- | --- | --- | --- | --- |
+| 3 × 3840×2160 a 30 fps, brilho e juntar | 61,9 s (13,2 s) | 1879 / 1734 MiB | 1992 MiB | 0 |
+| 3 × 3840×2160 a 30 fps, brilho, legendas e juntar | 86,5 s (12,8 s) | 1994 / 1823 MiB | 2705 MiB | 0 |
+
+Os casos de 60 fps, de 1080p, dos 30 vídeos e de 600 s não se repetiram. Na aplicação, três vídeos de 10 s, com a imagem atrasada 0,4 s, o som atrasado 0,4 s e a imagem atrasada 0,2 s, deram 260, 250 e 255 fotogramas, com o último fotograma presente. Na junção foram 765, e o desvio máximo foi de 13 ms. O contentor tem o ffmpeg 7.1.6.
+
 | Requisito | Caso de uso | Componentes | Decisão | Teste | Resultado |
 | --- | --- | --- | --- | --- | --- |
 | REQ-F3-MERGE-001 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-01 | passou (2026-12-28) |
@@ -358,14 +367,14 @@ A fala foi reconhecida e as legendas veem-se nos resultados. O pico com cache da
 | REQ-F3-MERGE-005 | UC-F3-01 | Regras das ferramentas, Interface | DA-10 | TST-MERGE-05 | passou (2026-12-28) |
 | REQ-F3-MERGE-006 | UC-F3-01 | Interface, Regras das ferramentas | DA-10 | TST-MERGE-06 | passou (2026-12-28) |
 | REQ-F3-MERGE-007 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-07 | passou (2026-12-28): com D21, 22,73 fps |
-| REQ-F3-MERGE-008 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-08 | passou (2026-12-28) |
+| REQ-F3-MERGE-008 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-08 | passou (2026-12-28); repetido em 2026-12-29 com branco e cinzento em gama completa ao lado dos mesmos em gama normal, nas duas ordens |
 | REQ-F3-MERGE-009 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-09 | passou (2026-12-28) |
 | REQ-F3-MERGE-010 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-10 | passou (2026-12-28) |
 | REQ-F3-MERGE-011 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-11 | passou (2026-12-28) |
 | REQ-F3-MERGE-012 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-12 | passou (2026-12-28) |
 | REQ-F3-MERGE-013 | UC-F3-01 | Módulo juntar, Gestor de execuções | DA-03 | TST-MERGE-13 | passou (2026-12-28) |
 | REQ-F3-MERGE-014 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-14 | passou (2026-12-28) |
-| REQ-F3-MERGE-015 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-15 | passou (2026-12-28) |
+| REQ-F3-MERGE-015 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-15 | passou (2026-12-28); em 2026-12-29, o `projects` conta a duração até ao fim da imagem, como o worker |
 | REQ-F3-MERGE-016 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-16 | passou (2026-12-28): também com ficheiros reais, 60 e 50 MB |
 | REQ-F3-MERGE-017 | UC-F3-01 | Gestor de execuções | DA-03 | TST-MERGE-17 | passou (2026-12-28) |
 | REQ-F3-MERGE-018 | UC-F3-01 | Gestor de execuções | DA-03 | TST-MERGE-18 | passou (2026-12-28) |
@@ -377,10 +386,10 @@ A fala foi reconhecida e as legendas veem-se nos resultados. O pico com cache da
 | REQ-F3-MERGE-024 | UC-F3-01 | Módulo juntar, Worker | DA-03 | TST-MERGE-24 | passou (2026-12-28): 20 em 20; mediana de 37 s, máximo de 38,3 s |
 | REQ-F3-MERGE-025 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-25 | passou (2026-12-28): 60,0 s; pico de 839 MiB, e de 575 MiB depois da correção do 4K |
 | REQ-F3-MERGE-026 | UC-F3-01 | Regras das ferramentas, Configuração | DA-04 | TST-MERGE-26 | passou (2026-12-28): 206 e 207 MiB com o espaço livre simulado; com 600 s, pico de 2,51 GB para 8,08 GB estimados, e de 2,46 GB depois da correção do 4K |
-| REQ-F3-MERGE-027 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-27 | passou (2026-12-28): 13 ms nos 6 pontos |
+| REQ-F3-MERGE-027 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-27 | passou (2026-12-28): 13 ms nos 6 pontos; repetido em 2026-12-29 com a imagem ou o som atrasados 0,04, 0,2 e 0,4 s: no máximo 13 ms na aplicação, sem fotogramas perdidos no fim |
 | REQ-F3-MERGE-028 | UC-F3-01 | Interface | DA-10 | TST-MERGE-28 | parcial (2026-12-28): automático, no Chromium, com 5 vídeos; falta a passagem manual em 2 browsers |
 | REQ-F3-MERGE-029 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-29 | passou (2026-12-28) |
-| REQ-F3-MERGE-030 | UC-F3-01 | Gestor de execuções | DA-10 | TST-MERGE-30 | parcial (2026-12-28): nome certo em MP4; falta converter para WebM |
+| REQ-F3-MERGE-030 | UC-F3-01 | Gestor de execuções | DA-10 | TST-MERGE-30 | parcial (2026-12-29): nome certo em MP4, também com um emoji no corte dos 80 caracteres e com caracteres de controlo; falta converter para WebM |
 | REQ-F3-AUDIO-001 | UC-F3-02 | Interface | DA-05 | TST-AUDIO-01 | por executar |
 | REQ-F3-AUDIO-002 | UC-F3-02 | Regras das ferramentas, Módulo áudio | DA-10 | TST-AUDIO-02 | por executar |
 | REQ-F3-AUDIO-003 | UC-F3-02 | Interface | DA-10 | TST-AUDIO-03 | por executar |

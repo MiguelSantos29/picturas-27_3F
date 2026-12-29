@@ -102,3 +102,36 @@ Faz commits novos no ramo f3/2-juntar, sem reescrever os que já existem, sem pu
 | Medição em 4K | `6c28f67`. Falhou à primeira por falta de memória, nos efeitos e não na junção. Por isso a correção abrange `video_processor.py`, além de `merge.py`. As medições estão na secção 6 de `docs/F3-testes.md` |
 
 Ao procurar a causa, a IA correu algumas medições isoladas com 6 GB, demasiado para os 7,65 GiB do Docker. Passou para os 3 GB do worker e confirmou que nenhum outro serviço em execução tinha reiniciado.
+
+## Segunda revisão: som e imagem, nome e gama de cor
+
+O pedido chegou durante a etapa 3, por isso os commits estão no ramo `f3/3-audio`. Data: 29 de dezembro de 2026.
+
+````
+Correções da revisão da etapa 2. Acaba o bloco em que estás e faz isto a seguir, no ramo f3/3-audio, com commits próprios e antes de continuares. O módulo de áudio depende do ponto 1.
+
+Para cada ponto, escreve primeiro um teste que falhe no contentor.
+
+1. Vídeos em que a imagem e o som não começam no mesmo instante (start_time diferente).
+   - Em _process_video, o som sai adiantado: 85 ms com a imagem 0,2 s atrasada, 157 ms com o som 0,2 s atrasado, 299 ms com a imagem 0,4 s atrasada. Já acontecia na base.
+   - Desde 6c28f67, o "-t" corta também o fim da imagem e, quando o codificador acaba antes de receber tudo, dá BrokenPipeError (visto com ffmpeg 7.0 e 9).
+   - Em merge.py, _picture_duration ignora o start_time: o som fica certo, mas perde-se o fim do vídeo.
+   - Correção esperada: uma só linha de tempo. O fim da imagem é start_time + duração, a imagem é preenchida desde 0 e o som fica no seu lugar, com silêncio no início se começar tarde. O mesmo com recorte, velocidade, legendas e pré-visualização. O projects tem de contar a mesma duração nos limites.
+   - Testa com atrasos de 0, 0,04, 0,2 e 0,4 s, na imagem e no som, com clarão e apito: desvio ≤ 100 ms e nenhum fotograma perdido no fim. Repete com recorte e com 2×. Os limites de memória do 4K têm de se manter: mede outra vez 4K a 30 fps.
+2. finalName corta o nome a meio de um emoji (79 letras + emoji): o worker falha com UnicodeEncodeError. Corta por carácter inteiro, mantém o máximo de 255 bytes e retira os caracteres de controlo, incluindo o nulo.
+3. Vídeo "full range" (yuvj420p / color_range pc): regista a versão do ffmpeg do contentor e força a saída em tv (scale=out_range=tv) na junção. Testa um branco e um cinzento em full range ao lado dos mesmos em tv, e com o full range em primeiro lugar: o resultado tem de ser igual nos dois.
+
+Regista os três pontos no registo de IA e atualiza a matriz. Depois continua a etapa 3, com as mesmas regras.
+````
+
+Os testes foram escritos primeiro e falharam no código anterior: os do worker no contentor, com o ffmpeg 7.1.6; os do `projects` no computador, e os nomes confirmaram-se depois no contentor. Dois erros eram dos próprios testes novos e foram corrigidos antes de tirar conclusões: a média de cor por fotograma e um cinzento gerado com a gama trocada.
+
+| Ponto | Commit | Resultado |
+| --- | --- | --- |
+| 1. Uma só linha de tempo | `7564e5e` | Atrasos de 0, 0,04, 0,2 e 0,4 s, na imagem e no som, sem ferramentas de tempo, com recorte e com 2×. O fim de um vídeo é o início da imagem mais a sua duração. O `-t` de entrada do ffmpeg conta desde o primeiro fotograma e não desde o início do recorte, por isso o corte passou a ser feito por um filtro |
+| 2. Nome do vídeo final | `0ee98ce` | Corta por carácter completo, incluindo emojis compostos, até 80 caracteres e 240 bytes, mais o fim do nome. Retira os caracteres de controlo |
+| 3. Gama completa | `357603d` | O branco saía a 255 e o cinzento a 128, em vez de 235 e 126. O filtro `scale=out_range=tv` corrige os dois. O vídeo final não leva a marca `tv`, porque o x264 não a escreve: é o valor por omissão |
+
+O teste do áudio com a imagem atrasada, escrito nesta etapa 3, seguia a regra anterior, em que a imagem era puxada para o início. Mudou com a regra nova.
+
+Os vídeos carregados antes desta correção mantêm a duração antiga na base de dados. As medições estão na secção 6 de `docs/F3-testes.md`.

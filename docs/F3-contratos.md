@@ -40,7 +40,7 @@ O número L9 foi retirado e não se volta a usar.
 
 **L3.** O limite compara o lado maior e o lado menor, como na base. Por isso não depende da orientação: um Free pode carregar 1920×1080, 1080×1920 e 1920×1080 com rotação de 90°. Em tudo o resto, a resolução de um vídeo é a que se vê, já com a rotação (REQ-F3-COM-051).
 
-**L4.** A duração conta depois do recorte e da velocidade. A soma tem uma tolerância de 0,1 s: 60,1 s é aceite, 60,2 s não. Um recorte ou uma velocidade que não se possam aplicar são ignorados nesta conta: a execução arranca e esse vídeo falha com INVALID_TRIM ou INVALID_SPEED.
+**L4.** A duração conta depois do recorte e da velocidade. A soma tem uma tolerância de 0,1 s: 60,1 s é aceite, 60,2 s não. Um recorte ou uma velocidade que não se possam aplicar são ignorados nesta conta: a execução arranca e esse vídeo falha com INVALID_TRIM ou INVALID_SPEED. A duração de um vídeo vai do início do ficheiro ao fim da imagem, tanto no `projects` como no worker: se a imagem começar aos 0,4 s e durar 10 s, conta 10,4 s. Um som mais longo do que a imagem não conta.
 
 **L13 e L14.** O prazo de uma execução (360 min) é maior do que o de uma tarefa (180 min), para a execução não expirar com uma tarefa ainda válida. O prazo só é renovado pelas respostas das tarefas e pelo sinal de atividade que o worker envia ao `projects` (secção 6.2). Um vídeo à espera na fila não dá sinal, por isso com muita fila uma execução pode expirar sem ter começado. Os valores devem ser revistos com medições. Ao expirar, o `projects` deixa o sinal de cancelamento e ignora as respostas tardias. Todas as tarefas respondem, incluindo as que são descartadas na fila (secção 6.2). A pasta da execução é apagada com a última resposta ou, se alguma não chegar, no arranque seguinte do `projects`.
 
@@ -150,7 +150,7 @@ Exemplo: um MP4 de 60 s, 45 MiB e 1920×1080, para WebM média com som. Imagem: 
 - Se os fps variarem ao longo de um vídeo e ele for recodificado, usa-se a média, como na base, e a saída tem fps constantes.
 - **Formato do original.** O ffprobe dá o mesmo nome de formato a MP4 e MOV. O que os distingue é a marca do ficheiro (`major_brand`): `qt` é MOV, e um ficheiro sem marca também; as outras são MP4.
 - **Várias faixas de som.** Usa-se a primeira, como na base. Só um resultado igual ao original fica com todas.
-- **Verificação.** Antes de responder, o worker abre cada ficheiro que produziu e compara a duração com a esperada. A tolerância é ± 0,1 s, ou 1 fotograma quando este dura mais (vídeos abaixo de 10 fps). Se a imagem e o som de um vídeo tiverem durações diferentes, a esperada é a da imagem: um som mais curto fica com silêncio no fim e um som mais longo é cortado. Um recorte que comece depois da última imagem é um intervalo inválido. No vídeo final é ± 0,1 s mais 1 fotograma por vídeo da lista, aos fps do vídeo final: com 2 vídeos a 30 fps são 0,17 s, com 30 são 1,1 s. Fora disso, ou se o ficheiro não abrir, é OUTPUT_CHECK_FAILED.
+- **Verificação.** Antes de responder, o worker abre cada ficheiro que produziu e compara a duração com a esperada. A tolerância é ± 0,1 s, ou 1 fotograma quando este dura mais (vídeos abaixo de 10 fps). Se a imagem e o som de um vídeo tiverem durações diferentes, a esperada é a da imagem: um som mais curto fica com silêncio no fim e um som mais longo é cortado. Se não começarem ao mesmo tempo, há uma só linha de tempo: a imagem é preenchida desde 0 com o primeiro fotograma e o som fica no seu lugar, com silêncio antes. Um recorte que comece depois da última imagem é um intervalo inválido. No vídeo final é ± 0,1 s mais 1 fotograma por vídeo da lista, aos fps do vídeo final: com 2 vídeos a 30 fps são 0,17 s, com 30 são 1,1 s. Fora disso, ou se o ficheiro não abrir, é OUTPUT_CHECK_FAILED.
 - **Ficheiros sem nada para fazer.** Numa execução com pelo menos uma ferramenta F3, uma imagem sem ferramentas que se lhe apliquem tem como resultado uma cópia igual, feita pelo `projects`, sem gastar quota. Sem ferramentas F3 fica como na base, que não lhe dá resultado (REQ-F3-COM-030).
 - **Execução sem nada para fazer.** Se nenhuma ferramenta se aplicar a nenhum ficheiro do projeto, a execução é recusada, como a base já faz com efeitos de vídeo num projeto sem vídeos. Com ferramentas F3, o erro é INSUFFICIENT_INPUTS (REQ-F3-CONVERT-013).
 - Os exemplos JSON são **propostas**. A base responde a um pedido aceite com o código HTTP 204, sem conteúdo. O `api_gateway` transforma-o em 201 ao acrescentar, que é o que o browser recebe.
@@ -185,6 +185,7 @@ Exemplo: um MP4 de 60 s, 45 MiB e 1920×1080, para WebM média com som. Imagem: 
 | Projeto passa a ter um só vídeo depois de configurar | A execução é rejeitada: INSUFFICIENT_INPUTS. As outras ferramentas continuam a poder ser mudadas |
 | Um dos vídeos sem som | Silêncio durante esse vídeo |
 | Nenhum vídeo com som, depois do áudio de cada vídeo | Vídeo final sem faixa de som |
+| Vídeos com luz em gama completa (0 a 255) e em gama normal (16 a 235) | Gama normal, com os mesmos brancos e cinzentos |
 | Som mono e estéreo, 44,1 e 48 kHz | Estéreo a 48 kHz |
 | Proporções diferentes | Barras pretas, imagem centrada |
 | Vídeos de duração muito diferente | Cada um ocupa a sua duração |
@@ -658,7 +659,7 @@ Efeitos de um vídeo, com áudio substituído e intermédio para a junção (pro
 
 `audio.mode` é `remove`, `replace` ou `extract`; só `replace` leva `uri`. Sem ferramenta de áudio, `audio` não aparece. Num resultado que não é intermédio, `output` leva `quality` em vez de `intermediate`. Ao extrair, `format` é `m4a` e não há `quality`.
 
-**Copiar ou recodificar.** `output.allowCopy` é decidido pelo `projects` e vem sempre. O worker só copia uma faixa, de imagem ou de som, com três condições juntas: `allowCopy` é verdadeiro, nada alterou essa faixa e ela já tem o codec de saída (na imagem, H.264 só de 8 bits). Se a imagem e o som forem copiados e o formato não mudar, o ficheiro fica igual ao original.
+**Copiar ou recodificar.** `output.allowCopy` é decidido pelo `projects` e vem sempre. O worker só copia uma faixa, de imagem ou de som, com três condições juntas: `allowCopy` é verdadeiro, nada alterou essa faixa e ela já tem o codec de saída (na imagem, H.264 só de 8 bits). Uma imagem que comece mais de 0,1 s depois do início do ficheiro também é recodificada, porque tem de ser preenchida desde 0. Se a imagem e o som forem copiados e o formato não mudar, o ficheiro fica igual ao original.
 
 | Caso | `allowCopy` |
 | --- | --- |

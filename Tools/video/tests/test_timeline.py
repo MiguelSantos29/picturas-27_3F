@@ -74,7 +74,7 @@ def check(path, mark, length, last=True):
     ([{"procedure": "speed", "params": {"factor": 2}}], lambda end: MARK / 2, lambda end: end / 2),
 ], ids=["whole", "trim", "early-trim", "2x"])
 def test_effects(tmp_path, picture, heard, tools, mark, length):
-    """TST-COM-52: with brightness, a trim and 2x."""
+    """TST-MERGE-27 and TST-AUDIO-27, for one video: with brightness, a trim and 2x."""
     end = picture + LENGTH
     out = str(tmp_path / "out.mp4")
     process_video(source(tmp_path, picture, heard), out, [BRIGHT, *tools])
@@ -189,7 +189,7 @@ def light(path, frame):
 @pytest.mark.parametrize("full_first", [True, False])
 @pytest.mark.parametrize("size", ["160x120", "320x120"])
 def test_full_range_next_to_the_usual_one(tmp_path, full_first, size):
-    """TST-MERGE-08: white and grey are the same in both, whichever comes first."""
+    """White and grey are the same in both, whichever comes first (review of stage 2)."""
     videos = [grey(tmp_path / f"{level}{full}.mp4", level, full)
               for level in (255, 128) for full in (full_first, not full_first)]
     if size != "160x120":  # the others are fitted
