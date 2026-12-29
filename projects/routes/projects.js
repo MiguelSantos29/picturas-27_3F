@@ -68,6 +68,7 @@ const {
 const {
   RuleError, checkProfile, prepareTools, hasF3, mergeOf, videoAdded, videoRemoved, presetTools,
   audioOf, audioField, audioIds, dropWithoutTarget, droppedAudios, finalOperations, operationsOf, planMerge, adjustments, mergeDiskBytes, finalName, sizeExceeded,
+  videoConversion, appliesToSomething, estimateVideos,
 } = require("../utils/toolRules");
 const { AUDIO_LIMITS_MB, uploadAudio, readAudio } = require("../utils/audio");
 const audioFiles = require("../utils/audioFiles");
@@ -952,9 +953,9 @@ router.post("/:user/:project/preview/:img", checkSharePermission, requireEditPer
       const img = project.imgs.filter((i) => i._id == req.params.img)[0];
 
       const orderedTools = [...project.tools].sort((a,b) => a.position - b.position);
-      // The merge and the audio of the final video do not change the preview of a video
+      // The merge, the audio of the final video and the conversion do not change the preview of a video
       const cacheKey = makePreviewCacheKey(img.og_sha256,
-        orderedTools.filter((tool) => tool.procedure !== "merge" && tool.params?.target !== "final"));
+        orderedTools.filter((tool) => !["merge", "convert"].includes(tool.procedure) && tool.params?.target !== "final"));
       // Extracting shows the video with its own sound (REQ-F3-COM-020)
       const own = previewIsVideo ? audioOf(orderedTools, img) : null;
       const audioTool = own?.procedure === "audio_extract" ? null : own;
@@ -1446,13 +1447,16 @@ async function planRun(project, callerId) {
   if (pipelineError) throw new BaseRefusal(pipelineError);
   const profile = hasF3(tools) ? await profileOf(callerId) : null;
   checkProfile(tools, profile);
-  if (mergeOf(tools)) await readMissingVideoInfo(project);
+  if (mergeOf(tools) || videoConversion(tools)) await readMissingVideoInfo(project);
   const merge = planMerge(tools, project.imgs, profile);
 
   if (project.imgs.some(isVideoMedia)) {
     const bad = unsupportedVideoTools(project);
     if (bad.length > 0) throw new BaseRefusal(`Effects not available for video: ${[...new Set(bad)].join(", ")}`);
-  } else if (imageTools(project).length === 0) {
+  }
+  if (hasF3(tools)) {
+    if (!appliesToSomething(tools, project.imgs)) throw new RuleError("INSUFFICIENT_INPUTS");
+  } else if (!project.imgs.some(isVideoMedia) && imageTools(project).length === 0) {
     throw new BaseRefusal("The pipeline only has video effects and the project has no videos");
   }
   // Each effect applied to a video counts as one operation; an AI tool is paid once
@@ -1481,8 +1485,10 @@ router.post("/:user/:project/process/estimate", checkSharePermission, requireEdi
 
     const { user_id, _id, imgs, chargedAdvancedTools } = project;
     const { merge, operations } = await planRun({ user_id, _id, imgs, chargedAdvancedTools, tools }, callerId);
+    const videos = estimateVideos(tools, imgs, merge);
     return res.status(200).jsonp({
       operations, limits,
+      ...(videos && { videos }),
       ...(merge && { totalDuration: merge.totalDuration, totalBytes: merge.totalBytes, adjustments: adjustments(merge) }),
     });
   } catch (err) {
@@ -1515,7 +1521,7 @@ router.post("/:user/:project/process", checkSharePermission, requireEditPermissi
       chargedAdvancedTools: charged + newTools,
       project,
       ...(merge && {
-        final: { name: finalName(project.name), order: merge.videos.map(({ img }) => String(img._id)), ops: finalOperations(project.tools, project.imgs) },
+        final: { name: finalName(project.name, videoConversion(project.tools)?.format), order: merge.videos.map(({ img }) => String(img._id)), ops: finalOperations(project.tools, project.imgs) },
         diskBytes: mergeDiskBytes(project.tools, project.imgs, merge, project.audios),
       }),
     });
