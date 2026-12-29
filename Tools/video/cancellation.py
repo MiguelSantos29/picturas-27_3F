@@ -6,6 +6,20 @@ waiting for them then fails by itself, and the worker sees `cancelled`.
 """
 import subprocess
 import threading
+from pathlib import Path
+
+
+def job_folder(output_uri):
+    """Folder of the run (.../runs/<runId>) or of the preview (.../preview/<previewId>)."""
+    for folder in Path(output_uri).parents:
+        if folder.parent.name in ("runs", "preview"):
+            return folder
+    raise ValueError(f"The output is outside a run: {output_uri}")
+
+
+def is_cancelled(folder):
+    # the orchestrator only deletes the folder of a run that no longer matters
+    return not folder.is_dir() or (folder / "cancel").exists()
 
 
 class Cancelled(Exception):

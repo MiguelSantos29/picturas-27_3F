@@ -29,6 +29,7 @@ class ToolMSG:
         'obj_ai': 'obj_ai_queue',
         'people_ai': 'people_ai_queue',
         'expand_ai': 'expand_ai_queue',
+        'convert': 'convert_queue',
         'project': 'project_queue'
     }
     
@@ -123,6 +124,13 @@ class ToolMSG:
                         "processingTime": processingTime,
                         "microservice": self._microservice_name
                     }
+                }
+            case "cancelled": # the run ended before this request
+                msg = {
+                    "messageId": resp_msg_id,
+                    "correlationId": msg_id,
+                    "timestamp": timestamp,
+                    "status": status
                 }
             case _:
                 msg = {}

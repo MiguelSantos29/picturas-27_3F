@@ -299,6 +299,26 @@ services:
       - image_data:/app/images
       - whisper_models:/models/whisper
 
+  convert_tool:
+    build:
+      context: ./Tools
+      dockerfile: convert/Dockerfile
+    restart: on-failure
+    init: true
+    healthcheck:
+      test: ["CMD", "python", "heartbeat.py"]
+      interval: 10s
+      timeout: 5s
+      retries: 2
+      start_period: 10s
+    networks:
+      - elk
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    volumes:
+      - image_data:/app/images
+
   border_tool:
     build:
       context: ./Tools
