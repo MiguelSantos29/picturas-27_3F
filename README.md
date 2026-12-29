@@ -46,10 +46,13 @@ PictuRAS is a web-based image and video editing platform that combines tradition
 - **Extract frames**: turn every video into up to 100 PNG/JPEG stills, by count or interval,
   as the last pipeline step
 - **Merge videos**: join the videos of a project into one, in the order you choose
+- **Manage audio**: remove, replace (MP3 or M4A) or extract the sound, in one video, in all of them or
+  in the merged one
 - **Shared effects**: brightness, contrast, saturation, binarization, border, resize, rotate and
   crop also apply to every frame of a video
 - **Fast preview**: previews render only the first 3 s (`VIDEO_PREVIEW_SECONDS`)
-- **Export**: always MP4 (H.264 + AAC), keeping the original audio
+- **Export**: always MP4 (H.264 + AAC), keeping the original audio unless you change it; extracted
+  sound is M4A
 - AI tools, watermark and PDF export are image-only and hidden in projects that contain videos
 
 ### AI-Powered Tools
@@ -162,7 +165,8 @@ inside this container. Automatic subtitles and frame extraction run as ordered s
 same worker (`Tools/video/subtitles.py`, `Tools/video/frame_extraction.py`). To merge videos,
 `projects` first sends one message per video with effects, which gives an almost lossless file, and
 then one message with all of them (`Tools/video/merge.py`), so that only the last encoding loses
-quality.
+quality. The audio tools (`Tools/video/audio.py`) come after the effects of each video, or after the
+merge.
 
 ### Infrastructure
 
@@ -381,6 +385,7 @@ All configuration currently lives as `environment:` entries in `docker-compose.y
 | `GEN_EXPAND_URL`                              | `http://generative-mock:7860` | expand_ai              | Generative image API endpoint                |
 | `VIDEO_FREE_MAX_DURATION_S` / `_MAX_SIZE_MB`  | `60` / `100`                  | projects               | Video upload limits for free accounts        |
 | `VIDEO_PREMIUM_MAX_DURATION_S` / `_SIZE_MB`   | `600` / `1024`                | projects               | Video upload limits for premium accounts     |
+| `AUDIO_FREE_MAX_SIZE_MB` / `AUDIO_PREMIUM_MAX_SIZE_MB` | `50` / `50`     | `.env`, projects       | Upload limits for the replacement audio      |
 | `RUN_START_TIMEOUT_MIN`                       | `10`                          | projects               | Minutes to start a run. nginx waits 11: raise `proxy_read_timeout` with it |
 | `RUN_VIDEO_TIMEOUT_MIN` / `RUN_IMAGE_TIMEOUT_MIN` | `360` / `30`              | projects               | Minutes without activity until a run expires, with videos / only images |
 | `RUN_SAVE_ATTEMPTS` / `RUN_SAVE_TIMEOUT_MIN`  | `3` / `10`                    | projects               | Attempts to save the results, and minutes for each |
@@ -519,6 +524,22 @@ gives one final video, `<project>-final.mp4`.
   (`MERGE_DISK_BITS_PER_PIXEL`, `MERGE_DISK_MARGIN_MB`).
 - A set of tools (**Conjuntos**) keeps the merge without its list, which becomes every video of the project it is applied
   to. It leaves out the trims and speeds of one video, and says so.
+
+### Manage audio
+
+Choose **Gerir áudio** in the toolbar and one of the three modes, for every video, for one video or,
+when the project has a merge, for the final video:
+
+- **Remove** the sound. **Replace** it with an MP3 or M4A of up to 50 MB: a shorter file is followed by
+  silence and a longer one is cut. **Extract** it to an M4A, with the trims and speeds of the video,
+  which can be played and downloaded in the results.
+- When only the sound changes, the picture of an H.264 video is copied without encoding it again.
+- Each video has at most one audio tool. One video and the final video may have different sounds.
+- It counts one operation per video, or one for the final video. Removing the sound of a video that
+  has none is free, and extracting it fails for that video only.
+- The file belongs to the project. It is deleted when no tool uses it, and with the project.
+- A tool whose video was deleted leaves the project, with a notice. A set of tools keeps **Remove**
+  or **Extract**, for every video, and leaves out **Replace**.
 
 ### Playback
 

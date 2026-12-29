@@ -65,8 +65,8 @@ output:
 ## Phase 3 — individual work, 2026/2027
 
 Integration of three video tools (merge videos, manage audio and convert format) on top of a common
-base for the runs. The common base and the merge of videos are in place; the other two tools are
-still in development:
+base for the runs. The common base, the merge of videos and the audio tools are in place; the conversion
+is still in development:
 
 - **PG63522** — José Miguel da Silva Santos
 

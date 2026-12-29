@@ -358,6 +358,8 @@ A fala foi reconhecida e as legendas veem-se nos resultados. O pico com cache da
 
 Os casos de 60 fps, de 1080p, dos 30 vídeos e de 600 s não se repetiram. Na aplicação, três vídeos de 10 s, com a imagem atrasada 0,4 s, o som atrasado 0,4 s e a imagem atrasada 0,2 s, deram 260, 250 e 255 fotogramas, com o último fotograma presente. Na junção foram 765, e o desvio máximo foi de 13 ms. O contentor tem o ffmpeg 7.1.6.
 
+**Áudio (2026-12-29).** Mesma máquina, 1 worker, um pedido de cada vez. Remover o som de D03 (60 s, 1920×1080), 20 vezes depois de uma de aquecimento e com a quota de teste: mediana de 0,41 s e máximo de 0,50 s, do início do processamento ao resultado. O desvio de um áudio de substituição, em D09, foi de 13 ms com MP3 e com M4A, a 25 e a 30 fps. Os ficheiros produzidos foram abertos para confirmar faixas, duração, frequências, silêncio e imagem.
+
 | Requisito | Caso de uso | Componentes | Decisão | Teste | Resultado |
 | --- | --- | --- | --- | --- | --- |
 | REQ-F3-MERGE-001 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-01 | passou (2026-12-28) |
@@ -379,7 +381,7 @@ Os casos de 60 fps, de 1080p, dos 30 vídeos e de 600 s não se repetiram. Na ap
 | REQ-F3-MERGE-017 | UC-F3-01 | Gestor de execuções | DA-03 | TST-MERGE-17 | passou (2026-12-28) |
 | REQ-F3-MERGE-018 | UC-F3-01 | Gestor de execuções | DA-03 | TST-MERGE-18 | passou (2026-12-28) |
 | REQ-F3-MERGE-019 | UC-F3-01 | Gestor de execuções | DA-03 | TST-MERGE-19 | passou (2026-12-28) |
-| REQ-F3-MERGE-020 | UC-F3-01 | Gestor de execuções, Quota | DA-03 | TST-MERGE-20 | parcial (2026-12-28): falta repetir com áudio no vídeo final e conversão |
+| REQ-F3-MERGE-020 | UC-F3-01 | Gestor de execuções, Quota | DA-03 | TST-MERGE-20 | parcial (2026-12-29): com e sem áudio no vídeo final; falta com conversão |
 | REQ-F3-MERGE-021 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-21 | passou (2026-12-28) |
 | REQ-F3-MERGE-022 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-22 | passou (2026-12-28) |
 | REQ-F3-MERGE-023 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-23 | passou (2026-12-28) |
@@ -390,37 +392,37 @@ Os casos de 60 fps, de 1080p, dos 30 vídeos e de 600 s não se repetiram. Na ap
 | REQ-F3-MERGE-028 | UC-F3-01 | Interface | DA-10 | TST-MERGE-28 | parcial (2026-12-28): automático, no Chromium, com 5 vídeos; falta a passagem manual em 2 browsers |
 | REQ-F3-MERGE-029 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-29 | passou (2026-12-28) |
 | REQ-F3-MERGE-030 | UC-F3-01 | Gestor de execuções | DA-10 | TST-MERGE-30 | parcial (2026-12-29): nome certo em MP4, também com um emoji no corte dos 80 caracteres e com caracteres de controlo; falta converter para WebM |
-| REQ-F3-AUDIO-001 | UC-F3-02 | Interface | DA-05 | TST-AUDIO-01 | por executar |
-| REQ-F3-AUDIO-002 | UC-F3-02 | Regras das ferramentas, Módulo áudio | DA-10 | TST-AUDIO-02 | por executar |
-| REQ-F3-AUDIO-003 | UC-F3-02 | Interface | DA-10 | TST-AUDIO-03 | por executar |
-| REQ-F3-AUDIO-004 | UC-F3-02 | Módulo áudio | DA-05 | TST-AUDIO-04 | por executar |
-| REQ-F3-AUDIO-005 | UC-F3-02 | Módulo áudio | DA-04 | TST-AUDIO-05 | por executar |
-| REQ-F3-AUDIO-006 | UC-F3-02 | Módulo áudio | DA-04 | TST-AUDIO-06 | por executar |
-| REQ-F3-AUDIO-007 | UC-F3-02 | Módulo áudio | DA-04 | TST-AUDIO-07 | por executar |
-| REQ-F3-AUDIO-008 | UC-F3-02 | Regras das ferramentas | DA-10 | TST-AUDIO-08 | por executar |
-| REQ-F3-AUDIO-009 | UC-F3-02 | Rotas, Armazenamento | DA-09 | TST-AUDIO-09 | por executar |
-| REQ-F3-AUDIO-010 | UC-F3-02 | Rotas | DA-09 | TST-AUDIO-10 | por executar |
-| REQ-F3-AUDIO-011 | UC-F3-02 | Rotas, Configuração | DA-09 | TST-AUDIO-11 | por executar |
-| REQ-F3-AUDIO-012 | UC-F3-02 | Módulo áudio | DA-05 | TST-AUDIO-12 | por executar |
-| REQ-F3-AUDIO-013 | UC-F3-02 | Módulo áudio | DA-05 | TST-AUDIO-13 | por executar |
-| REQ-F3-AUDIO-014 | UC-F3-02 | Módulo áudio | DA-05 | TST-AUDIO-14 | por executar |
-| REQ-F3-AUDIO-015 | UC-F3-02 | Módulo áudio, Módulo juntar | DA-03 | TST-AUDIO-15 | por executar |
-| REQ-F3-AUDIO-016 | UC-F3-02 | Regras das ferramentas | DA-10 | TST-AUDIO-16 | por executar |
-| REQ-F3-AUDIO-017 | UC-F3-02 | Módulo áudio | DA-05 | TST-AUDIO-17 | por executar |
-| REQ-F3-AUDIO-018 | UC-F3-02 | Módulo áudio | DA-05 | TST-AUDIO-18 | por executar |
-| REQ-F3-AUDIO-019 | UC-F3-02 | Módulo áudio, Gestor de execuções | DA-05 | TST-AUDIO-19 | por executar |
-| REQ-F3-AUDIO-020 | UC-F3-02 | Interface, Rotas | DA-09 | TST-AUDIO-20 | por executar |
-| REQ-F3-AUDIO-021 | UC-F3-02 | Regras das ferramentas | DA-10 | TST-AUDIO-21 | por executar |
-| REQ-F3-AUDIO-022 | UC-F3-02 | Regras das ferramentas | DA-10 | TST-AUDIO-22 | por executar |
-| REQ-F3-AUDIO-023 | UC-F3-02 | Regras das ferramentas | DA-10 | TST-AUDIO-23 | por executar |
-| REQ-F3-AUDIO-024 | UC-F3-02 | Módulo áudio | DA-04 | TST-AUDIO-24 | por executar |
-| REQ-F3-AUDIO-025 | UC-F3-02 | Módulo áudio | DA-05 | TST-AUDIO-25 | por executar |
-| REQ-F3-AUDIO-026 | UC-F3-02 | Rotas, Armazenamento, Configuração | DA-09 | TST-AUDIO-26 | parcial (2026-12-28): sessões, partilha, `owner` alterado, portos na configuração e consola; faltam os áudios e a tentativa a partir de outra máquina |
-| REQ-F3-AUDIO-027 | UC-F3-02 | Módulo áudio | DA-05 | TST-AUDIO-27 | por executar |
-| REQ-F3-AUDIO-028 | UC-F3-02 | Armazenamento, Rotas | DA-09 | TST-AUDIO-28 | parcial (2026-12-28): pedido de apagar os projetos com a conta; faltam os áudios |
-| REQ-F3-AUDIO-029 | UC-F3-02 | Gestor de execuções, Armazenamento | DA-09 | TST-AUDIO-29 | por executar |
-| REQ-F3-AUDIO-030 | UC-F3-02 | Regras das ferramentas, Interface | DA-10 | TST-AUDIO-30 | por executar |
-| REQ-F3-AUDIO-031 | UC-F3-02 | Regras das ferramentas | DA-10 | TST-AUDIO-31 | por executar |
+| REQ-F3-AUDIO-001 | UC-F3-02 | Interface | DA-05 | TST-AUDIO-01 | passou (2026-12-29) |
+| REQ-F3-AUDIO-002 | UC-F3-02 | Regras das ferramentas, Módulo áudio | DA-10 | TST-AUDIO-02 | passou (2026-12-29) |
+| REQ-F3-AUDIO-003 | UC-F3-02 | Interface | DA-10 | TST-AUDIO-03 | passou (2026-12-29) |
+| REQ-F3-AUDIO-004 | UC-F3-02 | Módulo áudio | DA-05 | TST-AUDIO-04 | passou (2026-12-29) |
+| REQ-F3-AUDIO-005 | UC-F3-02 | Módulo áudio | DA-04 | TST-AUDIO-05 | passou (2026-12-29) |
+| REQ-F3-AUDIO-006 | UC-F3-02 | Módulo áudio | DA-04 | TST-AUDIO-06 | passou (2026-12-29) |
+| REQ-F3-AUDIO-007 | UC-F3-02 | Módulo áudio | DA-04 | TST-AUDIO-07 | passou (2026-12-29): D20 em MP4 sem faixa de som |
+| REQ-F3-AUDIO-008 | UC-F3-02 | Regras das ferramentas | DA-10 | TST-AUDIO-08 | passou (2026-12-29) |
+| REQ-F3-AUDIO-009 | UC-F3-02 | Rotas, Armazenamento | DA-09 | TST-AUDIO-09 | passou (2026-12-29) |
+| REQ-F3-AUDIO-010 | UC-F3-02 | Rotas | DA-09 | TST-AUDIO-10 | passou (2026-12-29) |
+| REQ-F3-AUDIO-011 | UC-F3-02 | Rotas, Configuração | DA-09 | TST-AUDIO-11 | passou (2026-12-29) |
+| REQ-F3-AUDIO-012 | UC-F3-02 | Módulo áudio | DA-05 | TST-AUDIO-12 | passou (2026-12-29) |
+| REQ-F3-AUDIO-013 | UC-F3-02 | Módulo áudio | DA-05 | TST-AUDIO-13 | passou (2026-12-29): som até aos 30 s e silêncio até aos 60 s |
+| REQ-F3-AUDIO-014 | UC-F3-02 | Módulo áudio | DA-05 | TST-AUDIO-14 | passou (2026-12-29): também com 180 s de música em vídeos de 45,2 e 10 s |
+| REQ-F3-AUDIO-015 | UC-F3-02 | Módulo áudio, Módulo juntar | DA-03 | TST-AUDIO-15 | passou (2026-12-29): 1000 Hz do início ao fim; nas passagens, o volume mais baixo é 99,8% do normal |
+| REQ-F3-AUDIO-016 | UC-F3-02 | Regras das ferramentas | DA-10 | TST-AUDIO-16 | passou (2026-12-29) |
+| REQ-F3-AUDIO-017 | UC-F3-02 | Módulo áudio | DA-05 | TST-AUDIO-17 | passou (2026-12-29) |
+| REQ-F3-AUDIO-018 | UC-F3-02 | Módulo áudio | DA-05 | TST-AUDIO-18 | passou (2026-12-29): 5,00 s |
+| REQ-F3-AUDIO-019 | UC-F3-02 | Módulo áudio, Gestor de execuções | DA-05 | TST-AUDIO-19 | passou (2026-12-29) |
+| REQ-F3-AUDIO-020 | UC-F3-02 | Interface, Rotas | DA-09 | TST-AUDIO-20 | passou (2026-12-29) |
+| REQ-F3-AUDIO-021 | UC-F3-02 | Regras das ferramentas | DA-10 | TST-AUDIO-21 | passou (2026-12-29) |
+| REQ-F3-AUDIO-022 | UC-F3-02 | Regras das ferramentas | DA-10 | TST-AUDIO-22 | passou (2026-12-29) |
+| REQ-F3-AUDIO-023 | UC-F3-02 | Regras das ferramentas | DA-10 | TST-AUDIO-23 | passou (2026-12-29) |
+| REQ-F3-AUDIO-024 | UC-F3-02 | Módulo áudio | DA-04 | TST-AUDIO-24 | passou (2026-12-29): 20 em 20; mediana de 0,41 s, máximo de 0,50 s |
+| REQ-F3-AUDIO-025 | UC-F3-02 | Módulo áudio | DA-05 | TST-AUDIO-25 | parcial (2026-12-29): automático, no Chromium, os três ficheiros até ao fim e com som; falta a passagem manual no Chrome e no Firefox |
+| REQ-F3-AUDIO-026 | UC-F3-02 | Rotas, Armazenamento, Configuração | DA-09 | TST-AUDIO-26 | parcial (2026-12-29): sessões, partilha, `owner`, portos na configuração, áudio de outra conta e de outro projeto; falta a tentativa a partir de outra máquina |
+| REQ-F3-AUDIO-027 | UC-F3-02 | Módulo áudio | DA-05 | TST-AUDIO-27 | passou (2026-12-29): 13 ms, com MP3 e com M4A, a 25 e a 30 fps |
+| REQ-F3-AUDIO-028 | UC-F3-02 | Armazenamento, Rotas | DA-09 | TST-AUDIO-28 | passou (2026-12-29): também na aplicação, com uma conta criada para isso |
+| REQ-F3-AUDIO-029 | UC-F3-02 | Gestor de execuções, Armazenamento | DA-09 | TST-AUDIO-29 | passou (2026-12-29): também na aplicação, trocando o áudio 0, 20, 60 e 150 ms depois de aplicar |
+| REQ-F3-AUDIO-030 | UC-F3-02 | Regras das ferramentas, Interface | DA-10 | TST-AUDIO-30 | passou (2026-12-29) |
+| REQ-F3-AUDIO-031 | UC-F3-02 | Regras das ferramentas | DA-10 | TST-AUDIO-31 | passou (2026-12-29) |
 | REQ-F3-CONVERT-001 | UC-F3-03 | Interface | DA-05 | TST-CONVERT-01 | por executar |
 | REQ-F3-CONVERT-002 | UC-F3-03 | Interface | DA-10 | TST-CONVERT-02 | por executar |
 | REQ-F3-CONVERT-003 | UC-F3-03 | Módulo conversão | DA-04 | TST-CONVERT-03 | por executar |
@@ -448,26 +450,26 @@ Os casos de 60 fps, de 1080p, dos 30 vídeos e de 600 s não se repetiram. Na ap
 | REQ-F3-CONVERT-025 | UC-F3-03 | Módulo conversão | DA-04 | TST-CONVERT-25 | por executar |
 | REQ-F3-CONVERT-026 | UC-F3-03 | Interface, Regras das ferramentas | DA-10 | TST-CONVERT-26 | por executar |
 | REQ-F3-CONVERT-027 | UC-F3-03 | Módulo conversão, Worker | DA-04 | TST-CONVERT-27 | por executar |
-| REQ-F3-COM-001 | Comum | Rotas | DA-10 | TST-COM-01 | parcial (2026-12-28): com juntar; falta remover áudio |
+| REQ-F3-COM-001 | Comum | Rotas | DA-10 | TST-COM-01 | passou (2026-12-29): com juntar e com remover áudio |
 | REQ-F3-COM-002 | Comum | Rotas | DA-10 | TST-COM-02 | passou (2026-12-28) |
-| REQ-F3-COM-003 | Comum | Regras das ferramentas | DA-03 | TST-COM-03 | parcial (2026-12-28): efeitos e juntar; falta áudio e converter |
-| REQ-F3-COM-004 | Comum | Regras das ferramentas | DA-10 | TST-COM-04 | parcial (2026-12-28): com nomes de ferramentas simulados; falta a ferramenta de áudio |
-| REQ-F3-COM-005 | Comum | Regras das ferramentas, Quota | DA-02 | TST-COM-05 | parcial (2026-12-28): débito único por execução; falta a cadeia com áudio |
+| REQ-F3-COM-003 | Comum | Regras das ferramentas | DA-03 | TST-COM-03 | parcial (2026-12-29): efeitos, juntar e áudio; falta converter |
+| REQ-F3-COM-004 | Comum | Regras das ferramentas | DA-10 | TST-COM-04 | passou (2026-12-29) |
+| REQ-F3-COM-005 | Comum | Regras das ferramentas, Quota | DA-02 | TST-COM-05 | passou (2026-12-29): também na aplicação, 5 operações |
 | REQ-F3-COM-006 | Comum | Interface, Regras das ferramentas, Rotas | DA-02 | TST-COM-06 | passou (2026-12-28) |
 | REQ-F3-COM-007 | Comum | Quota, Gestor de execuções | DA-02 | TST-COM-07 | passou (2026-12-28) |
 | REQ-F3-COM-008 | Comum | Gestor de execuções, Quota | DA-02 | TST-COM-08 | passou (2026-12-28) |
 | REQ-F3-COM-009 | Comum | Gestor de execuções, Quota | DA-02 | TST-COM-09 | passou (2026-12-28) |
 | REQ-F3-COM-010 | Comum | Gestor de execuções, Quota | DA-02 | TST-COM-10 | parcial (2026-12-28): com brilho; falta converter para WebM |
-| REQ-F3-COM-011 | Comum | Gestor de execuções, Configuração | DA-02 | TST-COM-11 | parcial (2026-12-28): falta a cópia do áudio |
+| REQ-F3-COM-011 | Comum | Gestor de execuções, Configuração | DA-02 | TST-COM-11 | passou (2026-12-29): com a cópia do áudio a falhar |
 | REQ-F3-COM-012 | Comum | Worker, Gestor de execuções | DA-07 | TST-COM-12 | passou (2026-12-28) |
 | REQ-F3-COM-013 | Comum | Gestor de execuções | DA-02 | TST-COM-13 | passou (2026-12-28) |
 | REQ-F3-COM-014 | Comum | Gestor de execuções | DA-02 | TST-COM-14 | parcial (2026-12-28): com efeitos e juntar; falta converter |
 | REQ-F3-COM-015 | Comum | Gestor de execuções, Avisos, Rotas | DA-02 | TST-COM-15 | passou (2026-12-28) |
-| REQ-F3-COM-016 | Comum | Interface, Worker | DA-10 | TST-COM-16 | por executar |
+| REQ-F3-COM-016 | Comum | Interface, Worker | DA-10 | TST-COM-16 | passou (2026-12-29) |
 | REQ-F3-COM-017 | Comum | Interface, Avisos | DA-02 | TST-COM-17 | passou (2026-12-28): com a junção e com o worker terminado a meio |
-| REQ-F3-COM-018 | Comum | Worker, Armazenamento | DA-01 | TST-COM-18 | parcial (2026-12-28): recorte, brilho e juntar; faltam áudio e converter |
+| REQ-F3-COM-018 | Comum | Worker, Armazenamento | DA-01 | TST-COM-18 | parcial (2026-12-29): recorte, brilho, juntar e os três modos de áudio; falta converter |
 | REQ-F3-COM-019 | Comum | Gestor de execuções | DA-02 | TST-COM-19 | parcial (2026-12-28): nomes iguais com efeitos e com o vídeo final; falta converter |
-| REQ-F3-COM-020 | Comum | Worker, Rotas | DA-01 | TST-COM-20 | passou (2026-12-28) |
+| REQ-F3-COM-020 | Comum | Worker, Rotas | DA-01 | TST-COM-20 | passou (2026-12-29): também com áudio |
 | REQ-F3-COM-021 | Comum | Gestor de execuções | DA-02 | TST-COM-21 | passou (2026-12-28): até ao fim da execução, e com dois separadores |
 | REQ-F3-COM-022 | Comum | Gestor de execuções | DA-02 | TST-COM-22 | passou (2026-12-28) |
 | REQ-F3-COM-023 | Comum | Quota | DA-02 | TST-COM-23 | passou (2026-12-28) |
@@ -478,10 +480,10 @@ Os casos de 60 fps, de 1080p, dos 30 vídeos e de 600 s não se repetiram. Na ap
 | REQ-F3-COM-028 | Comum | Gestor de execuções, Avisos | DA-10 | TST-COM-28 | parcial (2026-12-28): códigos nos testes; no browser, INVALID_TRIM, LIMIT_EXCEEDED e INSUFFICIENT_INPUTS |
 | REQ-F3-COM-029 | Comum | Configuração, Regras das ferramentas | DA-10 | TST-COM-29 | passou (2026-12-28): duração e tamanho em Free, duração em Premium |
 | REQ-F3-COM-030 | Comum | Worker, Rotas | DA-01 | TST-COM-30 | passou (2026-12-28) |
-| REQ-F3-COM-031 | Comum | Conjuntos | DA-10 | TST-COM-31 | parcial (2026-12-28): juntar sem lista; faltam áudio e converter |
-| REQ-F3-COM-032 | Comum | Conjuntos | DA-10 | TST-COM-32 | parcial (2026-12-28): recorte, mínimo e máximo; falta substituir áudio |
-| REQ-F3-COM-033 | Comum | Interface, Conjuntos | DA-10 | TST-COM-33 | parcial (2026-12-28): aviso com o recorte; falta substituir áudio |
-| REQ-F3-COM-034 | UC-F3-01, UC-F3-02 | Regras das ferramentas, Rotas, Interface | DA-10 | TST-COM-34 | parcial (2026-12-28): juntar e conjunto antigo; falta remover áudio |
+| REQ-F3-COM-031 | Comum | Conjuntos | DA-10 | TST-COM-31 | parcial (2026-12-29): juntar sem lista e áudio; falta converter |
+| REQ-F3-COM-032 | Comum | Conjuntos | DA-10 | TST-COM-32 | passou (2026-12-29) |
+| REQ-F3-COM-033 | Comum | Interface, Conjuntos | DA-10 | TST-COM-33 | passou (2026-12-29) |
+| REQ-F3-COM-034 | UC-F3-01, UC-F3-02 | Regras das ferramentas, Rotas, Interface | DA-10 | TST-COM-34 | passou (2026-12-29) |
 | REQ-F3-COM-035 | UC-F3-01, UC-F3-02 | Regras das ferramentas | DA-10 | TST-COM-35 | passou (2026-12-28) |
 | REQ-F3-COM-036 | Comum | Gestor de execuções, Worker, Configuração | DA-08 | TST-COM-36 | passou (2026-12-28) |
 | REQ-F3-COM-037 | Comum | Gestor de execuções | DA-02 | TST-COM-37 | passou (2026-12-28) |
@@ -491,11 +493,11 @@ Os casos de 60 fps, de 1080p, dos 30 vídeos e de 600 s não se repetiram. Na ap
 | REQ-F3-COM-041 | UC-F3-01 | Gestor de execuções, Rotas | DA-02 | TST-COM-41 | passou (2026-12-28) |
 | REQ-F3-COM-042 | Comum | Ferramentas de imagem | DA-08 | TST-COM-42 | passou (2026-12-28) |
 | REQ-F3-COM-043 | UC-F3-03 | Gestor de execuções | DA-02 | TST-COM-43 | passou (2026-12-28) |
-| REQ-F3-COM-044 | Comum | Regras das ferramentas | DA-10 | TST-COM-44 | parcial (2026-12-28): lista repetida e F1; faltam a qualidade e o alvo do áudio |
+| REQ-F3-COM-044 | Comum | Regras das ferramentas | DA-10 | TST-COM-44 | parcial (2026-12-29): lista repetida, F1 e alvo do áudio; falta a qualidade |
 | REQ-F3-COM-045 | UC-F3-01, UC-F3-03 | Regras das ferramentas | DA-10 | TST-COM-45 | parcial (2026-12-28): segunda ferramenta de juntar; falta converter |
 | REQ-F3-COM-046 | Comum | Fila, Worker | DA-08 | TST-COM-46 | por executar |
-| REQ-F3-COM-047 | Comum | Gestor de execuções | DA-02 | TST-COM-47 | parcial (2026-12-28): 3 reinícios reais a meio da junção e 1 a meio dos efeitos; faltam 1 real no arranque e o segundo a meio dos efeitos, feitos só com serviços simulados |
+| REQ-F3-COM-047 | Comum | Gestor de execuções | DA-02 | TST-COM-47 | parcial (2026-12-29): 3 reinícios reais a meio da junção e 3 a meio dos efeitos, 2 deles com áudio no vídeo final; falta 1 real no arranque, feito só com serviços simulados |
 | REQ-F3-COM-048 | Comum | Configuração, Worker | DA-01 | TST-COM-48 | por executar |
-| REQ-F3-COM-049 | Comum | Interface | DA-10 | TST-COM-49 | parcial (2026-12-28): os textos das etapas 1 e 2; falta a revisão manual do autor |
+| REQ-F3-COM-049 | Comum | Interface | DA-10 | TST-COM-49 | parcial (2026-12-29): os textos das etapas 1 a 3; falta a revisão manual do autor |
 | REQ-F3-COM-050 | Comum | Worker, Configuração | DA-07 | TST-COM-50 | passou (2026-12-28) |
-| REQ-F3-COM-051 | Comum | Worker, Rotas | DA-01 | TST-COM-51 | parcial (2026-12-28): com brilho; falta remover áudio |
+| REQ-F3-COM-051 | Comum | Worker, Rotas | DA-01 | TST-COM-51 | passou (2026-12-29): com brilho e com remover áudio |

@@ -2,7 +2,7 @@
 
 Limites, entradas, saídas, combinações, quota, erros e mensagens das três ferramentas da fase 3. Este ficheiro é o único sítio com os valores: os outros apontam para aqui. Os termos estão no glossário de [F3-modelos.md](F3-modelos.md).
 
-A base comum e juntar vídeos já estão implementados; áudio e converter estão por implementar. *Novo* quer dizer que não existia na base da aplicação. Os valores medidos estão em [F3-testes.md](F3-testes.md), secção 6.
+A base comum, juntar vídeos e gerir áudio já estão implementados; converter está por implementar. *Novo* quer dizer que não existia na base da aplicação. Os valores medidos estão em [F3-testes.md](F3-testes.md), secção 6.
 
 ## 1. Limites
 

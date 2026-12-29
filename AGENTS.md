@@ -90,7 +90,14 @@ Behind the gateway:
   list (`params.order`) follows the videos added to and deleted from the project. A run with it has
   two phases: the effects of each video, then state `merging` with one task (`final` in the run)
   that `Tools/video/merge.py` does. Its result has `img_id: null`. The rules have room for the
-  audio and convert tools, which do not exist yet.
+  convert tool, which does not exist yet.
+- `audio_remove`, `audio_replace` and `audio_extract` have a `target`: `each` video, `one` (`imgId`)
+  or `final`, the merged one. A video has at most one of them. They come after the effects, the ones of
+  each video before the merge and the one of the final video after it. `Tools/video/audio.py` has one
+  piece per mode and copies the picture when only the sound changes. Extracting gives an M4A.
+- The replacement file (MP3 or M4A) goes to `POST .../audio` and is checked by its content
+  (`projects/utils/audio.js`). `audioFiles.js` deletes it when no tool uses it, but never while a
+  starting run copies it. A tool whose target is gone leaves the project, and comes in `removedTools`.
 - Presets (`users/routes/presets.js`) keep no reference to videos: `merge` loses its list, and `trim`
   and `speed` of one video stay out. `POST .../reorder` with `{source: "preset", tools}` applies one.
 - In projects with videos the frontend hides image-only tools (AI, watermark) and PDF export.
@@ -161,3 +168,6 @@ leave accounts and projects behind, so never point them at an instance with real
 - In 4K each ffmpeg thread holds whole images: keep the `-threads` limits of `video_processor.py`,
   `merge.py` and `subtitles.py`, the release of the speech model before ffmpeg starts, and `-shortest` only where it is. Without them the worker went over its 3 GB.
 - The picture sets the length of a video result: shorter audio gets silence, longer audio is cut.
+  Picture and sound may start apart: times count from the start of the file, the picture is filled
+  from 0 and it ends at its start plus its length. `projects/utils/video.js` counts the same way.
+  An input `-t` of ffmpeg counts from the first image instead: cut with a filter.
