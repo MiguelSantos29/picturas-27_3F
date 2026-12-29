@@ -12,6 +12,7 @@ PictuRAS is a web-based image and video editing platform that combines tradition
 ## 📑 Table of Contents
 
 - [Features](#-features)
+- [Phase 3](#-phase-3)
 - [Architecture](#-architecture)
 - [Quick Start](#-quick-start)
 - [Ports and Endpoints](#-ports-and-endpoints)
@@ -81,6 +82,24 @@ PictuRAS is a web-based image and video editing platform that combines tradition
 
 ---
 
+## 🧩 Phase 3
+
+This fork adds three video tools to the official repository: **merge videos**, **manage audio** and
+**convert format**, on top of a common base for the runs (quota, cancellation, partial failures).
+[Video Tools](#-video-tools) explains how to use them. The documents are in Portuguese:
+
+| Document | Contents |
+| --- | --- |
+| [UC-F3-01](docs/UC-F3-01-juntar-videos.md), [UC-F3-02](docs/UC-F3-02-gerir-audio.md), [UC-F3-03](docs/UC-F3-03-converter-formato.md) | Use case and requirements of each tool |
+| [REQ-F3-COM](docs/REQ-F3-COM-comuns.md) | Requirements common to the three |
+| [F3-modelos](docs/F3-modelos.md) | Glossary, diagrams and states of a run |
+| [F3-contratos](docs/F3-contratos.md) | Limits, inputs, outputs, errors and messages |
+| [F3-arquitetura](docs/F3-arquitetura.md) | Risks, views, decisions and known limitations |
+| [F3-testes](docs/F3-testes.md) | Test plan, measurements and result of each requirement |
+| [docs/ia](docs/ia) | Record of the use of AI |
+
+---
+
 ## 🏗️ Architecture
 
 All traffic enters the system through a single **HTTPS reverse proxy (Nginx)**. Internal services
@@ -95,7 +114,7 @@ are **not** published to the host unless noted otherwise — they talk to each o
                            └────────┬────────┘
               ┌─────────────┬───────┴───────┬────────────────┐
               │             │               │                │
-        / (frontend)  /api-gateway/     /socket.io       /s3[-console]/
+        / (frontend)  /api-gateway/     /socket.io            /s3/
               │             │               │                │
          ┌────▼────┐   ┌────▼────┐     ┌────▼────┐      ┌─────▼─────┐
          │ Next.js │   │   API   │     │   WS    │      │ SeaweedFS │
@@ -226,9 +245,12 @@ OOM-killed.
 1. **Clone the repository**
 
    ```bash
-   git clone https://github.com/picturas-um/picturas-27 picturas-27
-   cd picturas-27
+   git clone https://github.com/MiguelSantos29/picturas-27_3F
+   cd picturas-27_3F
    ```
+
+   This is an individual fork of the official repository,
+   <https://github.com/picturas-um/picturas-27>, started from its commit `0523102`.
 
 2. **Build and start the whole stack**
 
@@ -439,7 +461,7 @@ Uncomment both to enable centralised logging — budget an extra ~4 GB of RAM.
 ## 📁 Project Structure
 
 ```
-picturas-27/
+picturas-27_3F/
 ├── frontend/                 # Next.js 15 + React 19 frontend
 ├── apiGateway/               # REST API gateway (Express)
 ├── users/                    # User management service (Express + MongoDB)
@@ -455,6 +477,7 @@ picturas-27/
 │   ├── binarization/  border/  brightness/  contrast/  convert/  cut/  resize/  rotate/  saturation/
 │   └── video/                #   video_tool: ffmpeg worker for whole video pipelines
 ├── e2e/                      # Browser tests of the whole application (Playwright)
+├── docs/                     # Requirements, contracts, architecture and tests of phase 3
 ├── samples/video/            # Sample videos for manual tests (valid, MOV, too long, corrupted)
 ├── rabbitMQ/                 # Broker image with queue/exchange definitions
 ├── nginx/nginx.conf          # Reverse proxy, TLS, CORS, WebSocket routing
