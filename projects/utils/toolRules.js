@@ -361,8 +361,15 @@ function mergeDiskBytes(tools, imgs, { videos, totalDuration }, audios = []) {
   return sum(imgs, originalSize) + sum(used, (audio) => audio.size_bytes) + (produced * DISK_BITS_PER_PIXEL) / 8 + DISK_MARGIN_MB * MIB;
 }
 
+// Up to 80 characters of the project name. They are never cut in the middle, because half an
+// emoji is not valid text. File names have at most 255 bytes: 240, and the rest of the name.
 function finalName(projectName) {
-  const name = String(projectName ?? "").replace(/[/\\:*?"<>|]/g, "_").trim().slice(0, 80); // file names have at most 255 bytes
+  const clean = String(projectName ?? "").replace(/[\p{Cc}\p{Cs}]/gu, "").replace(/[/\\:*?"<>|]/g, "_").trim();
+  let name = "";
+  for (const { segment } of [...new Intl.Segmenter().segment(clean)].slice(0, 80)) {
+    if (Buffer.byteLength(name + segment) > 240) break;
+    name += segment;
+  }
   return `${name ? `${name}-final` : "video-final"}.mp4`;
 }
 

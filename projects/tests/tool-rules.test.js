@@ -163,6 +163,17 @@ test('TST-MERGE-30: the name of the final video comes from the project', () => {
   assert.equal(finalName('\\:*?"<>|'), '________-final.mp4');
   assert.equal(finalName('  '), 'video-final.mp4');
   assert.ok(Buffer.byteLength(finalName('ção'.repeat(100))) <= 255);
+  // Whole characters only: half an emoji is not valid text, and the worker cannot write it
+  assert.equal(finalName(`${'a'.repeat(79)}😀b`), `${'a'.repeat(79)}😀-final.mp4`);
+  for (const text of ['😀'.repeat(100), `a${'😀'.repeat(100)}`, '👨‍👩‍👧'.repeat(40), 'ก'.repeat(100)]) {
+    const name = finalName(text);
+    assert.ok(name.isWellFormed() && !name.includes('\ufffd'), name);
+    assert.ok(Buffer.byteLength(name) <= 255 && name.endsWith('-final.mp4'));
+  }
+  assert.ok(!finalName('👨‍👩‍👧'.repeat(40)).includes('\u200d-final'), 'a family is not cut either');
+  assert.equal(finalName('a\0b\nc\x1f\x7f\x85d'), 'abcd-final.mp4');
+  assert.equal(finalName('\0\n'), 'video-final.mp4');
+  assert.equal(finalName('a\ud83d'), 'a-final.mp4');
 });
 
 test('TST-COM-01/30: video is not for anonymous users, and the base stays as it was', () => {
