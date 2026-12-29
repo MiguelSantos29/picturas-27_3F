@@ -61,7 +61,7 @@ test("TST-AUDIO-01, TST-AUDIO-02, TST-AUDIO-03: modes, targets and the video wit
   await save(screen);
   assert.deepEqual(await tools(project), [{ ...audioOf({ target: "each" }, "audio_extract"), file: false }]);
 
-  // It cannot be used with the merge: the message is there before saving
+  // Taken out, the project has no tools
   screen = await openAudio(page);
   await screen.getByRole("button", { name: /^Retirar/ }).click();
   await screen.getByText("No projeto").waitFor({ state: "hidden" });

@@ -1,5 +1,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const { createHash } = require("node:crypto");
 const h = require("../helpers");
 
 test("two videos: the bar goes up and the results open by themselves", async (t) => {
@@ -135,3 +137,30 @@ for (const [name, sound] of [["shorter", 3], ["longer", 12]]) {
     for (const value of [seconds, video, audio]) assert.ok(Math.abs(value - 8) <= 0.1, String(value));
   });
 }
+
+test("TST-COM-18: the originals stay the same after each of the three tools", async () => {
+  const sum = (file) => createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+  const files = [1, 2].map((n) => h.makeVideo(`o${n}.mp4`, { seconds: 10, size: "1280x720" }));
+  const before = files.map(sum);
+  const project = await h.newProject(await h.newAccount(), files, []);
+  const originals = async () => {
+    const sums = [];
+    for (const { url } of (await project.get()).imgs) sums.push(sum(await h.download(url)));
+    return sums;
+  };
+  assert.deepEqual(await originals(), before);
+
+  const { imgs } = await project.get();
+  for (const [tool, results] of [
+    [{ procedure: "merge", params: { order: imgs.map((video) => video._id) } }, 1],
+    [{ procedure: "audio_remove", params: { target: "each" } }, 2],
+    [{ procedure: "convert", params: { video: { format: "webm", quality: "medium" } } }, 2],
+  ]) {
+    await h.api.post(`${project.url}/clear`, {}, { headers: await project.versioned() });
+    assert.equal((await h.api.post(`${project.url}/tool`, tool, { headers: await project.versioned() })).status, 201);
+    assert.equal((await project.apply()).status, 201);
+    assert.equal((await project.ended()).status, "completed", tool.procedure);
+    assert.equal((await project.results()).length, results);
+    assert.deepEqual(await originals(), before, tool.procedure);
+  }
+});

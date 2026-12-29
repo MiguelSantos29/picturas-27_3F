@@ -58,8 +58,8 @@ def test_failed_check_leaves_nothing(sample_video, tmp_path, monkeypatch):
     assert list(out.parent.iterdir()) == []
 
 
-# The check accepts what the base accepted. It already failed (broken pipe) when the
-# sound ends 0.2 s or more before the picture, so that case is not here.
+# The check accepts what the base accepted. The sound that ends 0.2 s or more before the
+# picture, which failed in the base, is in test_audio_length.py.
 @pytest.mark.parametrize("video_s, audio_s", [(3, 2.95), (2, 3)])
 def test_sound_shorter_or_longer_than_the_picture(tmp_path, video_s, audio_s):
     source = str(tmp_path / "uneven.mp4")

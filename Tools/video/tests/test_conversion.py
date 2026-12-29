@@ -104,9 +104,10 @@ def test_lower_qualities_are_smaller(tmp_path, form, tools):
     assert all(decodes(out) and codecs(out)[0] == form for out, _ in results)
 
 
-def test_medium_is_the_compression_of_the_base(tmp_path):
+@pytest.mark.parametrize("options", [{}, {"size": "1920x1080", "seconds": 30}], ids=["short", "D02 with 30 s"])
+def test_medium_is_the_compression_of_the_base(tmp_path, options):
     """TST-CONVERT-27: the same file, not only the same size."""
-    original = clip(tmp_path / "a.mp4")
+    original = clip(tmp_path / "a.mp4", **options)
     assert encoding_of("mp4", "medium") == FINAL
     base = str(tmp_path / "base.mp4")
     process_video(original, base, [BRIGHT])
