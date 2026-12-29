@@ -72,6 +72,7 @@ const {
 } = require("../utils/toolRules");
 const { AUDIO_LIMITS_MB, uploadAudio, readAudio } = require("../utils/audio");
 const audioFiles = require("../utils/audioFiles");
+const { deleteResultFiles, deletePlayerCopies, resultUrls } = require("../utils/resultFiles");
 const runManager = require("../utils/runs");
 const { toolErrorCode } = require("../utils/runErrors");
 
@@ -351,12 +352,13 @@ async function dropPreviews(ownerId, projectId) {
   }
 }
 
-// What phase 3 adds to deleting a project: the run stops, and its files and the
-// replacement audios go away
+// What phase 3 adds to deleting a project: the run stops, and its files, the
+// replacement audios and the MP4 copies of the MOV results go away
 async function stopDeletedProject(project) {
   await runManager.cancelOpen(project._id);
   await dropPreviews(project.user_id, project._id);
   await audioFiles.removeAll(project);
+  await deletePlayerCopies(await Result.getAll(project.user_id, project._id));
 }
 
 async function deleteProjectAndResources(userId, projectId) {
@@ -375,7 +377,7 @@ async function deleteProjectAndResources(userId, projectId) {
 
   // apagar resultados
   for (const r of await Result.getAll(userId, projectId)) {
-    await remove("out", r.img_key);
+    await deleteResultFiles(r).catch((err) => console.error(`Error deleting result ${r._id}:`, err.message));
     await Result.deleteById(userId, projectId, r._id);
   }
 
@@ -536,13 +538,7 @@ router.get("/share/:shareId/project", requireAuth,async (req, res) => {
       // usar imagens editadas
       for (const r of imageResults) {
         try {
-          const resp = await get_image_public_url(
-            r.user_id,
-            r.project_id,
-            "out",
-            r.img_key,
-          );
-          const url = resp.data.url;
+          const urls = await resultUrls(r);
 
           response.imgs.push({
             _id: String(r._id),
@@ -550,7 +546,7 @@ router.get("/share/:shareId/project", requireAuth,async (req, res) => {
             og_img_id: r.img_id,
             media_type: ["video", "audio"].includes(r.type) ? r.type : "image",
             name: r.file_name,
-            url,
+            ...urls,
           });
         } catch (err) {
           console.error("Error getting result image url for shared project:", err);
@@ -860,11 +856,10 @@ router.get("/:user/:project/process/url", checkSharePermission, async (req, res)
 
     const ans = { imgs: [], texts: [] };
     for (const r of results) {
-      const resp = await get_image_public_url(r.user_id, r.project_id, "out", r.img_key);
-      const url = resp.data.url;
+      const urls = await resultUrls(r);
 
-      if (r.type === "text") ans.texts.push({ og_img_id: r.img_id, name: r.file_name, url });
-      else ans.imgs.push({ result_id: String(r._id), og_img_id: r.img_id, name: r.file_name, url, type: r.type });
+      if (r.type === "text") ans.texts.push({ og_img_id: r.img_id, name: r.file_name, ...urls });
+      else ans.imgs.push({ result_id: String(r._id), og_img_id: r.img_id, name: r.file_name, ...urls, type: r.type });
     }
 
     return res.status(200).jsonp(ans);
@@ -1727,12 +1722,7 @@ router.delete("/:user/:project/img/:img", checkSharePermission, requireEditPermi
 
         // a run that is saving still publishes what it had (RC6)
         if (results !== null && results !== undefined && results.token !== finalizing?.token) {
-          await delete_image(
-            req.params.user,
-            req.params.project,
-            "out",
-            results.img_key
-          );
+          await deleteResultFiles(results);
           await Result.delete(
             results.user_id,
             results.project_id,
@@ -1853,7 +1843,7 @@ router.delete(
           const resultsOld = await Result.getAllByToken(req.params.user, req.params.project, oldTok);
           for (const r of resultsOld) {
             try {
-              await delete_image(req.params.user, req.params.project, "out", r.img_key);
+              await deleteResultFiles(r);
             } catch (_) {}
           }
           await Result.deleteByToken(req.params.user, req.params.project, oldTok);
@@ -1934,7 +1924,7 @@ router.post(
       for (const r of prev_results) {
         // a run that is saving still publishes its results (RC6)
         if (r.token === finalizing?.token) continue;
-        await delete_image(ownerId, projectId, "out", r.img_key);
+        await deleteResultFiles(r);
         await Result.deleteById(ownerId, projectId, r._id);
       }
 
