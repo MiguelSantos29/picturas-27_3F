@@ -25,7 +25,9 @@ import heartbeat
 import utils.env as env
 from audio import NoAudioStream, merge_with_audio, process_audio
 from cancellation import CancelWatch
+from conversion import write_player_copy
 from effects import UnsupportedEffect
+from formats import encoding_of
 from frame_extraction import InvalidExtraction
 from merge import merge_videos
 from video_processor import (InvalidSpeed, InvalidTrim, InvalidVideo, OutputCheckFailed,
@@ -153,6 +155,8 @@ class VideoWorker:
         output = {"type": video_info.get("output_type", "video"),
                   "imageURI": video_info.get("output_path", job["output"]),
                   "video": video_info}
+        if "player_copy" in video_info:
+            output["playerURI"] = video_info.pop("player_copy")
         if output["type"] == "frames":
             output["frames"] = video_info["frames"]
         self._reply(job, started, "success", output=output)
@@ -200,6 +204,7 @@ class VideoWorker:
         info = json.loads(body.decode())
         params = info["parameters"]
         merging = params.get("mode") == "merge"
+        output = params["output"]
         return {
             "msg_id": info["messageId"],
             "procedure": info.get("procedure"),
@@ -209,14 +214,16 @@ class VideoWorker:
             "stage": "merge" if merging else "effects",
             "input": None if merging else params["input"],
             "inputs": params["inputs"] if merging else None,
-            "output": params["output"]["uri"],
-            "intermediate": bool(params["output"].get("intermediate")),
-            "allow_copy": bool(params["output"].get("allowCopy")),
+            "output": output["uri"],
+            "intermediate": bool(output.get("intermediate")),
+            "allow_copy": bool(output.get("allowCopy")),
+            # Only when the user converts: otherwise the result is as it was in the base
+            "target": encoding_of(output["format"], output["quality"]) if output.get("convert") else None,
             "tools": params.get("tools") or [],
             "audio": params.get("audio"),
             "preview": bool(params.get("preview")),
             "progress": params.get("progress") or {},
-            "folder": job_folder(params["output"]["uri"]),
+            "folder": job_folder(output["uri"]),
             "attempt": 0,
             "last_activity": float("-inf"),
         }
@@ -261,6 +268,8 @@ class VideoWorker:
             self._progress(job, percent)
 
         options = {"progress_cb": progress}
+        if job["target"]:
+            options["target"] = job["target"]
         if job["audio"]:
             options["audio"] = job["audio"]
         with CancelWatch(lambda: is_cancelled(job["folder"])) as watch:
@@ -272,6 +281,8 @@ class VideoWorker:
                     process = process_audio if job["audio"] else process_video
                     result = process(job["input"], job["output"], job["tools"], preview=job["preview"],
                                      intermediate=job["intermediate"], allow_copy=job["allow_copy"], **options)
+                if job["target"] and job["target"]["format"] == "mov":
+                    result["player_copy"] = write_player_copy(job["output"])
             except Exception:
                 if not watch.cancelled:
                     raise

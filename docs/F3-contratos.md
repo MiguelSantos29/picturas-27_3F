@@ -101,13 +101,14 @@ Um valor por formato e por nível (REQ-F3-CONVERT-003, REQ-F3-CONVERT-027). A m�
 | WebM, som Opus | 160 kbps | 128 kbps | 96 kbps |
 
 - CRF menor quer dizer melhor qualidade e ficheiro maior.
+- O VP9 usa `-deadline good -cpu-used 4 -row-mt 1`, com 8 fios. Medido com D03 e com um vídeo 4K: o nível 5 demora mais do dobro no 1080p e dá o mesmo tamanho.
 - Sem a ferramenta converter, um vídeo editado sai em MP4 com o nível médio, como hoje.
 - Intermédios (DA-04): H.264 com CRF 12 e som sem compressão (a confirmar por medição). Vale também para a gravação das legendas em cadeias com ferramentas F3. Sem ferramentas F3, as legendas ficam como na base, com CRF 23 e AAC.
 - Imagens: JPEG e WebP com qualidade 90, PNG sem perda (a confirmar por medição). O utilizador não escolhe a qualidade das imagens.
 
 ### 1.2 Tamanho estimado de uma conversão
 
-O tamanho é calculado pelo `projects`, no pedido de estimativa (secção 6.1). Todos os fatores são propostas (a confirmar por medição; REQ-F3-CONVERT-026). Antes de se medir o erro, são calibrados com 4 excertos de 2 vídeos de telemóvel (D23, em `F3-testes.md`, secção 2). O erro mede-se com 10 vídeos que não entram na calibração: 8 excertos de outros 4 vídeos de telemóvel, 1 do Mandela (D22) e 1 sintético (D19).
+O tamanho é calculado pelo `projects`, no pedido de estimativa (secção 6.1). Todos os fatores são propostas (a confirmar por medição; REQ-F3-CONVERT-026) e estão num só sítio, `PICTURE_FACTORS` em `projects/utils/conversion.js`. `Tools/video/tests/calibrate_estimate.py` mede-os. Antes de se medir o erro, são calibrados com 4 excertos de 2 vídeos de telemóvel (D23, em `F3-testes.md`, secção 2). O erro mede-se com 10 vídeos que não entram na calibração: 8 excertos de outros 4 vídeos de telemóvel, 1 do Mandela (D22) e 1 sintético (D19).
 
 ```
 imagem  = taxa do original × fator × (píxeis por segundo da saída ÷ píxeis por segundo do original) × duração da saída ÷ 8
@@ -339,18 +340,20 @@ Há uma só ferramenta converter por projeto, com uma parte para os vídeos e ou
 
 | Vídeo que chega à conversão | Alta | Média ou baixa |
 | --- | --- | --- |
-| Original, mesmo formato e codecs | Fica igual, **0 operações** | Recodifica, 1 operação |
-| Original, outro formato, mesmos codecs | Copia sem perda, 1 operação | Recodifica, 1 operação |
+| Original, mesmo formato e codecs (*) | Fica igual, **0 operações** | Recodifica, 1 operação |
+| Original, outro formato, mesmos codecs (*) | Copia sem perda, 1 operação | Recodifica, 1 operação |
 | Original, com a imagem ou o som noutro codec | Recodifica só essa parte e copia a outra, 1 operação | Recodifica, 1 operação |
 | Já editado, ou vídeo final | Uma só escrita, com o nível alto, 1 operação | Uma só escrita, com esse nível, 1 operação |
 
-"Já editado" quer dizer que outra ferramenta alterou a imagem ou o som. Remover áudio num vídeo sem som não altera nada. As legendas contam sempre como edição, mesmo num vídeo sem fala.
+(*) E a imagem começa com o ficheiro. Se começar mais de 0,1 s depois, é recodificada, porque tem de ser preenchida desde 0: o `mode` é `reencode` e conta 1 operação. O mesmo vale para uma imagem VP9 com rotação guardada num MP4 ou MOV que passe a WebM, porque os leitores de WebM ignoram a rotação.
+
+"Já editado" quer dizer que outra ferramenta alterou a imagem ou o som. A escrita única é a da parte alterada: em alta, o som que nenhuma ferramenta mudou é copiado se já tiver o codec de saída, e a imagem também se só mudou o som. Remover áudio num vídeo sem som não altera nada. As legendas contam sempre como edição, mesmo num vídeo sem fala.
 
 | Caso-limite | Resultado esperado |
 | --- | --- |
 | Vídeo sem som | Resultado sem faixa de som |
 | MP4 com som em Opus para MP4, qualidade alta | A imagem é copiada, o som é recodificado, 1 operação |
-| H.264 com cor de 10 bits | Conta como codec diferente: a imagem é recodificada |
+| H.264 ou VP9 com cor de 10 bits | Conta como codec diferente: a imagem é recodificada |
 | Projeto misto | Cada tipo tem o seu formato; sem parte `image`, as imagens sem outras ferramentas saem como cópias iguais |
 | Só a parte `video`, num projeto só com imagens | Aceite ao guardar. Se nenhuma outra ferramenta se aplicar, a execução é recusada: INSUFFICIENT_INPUTS |
 | Vídeo com várias faixas de som | Usa a primeira. Se o resultado for igual ao original, ficam todas |
@@ -663,11 +666,14 @@ Efeitos de um vídeo, com áudio substituído e intermédio para a junção (pro
 
 | Caso | `allowCopy` |
 | --- | --- |
-| Com ferramentas F3, sem converter vídeos: resultado, intermédio ou M4A | verdadeiro |
+| Com ferramentas F3, sem converter vídeos: resultado ou M4A | verdadeiro |
+| Intermédio para a junção, com ou sem conversão | verdadeiro |
 | Converter com qualidade alta | verdadeiro |
 | Converter com qualidade média ou baixa | falso |
 | Junção | falso |
 | Pré-visualização, e execuções sem ferramentas F3 | falso, para o resultado ser o da base |
+
+Ao converter vídeos, `output` leva também `convert: true`, no vídeo que é convertido. Diz ao worker que o MP4 médio é uma conversão e não o resultado da base: os passos anteriores ficam quase sem perda (DA-04). No MOV, a resposta traz `output.playerURI`.
 
 **Nomes que mudam nas mensagens do vídeo.** O `projects` e o `video_tool` mudam ao mesmo tempo.
 

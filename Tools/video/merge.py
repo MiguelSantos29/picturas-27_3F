@@ -12,27 +12,15 @@ import tempfile
 from fractions import Fraction
 from pathlib import Path
 
-from video_processor import (DECODER_THREADS, DURATION_TOLERANCE_S, FINAL, InvalidVideo,
-                             OutputCheckFailed, ProcessingError, check_output, even, probe, read_errors, throttled)
+from formats import container_options, picture_options, sound_options
+from video_processor import (DECODER_THREADS, DURATION_TOLERANCE_S, FINAL, InvalidVideo, OutputCheckFailed,
+                             ProcessingError, check_output, even, picture_duration, probe, read_errors, throttled)
 
 SAMPLE_RATE = 48000
 SAMPLE_BYTES = 4  # stereo, 16 bits
 CHUNK = 1 << 20
 # Here the encoder sets the pace. More threads only take memory: 8 are as fast in 4K
 ENCODER_THREADS = ["-threads", "8"]
-
-
-def _picture_duration(path, info):
-    """Where the picture ends, which is what a video adds to the final one."""
-    if info["video_duration"]:
-        return info["video_duration"]
-    # The file does not say it: count the images
-    result = subprocess.run(
-        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_packets",
-         "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", path],
-        capture_output=True, text=True)
-    count = result.stdout.strip().strip(",")
-    return info["video_start"] + int(count) / info["fps"] if count.isdigit() and int(count) else info["duration"]
 
 
 def _fit(info, width, height):
@@ -118,14 +106,13 @@ def _write_sound(video, count, target):
         left -= min(left, CHUNK)
 
 
-def _start_encoder(sound, fps, size, output, errors):
+def _start_encoder(sound, fps, size, output, errors, encoding):
     command = ["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "yuv420p",
                "-s", f"{size[0]}x{size[1]}", "-r", str(fps), "-i", "-"]
     if sound:
         command += ["-f", "s16le", "-ar", str(SAMPLE_RATE), "-ac", "2", "-i", sound,
-                    "-map", "0:v:0", "-map", "1:a:0", *FINAL["audio"]]
-    command += ["-c:v", "libx264", *ENCODER_THREADS, "-preset", "veryfast", "-crf", FINAL["crf"],
-                "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-f", "mp4", output]
+                    "-map", "0:v:0", "-map", "1:a:0", *sound_options(encoding)]
+    command += [*picture_options(encoding, ENCODER_THREADS), *container_options(encoding), output]
     return subprocess.Popen(command, stdin=subprocess.PIPE, stderr=errors)
 
 
@@ -134,8 +121,9 @@ def check_merge(path, expected, fps, videos):
     return check_output(path, expected, fps, tolerance=DURATION_TOLERANCE_S + videos / fps)
 
 
-def merge_videos(inputs, output_path, progress_cb=None):
-    """Joins `inputs` ({imgId, uri}, in order) into one MP4 at `output_path`.
+def merge_videos(inputs, output_path, progress_cb=None, target=None):
+    """Joins `inputs` ({imgId, uri}, in order) into one video at `output_path`: a MP4, or the
+    format of the conversion (`target`).
 
     An error that comes from one of the videos carries its identifier in `img_id`.
     """
@@ -146,6 +134,7 @@ def merge_videos(inputs, output_path, progress_cb=None):
             error.img_id = video["imgId"]
             raise
 
+    encoding = target or FINAL
     videos = [{**video, "info": blame(video, probe, video["uri"])} for video in inputs]
     first = videos[0]["info"]
     size = (even(first["width"]), even(first["height"]))
@@ -155,15 +144,15 @@ def merge_videos(inputs, output_path, progress_cb=None):
     # rounding of one video from adding to the next, and the sound follows the images.
     end, cut = 0.0, 0
     for video in videos:
-        end += blame(video, _picture_duration, video["uri"], video["info"])
+        end += blame(video, picture_duration, video["uri"], video["info"])
         next_cut = max(cut + 1, round(end * fps))
         video["frames"] = next_cut - cut
         video["samples"] = round(next_cut / fps * SAMPLE_RATE) - round(cut / fps * SAMPLE_RATE)
         cut = next_cut
 
-    target = Path(output_path).resolve()
-    target.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="merge-", dir=target.parent) as work, \
+    final = Path(output_path).resolve()
+    final.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="merge-", dir=final.parent) as work, \
             tempfile.TemporaryFile() as errors:
         sound = None
         if any(video["info"]["has_audio"] for video in videos):
@@ -172,8 +161,8 @@ def merge_videos(inputs, output_path, progress_cb=None):
                 for video in videos:
                     blame(video, _write_sound, video, video["samples"], pcm)
 
-        partial = str(Path(work) / "final.mp4")
-        encoder = _start_encoder(sound, fps, size, partial, errors)
+        partial = str(Path(work) / "final")
+        encoder = _start_encoder(sound, fps, size, partial, errors, encoding)
         report = throttled(progress_cb, cut)
         try:
             for video in videos:
@@ -194,7 +183,7 @@ def merge_videos(inputs, output_path, progress_cb=None):
             _stop(encoder)
 
         result = check_merge(partial, end, float(fps), len(videos))
-        os.replace(partial, target)
+        os.replace(partial, final)
     if progress_cb:
         progress_cb(100)
     result["frames"] = cut

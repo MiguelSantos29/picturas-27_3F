@@ -14,6 +14,7 @@ import subprocess
 import tempfile
 from functools import lru_cache
 
+from formats import container_options, picture_options, sound_options
 from video_processor import DECODER_THREADS, ENCODER_THREADS
 
 
@@ -98,8 +99,7 @@ def caption_video(input_path, output_path, info, progress, encoding, timeout):
             "ffmpeg", "-y", "-v", "error", *DECODER_THREADS, "-i", str(Path(input_path).resolve()),
             "-map", "0:v:0", "-map", "0:a:0?",
             "-vf", "subtitles=captions.srt:force_style='FontName=DejaVu Sans,FontSize=20,Outline=1,MarginV=16'",
-            "-c:v", "libx264", *ENCODER_THREADS, "-preset", "veryfast", "-crf", encoding["crf"],
-            "-pix_fmt", "yuv420p", *encoding["audio"], "-movflags", "+faststart",
+            *picture_options(encoding, ENCODER_THREADS), *sound_options(encoding), *container_options(encoding),
             str(Path(output_path).resolve()),
         ]
         result = subprocess.run(cmd, cwd=work, capture_output=True, text=True, timeout=timeout)

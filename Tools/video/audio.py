@@ -2,7 +2,7 @@
 
 One piece per mode (DA-05). The effects end first and stay in a file; then the sound is
 treated, and the picture is copied as it is. So it is only encoded when an effect changes
-it, or when it is not H.264 with 8 bits.
+it, or when the format needs another codec.
 """
 import json
 import os
@@ -10,9 +10,11 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from conversion import ffmpeg as _ffmpeg, picture_can_be_copied
+from formats import container_options, format_of, sound_options
 from merge import merge_videos
-from video_processor import (DURATION_TOLERANCE_S, FINAL, IN_PLACE, INTERMEDIATE, OutputCheckFailed, ProcessingError,
-                             atempo_chain, check_output, exactly, picture_can_be_copied, probe, process_video,
+from video_processor import (DURATION_TOLERANCE_S, FINAL, IN_PLACE, INTERMEDIATE, OutputCheckFailed,
+                             atempo_chain, check_output, exactly, probe, process_video,
                              resolve_speed, time_window, validate_tools)
 
 M4A_AUDIO = ["-c:a", "aac", "-b:a", "192k"]
@@ -24,12 +26,6 @@ class NoAudioStream(Exception):
     """There is no sound to extract."""
 
 
-def _ffmpeg(*args):
-    result = subprocess.run(["ffmpeg", "-y", "-v", "error", *args], capture_output=True, text=True)
-    if result.returncode:
-        raise ProcessingError(result.stderr.strip()[-500:] or "Failed to change the sound")
-
-
 def _without_sound(_audio, _seconds, _encoding):
     return [], ["-an"]
 
@@ -37,7 +33,7 @@ def _without_sound(_audio, _seconds, _encoding):
 def _with_new_sound(audio, seconds, encoding):
     # From the start of the video, and only the sound: an MP3 may have a cover
     return (["-i", audio["uri"]],
-            ["-map", "1:a:0", "-af", f"{IN_PLACE},{exactly(seconds)}", "-ar", "48000", *encoding["audio"]])
+            ["-map", "1:a:0", "-ar", "48000", *sound_options(encoding, IN_PLACE, exactly(seconds))])
 
 
 # What each mode adds to the command that writes the video: inputs and options
@@ -50,7 +46,7 @@ def _write_video(source, output_path, audio, encoding):
     seconds = info["video_duration"] or info["duration"]
     inputs, options = SOUND_OF[audio["mode"]](audio, seconds, encoding)
     _ffmpeg("-i", source, *inputs, "-map", "0:v:0", "-c:v", "copy", *options,
-            "-movflags", "+faststart", "-f", "mp4", output_path)
+            *container_options(encoding), output_path)
     result = check_output(output_path, seconds, info["fps"])
     if result["has_audio"] != (audio["mode"] == "replace"):
         raise OutputCheckFailed("The result does not have the expected sound")
@@ -63,8 +59,8 @@ def _change_sound(output_path, audio, encoding, before, progress_cb):
     target = Path(output_path).resolve()
     target.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="audio-", dir=target.parent) as work:
-        source = before(str(Path(work) / "edited.mp4"))
-        partial = str(Path(work) / "sound.mp4")
+        source = before(str(Path(work) / "edited"))
+        partial = str(Path(work) / "sound")
         result = _write_video(source, partial, audio, encoding)
         os.replace(partial, target)
     if progress_cb:
@@ -77,35 +73,41 @@ def _scaled(progress_cb):
 
 
 def process_audio(input_path, output_path, tools, audio, progress_cb=None, preview=False,
-                  intermediate=False, allow_copy=False):
-    """The effects of one video and then its audio tool ({mode, uri})."""
+                  intermediate=False, allow_copy=False, target=None):
+    """The effects of one video and then its audio tool ({mode, uri}), in the format of
+    `target` when it is converted."""
     if audio["mode"] == "extract":
         return extract_sound(input_path, output_path, tools, progress_cb, allow_copy)
-    options = {"preview": preview, "intermediate": intermediate, "allow_copy": allow_copy}
+    options = {"preview": preview, "intermediate": intermediate, "allow_copy": allow_copy, "target": target}
     info = probe(input_path)
     if audio["mode"] == "remove" and not info["has_audio"]:
         return process_video(input_path, output_path, tools, progress_cb=progress_cb, **options)
 
+    encoding = INTERMEDIATE if intermediate else target or FINAL
+    copies = allow_copy and not tools and picture_can_be_copied(info, format_of(encoding))
+
     def before(edited):
-        if allow_copy and not tools and picture_can_be_copied(info):
+        if copies:
             return input_path
         process_video(input_path, edited, tools, progress_cb=_scaled(progress_cb), **options)
         return edited
 
-    return _change_sound(output_path, audio, INTERMEDIATE if intermediate else FINAL, before, progress_cb)
+    result = _change_sound(output_path, audio, encoding, before, progress_cb)
+    return {**result, "mode": "copy" if copies else "reencode"}
 
 
-def merge_with_audio(inputs, output_path, audio, progress_cb=None):
+def merge_with_audio(inputs, output_path, audio, progress_cb=None, target=None):
     """Joins the videos and then changes the sound of the final one, so a song goes on
     without a break from one video to the next (REQ-F3-AUDIO-015)."""
     def before(edited):
-        merge_videos(inputs, edited, progress_cb=_scaled(progress_cb))
+        merge_videos(inputs, edited, progress_cb=_scaled(progress_cb), target=target)
         return edited
 
     if audio["mode"] == "remove" and not any(probe(video["uri"])["has_audio"] for video in inputs):
-        return merge_videos(inputs, output_path, progress_cb=progress_cb)
+        return merge_videos(inputs, output_path, progress_cb=progress_cb, target=target)
     # The final video always has stereo sound (REQ-F3-MERGE-029)
-    stereo = {**FINAL, "audio": [*FINAL["audio"], "-ac", "2"]}
+    encoding = target or FINAL
+    stereo = {**encoding, "audio": [*encoding["audio"], "-ac", "2"]}
     return _change_sound(output_path, audio, stereo, before, progress_cb)
 
 
