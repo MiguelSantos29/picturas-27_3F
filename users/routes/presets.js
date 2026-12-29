@@ -47,18 +47,30 @@ const DEFAULT_PRESETS = [
 const MIN_TOOLS = 2;
 const MAX_PRESETS = 4;
 
+const names = (tools) => [...new Set(tools.map((t) => t.procedure))];
+
 /**
- * A preset has no references to the videos of a project: the merge loses its list, and the
- * trim and the speed of one video stay out (REQ-F3-COM-031, REQ-F3-COM-032).
- * Returns the tools to save and the procedures left out.
+ * A preset has no references to the videos or the files of a project: the merge loses its
+ * list, removing or extracting the sound of one video becomes of all of them, and the trim
+ * and the speed of one video and the replacement of the sound stay out (REQ-F3-COM-031,
+ * REQ-F3-COM-032).
+ * Returns the tools to save and, for the notices, the procedures left out (`omitted`), the
+ * audio ones left out because they would both be of all the videos (`conflicting`) and the
+ * ones that were of one video (`widened`).
  */
 function toolsToSave(tools) {
-  const ofOneVideo = (t) => ["trim", "speed"].includes(t.procedure) && t.params?.imgId;
+  const usesFile = (t) => t.procedure === "audio_replace" || (["trim", "speed"].includes(t.procedure) && t.params?.imgId);
+  const ofVideos = (t) => ["audio_remove", "audio_extract"].includes(t.procedure) && t.params?.target !== "final";
+  const audio = tools.filter(ofVideos);
+  const conflicting = names(audio).length > 1 ? names(audio) : [];
+  const params = (t) => (t.procedure === "merge" ? {} : ofVideos(t) ? { target: "each" } : t.params);
   return {
     tools: tools
-      .filter((t) => !ofOneVideo(t))
-      .map((t) => ({ procedure: t.procedure, params: t.procedure === "merge" ? {} : t.params })),
-    omitted: [...new Set(tools.filter(ofOneVideo).map((t) => t.procedure))],
+      .filter((t) => !usesFile(t) && (!ofVideos(t) || (conflicting.length === 0 && t === audio[0])))
+      .map((t) => ({ procedure: t.procedure, params: params(t) })),
+    omitted: names(tools.filter(usesFile)),
+    conflicting,
+    widened: conflicting.length > 0 ? [] : names(audio.filter((t) => t.params?.target === "one")),
   };
 }
 
@@ -150,7 +162,8 @@ router.post("/users/:user/presets", requireAuth, async function (req, res) {
       tools: saved.tools,
     });
 
-    return res.status(201).json({ ...created, omitted: saved.omitted });
+    const { omitted, conflicting, widened } = saved;
+    return res.status(201).json({ ...created, omitted, conflicting, widened });
   } catch (err) {
     // RNF64: duplicate name
     if (err?.code === 11000) {
@@ -172,7 +185,7 @@ router.patch("/users/:user/presets/:presetId", requireAuth, async function (req,
     const patch = {};
     if (typeof name === "string") patch.name = name.trim();
 
-    let omitted = [];
+    let notices = { omitted: [], conflicting: [], widened: [] };
     if (typeof tools !== "undefined") {
       if (!Array.isArray(tools)) {
         return res.status(400).jsonp("A preset must include at least 2 tools.");
@@ -182,16 +195,16 @@ router.patch("/users/:user/presets/:presetId", requireAuth, async function (req,
           return res.status(400).jsonp("Invalid tool format in preset.");
         }
       }
-      const saved = toolsToSave(tools);
-      if (saved.tools.length < MIN_TOOLS) return refuse(res, 400, "PRESET_TOO_SMALL", { min: MIN_TOOLS });
-      patch.tools = saved.tools;
-      omitted = saved.omitted;
+      const { tools: kept, ...rest } = toolsToSave(tools);
+      if (kept.length < MIN_TOOLS) return refuse(res, 400, "PRESET_TOO_SMALL", { min: MIN_TOOLS });
+      patch.tools = kept;
+      notices = rest;
     }
 
     const updated = await Presets.update(req.params.user, req.params.presetId, patch);
     if (!updated) return res.status(404).jsonp("Preset not found.");
 
-    return res.status(200).json({ ...updated, omitted });
+    return res.status(200).json({ ...updated, ...notices });
   } catch (err) {
     if (err?.code === 11000) {
       return res.status(409).jsonp("A preset with that name already exists.");

@@ -15,8 +15,11 @@ export type UserPreset = {
   updatedAt?: string;
 };
 
-// `omitted`: tools left out because they belong to one video of the project
-export type SavedPreset = UserPreset & { omitted: string[] };
+// `omitted`: tools left out because they need a file of the project; `conflicting`: audio
+// tools left out because both would be of all the videos; `widened`: tools of one video
+// that the preset applies to all of them
+export type PresetNotices = { omitted: string[]; conflicting: string[]; widened: string[] };
+export type SavedPreset = UserPreset & PresetNotices;
 
 export type DefaultPreset = {
   id: string;

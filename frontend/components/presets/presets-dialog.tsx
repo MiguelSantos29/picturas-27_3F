@@ -117,8 +117,8 @@ export function PresetsDialog() {
     createPreset.mutate(
       { name: trimmed, tools: currentToolsForPreset },
       {
-        onSuccess: ({ omitted }) => {
-          toast({ title: presetSavedText(omitted) });
+        onSuccess: ({ omitted, conflicting, widened }) => {
+          toast({ title: presetSavedText(omitted, conflicting, widened) });
           setName("");
         },
         onError: (error) => {
@@ -151,8 +151,8 @@ export function PresetsDialog() {
     updatePreset.mutate(
         { presetId: editingId, patch },
         {
-        onSuccess: ({ omitted }) => {
-            toast({ title: omitted.length > 0 ? presetSavedText(omitted) : "Conjunto atualizado." });
+        onSuccess: ({ omitted, conflicting, widened }) => {
+            toast({ title: presetSavedText(omitted, conflicting, widened, "Conjunto atualizado.") });
             setEditingId(null);
         },
         onError: (error) => {

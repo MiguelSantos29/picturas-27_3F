@@ -67,6 +67,44 @@ test('TST-COM-32: what belongs to one video stays out, and its name comes in the
   assert.deepEqual((await p.saved())[0].tools, [brightness, contrast]);
 });
 
+const audio = (what, params = { target: 'each' }) => ({ procedure: `audio_${what}`, params });
+const one = (imgId, more) => ({ target: 'one', imgId, ...more });
+
+test('TST-COM-31: the audio of one video is saved for all of them, once', options, async () => {
+  const p = await presets();
+  const { data } = await p.save('a', [brightness, audio('remove', one('v1')), merge, audio('remove', { target: 'final' })]);
+  assert.deepEqual([data.omitted, data.conflicting, data.widened], [[], [], ['audio_remove']]);
+  assert.deepEqual((await p.saved())[0].tools,
+    [brightness, audio('remove'), { procedure: 'merge', params: {} }, audio('remove', { target: 'final' })]);
+
+  const changed = await p.replace(data._id, [brightness, contrast, audio('remove', one('v1')), audio('remove', one('v2'))]);
+  assert.deepEqual(changed.data.widened, ['audio_remove']);
+  assert.deepEqual((await p.saved())[0].tools, [brightness, contrast, audio('remove')]);
+
+  assert.deepEqual((await p.save('b', [brightness, audio('extract')])).data.widened, []);
+});
+
+test('TST-COM-31: two different audio tools would be of all the videos, so none is saved', options, async () => {
+  const p = await presets();
+  const both = [audio('remove', one('v1')), audio('extract', one('v2'))];
+  const { data } = await p.save('a', [brightness, contrast, ...both]);
+  assert.deepEqual([data.omitted, data.conflicting, data.widened], [[], ['audio_remove', 'audio_extract'], []]);
+  assert.deepEqual((await p.saved())[0].tools, [brightness, contrast]);
+  assert.equal((await p.save('b', [brightness, ...both])).data.code, 'PRESET_TOO_SMALL');
+});
+
+test('TST-COM-32, TST-COM-33: replacing the sound stays out, and its name comes in the answer', options, async () => {
+  const p = await presets();
+  const replace = audio('replace', { target: 'each', audioId: 'x' });
+  const { data } = await p.save('a', [brightness, trim, merge, replace]);
+  assert.deepEqual(data.omitted, ['trim', 'audio_replace']);
+  assert.deepEqual((await p.saved())[0].tools, [brightness, { procedure: 'merge', params: {} }]);
+  assert.equal((await p.save('b', [brightness, replace])).data.code, 'PRESET_TOO_SMALL');
+  // It leaves before the others are compared
+  const other = await p.save('c', [brightness, audio('replace', one('v1', { audioId: 'x' })), audio('remove', one('v2'))]);
+  assert.deepEqual([other.data.omitted, other.data.conflicting, other.data.widened], [['audio_replace'], [], ['audio_remove']]);
+});
+
 test('TST-COM-32, L20: at least 2 tools', options, async () => {
   const p = await presets();
   for (const tools of [[], [brightness], [brightness, trim]]) {
