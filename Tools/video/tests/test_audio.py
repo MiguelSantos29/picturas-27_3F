@@ -151,8 +151,8 @@ def test_a_song_with_a_cover_and_a_low_rate(tmp_path):
 @pytest.mark.parametrize("name", ["m.mp3", "m.m4a"])
 @pytest.mark.parametrize("late", [0, 0.4])
 def test_the_sound_starts_with_the_picture(tmp_path, name, late):
-    """TST-AUDIO-27, smaller: the flash and the beep are both at 1 s, even in a file whose
-    picture starts after its old sound."""
+    """TST-AUDIO-27, smaller: the flash and the beep are both at 1 s. When the picture starts
+    after its old sound, it keeps its place, and the new sound starts with the file."""
     on = "between(t,1,1.1)"
     source = ffmpeg("-f", "lavfi", "-i", f"color=black:s=320x240:r=25,drawbox=color=white:t=fill:enable='{on}'", "-f", "lavfi",
                     "-i", "sine=r=48000", "-t", 2, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", tmp_path / "v.mp4")
@@ -165,7 +165,7 @@ def test_the_sound_starts_with_the_picture(tmp_path, name, late):
                            capture_output=True, text=True, check=True).stdout.replace(",", "").split()
     flash = float(shown[int(np.argmax(frames(out, pixel=True).mean(axis=(1, 2, 3)) > 128))])
     heard = int(np.argmax(np.abs(sound(out)) > 500)) / 48000
-    assert abs(flash - heard) <= 0.1
+    assert abs(flash - late - heard) <= 0.1
 
 
 def test_intermediate_for_the_merge(tmp_path):

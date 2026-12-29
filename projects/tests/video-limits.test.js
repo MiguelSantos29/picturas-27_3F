@@ -25,6 +25,26 @@ for (const [limit, values] of Object.entries(cases)) {
   });
 }
 
+test('TST-MERGE-15: the duration of a video is where its picture ends', async () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'timeline-'));
+  try {
+    const cases = [
+      // picture late, sound late, seconds of sound, extension => duration
+      [0, 0, 2, 'mp4', 2], [0.4, 0, 2, 'mp4', 2.4], [0, 0.4, 2, 'mp4', 2], [0, 0, 5, 'mp4', 2], [0.4, 0, 5, 'mov', 2.4], [0.4, 0, 5, 'webm', 2.4],
+    ];
+    for (const [picture, sound, seconds, extension, expected] of cases) {
+      const file = path.join(folder, `v.${extension}`);
+      const codecs = extension === 'webm' ? ['libvpx', 'libopus'] : ['libx264', 'aac'];
+      execFileSync('ffmpeg', ['-y', '-v', 'error', '-itsoffset', String(picture), '-f', 'lavfi', '-t', '2', '-i', 'testsrc2=s=160x120:r=25',
+        '-itsoffset', String(sound), '-f', 'lavfi', '-t', String(seconds), '-i', 'sine=r=48000', '-c:v', codecs[0], '-pix_fmt', 'yuv420p', '-c:a', codecs[1], file]);
+      const { duration } = await probeVideoBuffer(fs.readFileSync(file), `v.${extension}`);
+      assert.ok(Math.abs(duration - expected) < 0.03, `${file} ${picture} ${sound} ${seconds}: ${duration}`);
+    }
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+});
+
 test('TST-COM-51: a rotated video is described as it is seen', async () => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'rotation-'));
   try {

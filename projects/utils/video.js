@@ -90,6 +90,15 @@ function streamRotation(stream) {
   return ((degrees % 360) + 360) % 360;
 }
 
+// Where the picture ends, counted from the start of the file, as in the video worker: it
+// sets the length of the results. A longer sound is cut. NaN if the file does not say it.
+function pictureEnd(video, format) {
+  const origin = parseFloat(format.start_time) || 0;
+  if (video.duration) return Math.max(0, (parseFloat(video.start_time) || 0) - origin) + parseFloat(video.duration);
+  const [hours, minutes, seconds] = String((video.tags || {}).DURATION).split(":").map(Number); // WebM writes the end
+  return hours * 3600 + minutes * 60 + seconds - origin;
+}
+
 // Reads the characteristics of an in-memory video
 async function probeVideoBuffer(buffer, originalname) {
   const tmp = path.join(os.tmpdir(), `${uuidv4()}${path.extname(originalname || ".mp4")}`);
@@ -101,7 +110,8 @@ async function probeVideoBuffer(buffer, originalname) {
     const audio = streams.find((s) => s.codec_type === "audio");
     if (!video) throw new Error("The file has no video stream");
 
-    const duration = parseFloat((data.format || {}).duration || video.duration || "0");
+    const format = data.format || {};
+    const duration = pictureEnd(video, format) || parseFloat(format.duration || "0");
     const [n, d] = String(video.avg_frame_rate || video.r_frame_rate || "0/1").split("/");
     const fps = parseFloat(d) ? parseFloat(n) / parseFloat(d) : 0;
 

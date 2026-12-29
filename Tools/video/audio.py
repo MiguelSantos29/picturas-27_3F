@@ -11,8 +11,8 @@ import tempfile
 from pathlib import Path
 
 from merge import merge_videos
-from video_processor import (DURATION_TOLERANCE_S, FINAL, INTERMEDIATE, OutputCheckFailed, ProcessingError,
-                             atempo_chain, check_output, picture_can_be_copied, probe, process_video,
+from video_processor import (DURATION_TOLERANCE_S, FINAL, IN_PLACE, INTERMEDIATE, OutputCheckFailed, ProcessingError,
+                             atempo_chain, check_output, exactly, picture_can_be_copied, probe, process_video,
                              resolve_speed, time_window, validate_tools)
 
 M4A_AUDIO = ["-c:a", "aac", "-b:a", "192k"]
@@ -30,15 +30,6 @@ def _ffmpeg(*args):
         raise ProcessingError(result.stderr.strip()[-500:] or "Failed to change the sound")
 
 
-def _exactly(seconds):
-    """Filters that fill with silence, or cut, to get this length."""
-    return f"apad=whole_dur={seconds:.6f},atrim=end={seconds:.6f}"
-
-
-# Keeps the sound in its place when it starts late or has gaps
-IN_PLACE = "aresample=async=1:first_pts=0"
-
-
 def _without_sound(_audio, _seconds, _encoding):
     return [], ["-an"]
 
@@ -46,7 +37,7 @@ def _without_sound(_audio, _seconds, _encoding):
 def _with_new_sound(audio, seconds, encoding):
     # From the start of the video, and only the sound: an MP3 may have a cover
     return (["-i", audio["uri"]],
-            ["-map", "1:a:0", "-af", f"{IN_PLACE},{_exactly(seconds)}", "-ar", "48000", *encoding["audio"]])
+            ["-map", "1:a:0", "-af", f"{IN_PLACE},{exactly(seconds)}", "-ar", "48000", *encoding["audio"]])
 
 
 # What each mode adds to the command that writes the video: inputs and options
@@ -58,9 +49,7 @@ def _write_video(source, output_path, audio, encoding):
     info = probe(source)
     seconds = info["video_duration"] or info["duration"]
     inputs, options = SOUND_OF[audio["mode"]](audio, seconds, encoding)
-    # A picture that starts after its old sound now starts at once
-    late = ["-itsoffset", f"{-info['video_start']:.6f}"] if info["video_start"] > 0 else []
-    _ffmpeg(*late, "-i", source, *inputs, "-map", "0:v:0", "-c:v", "copy", *options,
+    _ffmpeg("-i", source, *inputs, "-map", "0:v:0", "-c:v", "copy", *options,
             "-movflags", "+faststart", "-f", "mp4", output_path)
     result = check_output(output_path, seconds, info["fps"])
     if result["has_audio"] != (audio["mode"] == "replace"):
@@ -156,17 +145,18 @@ def extract_sound(input_path, output_path, tools, progress_cb=None, allow_copy=F
     # The picture sets the length, as in the videos
     seconds = info["video_duration"] or info["duration"]
     passes = _passes(tools)
-    same_length = info["audio_duration"] and abs(info["audio_duration"] - seconds) <= DURATION_TOLERANCE_S
+    in_place = info["audio_start"] <= 0.05  # about one block of sound
+    same_length = in_place and info["audio_duration"] and abs(info["audio_duration"] - seconds) <= DURATION_TOLERANCE_S
     if allow_copy and not passes and info["audio_codec"] == "aac" and same_length:
         options = ["-c:a", "copy"]
     else:
-        filters = [IN_PLACE, _exactly(seconds)]
+        filters = [IN_PLACE, exactly(seconds)]
         for group in passes:
             known = info if group is passes[0] else {"duration": seconds, "video_duration": seconds}
             start, end = time_window(group, known)
             speed = resolve_speed(group)
             seconds = (end - start) / speed
-            filters += [f"atrim=start={start:.6f}:end={end:.6f}", "asetpts=PTS-STARTPTS", atempo_chain(speed), _exactly(seconds)]
+            filters += [f"atrim=start={start:.6f}:end={end:.6f}", "asetpts=PTS-STARTPTS", atempo_chain(speed), exactly(seconds)]
         options = ["-af", ",".join(filters), *M4A_AUDIO]
 
     target = Path(output_path).resolve()

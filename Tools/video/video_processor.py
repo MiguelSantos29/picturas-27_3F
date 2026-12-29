@@ -86,11 +86,20 @@ def _stream_duration(stream):
         return None
     if stream.get("duration"):
         return float(stream["duration"])
-    try:  # WebM: "00:00:10.040000000"
+    try:  # WebM, which writes the end and not the length: "00:00:10.040000000"
         hours, minutes, seconds = stream["tags"]["DURATION"].split(":")
-        return int(hours) * 3600 + int(minutes) * 60 + float(seconds)
+        return int(hours) * 3600 + int(minutes) * 60 + float(seconds) - float(stream.get("start_time") or 0)
     except (KeyError, ValueError):
         return None
+
+
+def _timeline(stream, origin):
+    """When a stream starts and ends, in seconds after `origin`, the start of the file:
+    picture and sound may start at different times. The end is None if the file does not
+    say it."""
+    start = max(0.0, float((stream or {}).get("start_time") or 0) - origin)
+    length = _stream_duration(stream)
+    return start, None if length is None else start + length
 
 
 def probe(path: str, prefer_video_duration: bool = False) -> dict:
@@ -98,6 +107,7 @@ def probe(path: str, prefer_video_duration: bool = False) -> dict:
 
     Width and height are the visible ones: ffmpeg applies the rotation stored in
     the file while decoding, so a 1920x1080 stream with 90 degrees is 1080x1920.
+    Times count from the start of the file, so `video_duration` is the end of the picture.
     """
     cmd = [
         "ffprobe", "-v", "error", "-print_format", "json",
@@ -115,8 +125,11 @@ def probe(path: str, prefer_video_duration: bool = False) -> dict:
         raise InvalidVideo("The file has no video stream")
 
     fmt = data.get("format", {})
+    origin = float(fmt.get("start_time") or 0)
+    video_start, video_end = _timeline(video, origin)
+    audio_start, audio_end = _timeline(audio, origin)
     duration = float(
-        (video.get("duration") if prefer_video_duration else None)
+        (video_end if prefer_video_duration else None)
         or fmt.get("duration") or video.get("duration") or 0
     )
     if duration <= 0:
@@ -136,9 +149,8 @@ def probe(path: str, prefer_video_duration: bool = False) -> dict:
 
     return {
         "duration": duration,
-        "video_duration": _stream_duration(video),
-        # after the start of the file, which is where the sound may start
-        "video_start": max(0.0, float(video.get("start_time") or 0) - float(fmt.get("start_time") or 0)),
+        "video_duration": video_end,
+        "video_start": video_start,
         "width": width,
         "height": height,
         "fps": fps,
@@ -148,7 +160,8 @@ def probe(path: str, prefer_video_duration: bool = False) -> dict:
         "major_brand": (fmt.get("tags") or {}).get("major_brand"),
         "audio_codec": audio.get("codec_name") if audio else None,
         "has_audio": audio is not None,
-        "audio_duration": _stream_duration(audio),
+        "audio_duration": audio_end,
+        "audio_start": audio_start,
         "audio_channels": int(audio.get("channels") or 0) if audio else 0,
         "format_name": fmt.get("format_name"),
         "size_bytes": int(fmt.get("size") or os.path.getsize(path)),
@@ -225,6 +238,15 @@ def atempo_chain(factor: float) -> str:
     return ",".join(f"atempo={s:.6f}" for s in stages)
 
 
+# Keeps the sound in its place when it starts late or has gaps
+IN_PLACE = "aresample=async=1:first_pts=0"
+
+
+def exactly(seconds: float) -> str:
+    """Filters that fill with silence, or cut, to get this length."""
+    return f"apad=whole_dur={seconds:.6f},atrim=end={seconds:.6f}"
+
+
 def validate_tools(tools: list) -> None:
     extractors = [i for i, tool in enumerate(tools) if tool.get("procedure") == "extract_frames"]
     if extractors:
@@ -298,11 +320,13 @@ def _process_video(input_path: str, output_path: str, tools: list,
     expected_frames = max(1, round(duration / speed * info["fps"]))
 
     # rescale timestamps by the speed factor, then resample to the original frame rate
-    # (frames are dropped when speeding up and duplicated when slowing down)
+    # (frames are dropped when speeding up and duplicated when slowing down). A picture that
+    # starts late is filled from 0 with its first image. The last filter cuts the window: -t
+    # counts from the first image, so it only saves reading the rest.
     decode_cmd = [
         "ffmpeg", "-v", "error", *DECODER_THREADS, "-ss", f"{start:.3f}", "-t", f"{duration:.3f}",
         "-i", input_path, "-map", "0:v:0", "-an",
-        "-vf", f"setpts=PTS/{speed:.6f},fps={info['fps_str']}",
+        "-vf", f"setpts=PTS/{speed:.6f},fps={info['fps_str']}:start_time=0,trim=end={duration / speed:.6f}",
         "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
     ]
 
@@ -373,12 +397,15 @@ def _start_encoder(input_path, out_path, size, info, start, duration, speed, err
         # same time window as the video => audio in sync with the picture
         cmd += ["-ss", f"{start:.3f}", "-t", f"{duration:.3f}", "-i", input_path,
                 "-map", "0:v:0", "-map", "1:a:0", *encoding["audio"]]
-        # silence past the end of the picture, where the result is cut. Without it, a
-        # short sound would end before the picture
-        filters = [f"apad=whole_dur={duration / speed + 1:.3f}"]
+        filters = [IN_PLACE]
         if abs(speed - 1.0) > 1e-6:
             # same speed factor on the audio => still in sync with the picture
-            filters.insert(0, atempo_chain(speed))
+            filters.append(atempo_chain(speed))
+        # Only the sound is cut to the length of the picture. A limit on the whole result
+        # would end the encoder before it gets the last images. Without a known length,
+        # there is silence past the end, where -shortest cuts.
+        filters.append(exactly(duration / speed) if info["video_duration"]
+                       else f"apad=whole_dur={duration / speed + 1:.3f}")
         cmd += ["-af", ",".join(filters)]
     else:
         cmd += ["-map", "0:v:0"]
@@ -389,8 +416,7 @@ def _start_encoder(input_path, out_path, size, info, start, duration, speed, err
         "-pix_fmt", "yuv420p", "-movflags", "+faststart",
         # -shortest keeps the images waiting in memory, up to 10 s of them: it is only for
         # files that do not say how long their picture is, and with 1 s
-        *(["-t", f"{duration / speed:.6f}"] if info["video_duration"]
-          else ["-shortest", "-shortest_buf_duration", "1"]),
+        *([] if info["video_duration"] else ["-shortest", "-shortest_buf_duration", "1"]),
         "-f", "mp4", out_path,
     ]
     return subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=err_file)
@@ -402,8 +428,10 @@ def read_errors(f) -> str:
 
 
 def picture_can_be_copied(info: dict) -> bool:
-    """H.264 with 8 bits, which every browser shows."""
-    return info["video_codec"] == "h264" and info["pix_fmt"] in ("yuv420p", "yuvj420p")
+    """H.264 with 8 bits, which every browser shows, and that does not start late: such a
+    picture has to be filled from 0."""
+    return (info["video_codec"] == "h264" and info["pix_fmt"] in ("yuv420p", "yuvj420p")
+            and info["video_start"] <= DURATION_TOLERANCE_S)
 
 
 def _copy_video(input_path: str, output_path: str):

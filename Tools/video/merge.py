@@ -23,7 +23,7 @@ ENCODER_THREADS = ["-threads", "8"]
 
 
 def _picture_duration(path, info):
-    """Seconds of picture, which is what a video adds to the final one."""
+    """Where the picture ends, which is what a video adds to the final one."""
     if info["video_duration"]:
         return info["video_duration"]
     # The file does not say it: count the images
@@ -32,7 +32,7 @@ def _picture_duration(path, info):
          "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", path],
         capture_output=True, text=True)
     count = result.stdout.strip().strip(",")
-    return int(count) / info["fps"] if count.isdigit() and int(count) else info["duration"]
+    return info["video_start"] + int(count) / info["fps"] if count.isdigit() and int(count) else info["duration"]
 
 
 def _fit(info, width, height):
