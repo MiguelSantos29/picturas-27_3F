@@ -175,7 +175,8 @@ leave accounts and projects behind, so never point them at an instance with real
 - The ffmpeg of Homebrew has no `subtitles` filter: the 6 caption tests only pass in the container.
 - In 4K each ffmpeg thread holds whole images: keep the `-threads` limits of `video_processor.py`,
   `merge.py` and `subtitles.py`, the release of the speech model before ffmpeg starts, and `-shortest` only where it is. Without them the worker went over its 3 GB.
-- The picture sets the length of a video result: shorter audio gets silence, longer audio is cut.
+- The picture sets the length of a video result: audio that is encoded again gets silence or is cut, with or
+  without a conversion. Only copied audio keeps its own length.
   Picture and sound may start apart: times count from the start of the file, the picture is filled
   from 0 and it ends at its start plus its length. `projects/utils/video.js` counts the same way.
   An input `-t` of ffmpeg counts from the first image instead: cut with a filter.

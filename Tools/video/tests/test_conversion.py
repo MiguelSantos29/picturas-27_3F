@@ -233,6 +233,16 @@ def test_the_sound_that_is_compressed_lasts_as_long_as_the_picture(tmp_path, sec
     assert len(colors(out)) == LENGTH * FPS
 
 
+@pytest.mark.parametrize("seconds", [2, 5])
+def test_the_same_length_without_a_conversion(tmp_path, seconds):
+    """As when another video of the project has a phase 3 tool: here the picture is copied."""
+    path = ffmpeg("-i", source(tmp_path, sound_length=seconds), "-c:v", "copy", "-c:a", "libopus", tmp_path / "opus.mp4")
+    out = str(tmp_path / "out.mp4")
+    assert process_video(path, out, [], allow_copy=True)["mode"] == "copy"
+    assert codecs(out) == ("mp4", "h264", "aac") and packets(out) == packets(path)
+    assert probe(out)["audio_duration"] == pytest.approx(LENGTH, abs=0.05)
+
+
 def test_a_file_that_does_not_say_its_lengths(tmp_path, monkeypatch):
     """Only the images say how long the picture is, even with a longer sound."""
     path = source(tmp_path, sound_length=LENGTH + 1)
