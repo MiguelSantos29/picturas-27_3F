@@ -8,6 +8,7 @@ import pytest
 from PIL import Image, ImageChops
 
 import subtitles
+from cancellation import Cancelled
 from video_processor import process_video, probe
 
 CAPTIONS = [{"procedure": "subtitles", "params": {}}]
@@ -160,3 +161,16 @@ def test_invalid_recognition_timestamps_are_rejected(tmp_path, start, end):
     segment = SimpleNamespace(start=start, end=end, text="Hello")
     with pytest.raises(ValueError, match="invalid timestamps"):
         subtitles.write_captions([segment], tmp_path / "captions.srt", 4, lambda _: None)
+
+
+def test_com_26_a_cancelled_job_stops_before_the_first_segment(sample_video, tmp_path, monkeypatch):
+    """The first segment takes seconds, and there is no process to kill meanwhile."""
+    def segments():
+        pytest.fail("the recognition went on")
+        yield
+
+    def cancelled(_):
+        raise Cancelled()
+    monkeypatch.setattr(subtitles, "speech_model", lambda: SimpleNamespace(transcribe=lambda *_, **__: (segments(), None)))
+    with pytest.raises(Cancelled):
+        subtitles.recognize(sample_video, tmp_path / "captions.srt", 4, cancelled)

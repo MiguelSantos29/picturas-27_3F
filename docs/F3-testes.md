@@ -390,6 +390,16 @@ Na aplicação, e abrindo sempre os ficheiros: as 18 conversões do TST-CONVERT-
 
 TST-COM-25: D24 (600 s, 1920×1080 a 30 fps) com brilho, em Premium, demorou 241 s. O browser recebeu 82 atualizações, com 3,0 s de mediana e 3,02 s de máximo. A primeira chegou 5,0 s depois do pedido, porque antes copia-se o original, e a última 1,7 s antes do fim. O número no ecrã mudou no máximo a cada 4,5 s e nunca desceu.
 
+TST-COM-26: um vídeo de 58 s, 1920×1080, com fala. Em todos os casos a execução ficou cancelada, tudo foi devolvido e não ficou nenhum processo, pasta nem resultado.
+
+| Fase | Tempo até não haver processo nem ficheiros |
+| --- | --- |
+| A gravar as legendas, 3 vezes, 1 com brilho antes | 0,1 a 0,4 s |
+| A reconhecer a fala, antes da correção, 4 vezes | 1,9 a 5,1 s |
+| A reconhecer a fala, depois da correção, 4 vezes | 0,4 a 3,5 s |
+
+O pior caso é cancelar logo que o reconhecimento começa: não há processo para matar e a primeira frase demora. O worker passou a ver o cancelamento também depois de detetar a língua.
+
 | Requisito | Caso de uso | Componentes | Decisão | Teste | Resultado |
 | --- | --- | --- | --- | --- | --- |
 | REQ-F3-MERGE-001 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-01 | passou (2026-12-28) |
@@ -505,7 +515,7 @@ TST-COM-25: D24 (600 s, 1920×1080 a 30 fps) com brilho, em Premium, demorou 241
 | REQ-F3-COM-023 | Comum | Quota | DA-02 | TST-COM-23 | passou (2026-12-28) |
 | REQ-F3-COM-024 | Comum | Rotas, Gestor de execuções | DA-02 | TST-COM-24 | passou (2026-12-28): 20 em 20; no máximo 0,18 s |
 | REQ-F3-COM-025 | Comum | Worker, Avisos | DA-08 | TST-COM-25 | passou (2026-12-29): 60 s, no máximo 1,3 s; 600 s em Premium, no máximo 3,0 s entre atualizações e 4,5 s entre valores no ecrã |
-| REQ-F3-COM-026 | Comum | Worker, Gestor de execuções | DA-07 | TST-COM-26 | parcial (2026-12-28): 10 cancelamentos em 0,5 s ou menos e 1 na fila; falta a gravar legendas |
+| REQ-F3-COM-026 | Comum | Worker, Gestor de execuções | DA-07 | TST-COM-26 | passou (2026-12-29): 10 cancelamentos em 0,5 s ou menos, 1 na fila, 3 a gravar legendas em 0,4 s ou menos e 4 a reconhecer a fala em 3,5 s ou menos |
 | REQ-F3-COM-027 | Comum | Worker, Gestor de execuções | DA-07 | TST-COM-27 | passou (2026-12-28) |
 | REQ-F3-COM-028 | Comum | Gestor de execuções, Avisos | DA-10 | TST-COM-28 | parcial (2026-12-28): códigos nos testes; no browser, INVALID_TRIM, LIMIT_EXCEEDED e INSUFFICIENT_INPUTS |
 | REQ-F3-COM-029 | Comum | Configuração, Regras das ferramentas | DA-10 | TST-COM-29 | passou (2026-12-28): duração e tamanho em Free, duração em Premium |

@@ -74,6 +74,8 @@ def recognize(input_path, captions, duration, progress):
         input_path, task="transcribe", language=None, beam_size=5,
         vad_filter=True, condition_on_previous_text=False,
     )
+    # The language is known and the first segment takes seconds: a cancelled job stops here
+    progress(0)
     return write_captions(segments, captions, duration, progress)
 
 
