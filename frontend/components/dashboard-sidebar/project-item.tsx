@@ -164,7 +164,7 @@ export default function ProjectItem({ p }: { p: Project }) {
                 if (option === "rename")
                   updateProject.mutate({
                     name: newName,
-                    projectVersion: p.version,
+                    projectVersion,
                   });
                 else {
                   router.push("/dashboard");
