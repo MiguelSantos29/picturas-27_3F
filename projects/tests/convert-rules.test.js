@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const {
   prepareTools, checkProfile, planMerge, videoOperations, finalOperations, operationsOf, allowCopy, appliesToSomething,
-  estimateVideos, mergeDiskBytes, finalName, presetTools, dropWithoutTarget, imageFormat,
+  estimateVideos, mergeDiskBytes, finalName, presetTools, dropWithoutTarget, imageSteps,
 } = require('../utils/toolRules');
 const { conversionMode } = require('../utils/conversion');
 const { imageTools, videoPipeline, unsupportedVideoTools } = require('../utils/video');
@@ -93,7 +93,8 @@ test('converting is not an effect of the videos nor of the preview of the images
   assert.deepEqual(videoPipeline({ tools }, 'a').map((t) => t.procedure), ['brightness']);
   assert.deepEqual(imageTools({ tools }).map((t) => t.procedure), ['brightness']);
   assert.deepEqual(unsupportedVideoTools({ tools }), []);
-  assert.equal(imageFormat(prepare([toImage('jpeg')], [])), 'jpeg');
+  assert.deepEqual(imageSteps(prepare([toImage('jpeg'), bright], [])), [{ ...bright, position: 0 }, { procedure: 'convert', params: { format: 'jpeg' } }]);
+  assert.deepEqual(imageSteps(tools).map((t) => t.procedure), ['brightness']);
 });
 
 test('TST-CONVERT-18, E5, E6, E17, E20: free only when the result is the original file', () => {

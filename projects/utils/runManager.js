@@ -3,11 +3,12 @@
 // collection is the authority; this module only decides what comes next. The other
 // services are injected, so that the rules can be tested without them.
 const path = require("path");
-const { isVideoMedia, imageTools, videoPipeline, videoOutputName } = require("./video");
+const { isVideoMedia, videoPipeline, videoOutputName } = require("./video");
 const { dispatchProcessBatch } = require("./processBatch");
 const { RunError, START_STATUS, isDiskFull, toolErrorCode } = require("./runErrors");
 const { uniqueNames } = require("./uniqueNames");
-const { hasF3, videoOperations, audioIds, audioOf } = require("./toolRules");
+const { hasF3, videoOperations, videoConversion, imageSteps, audioIds, audioOf } = require("./toolRules");
+const { IMAGE_EXTENSIONS } = require("./conversion");
 
 const MINUTE = 60 * 1000;
 const CANCELLABLE = ["starting", "processing", "merging"];
@@ -256,7 +257,7 @@ function createRunManager({
   // -------------------------------------------------------------------- start
 
   function describeFiles(project, tools, aiOpsPerImage, final) {
-    const imageChain = imageTools({ tools });
+    const imageChain = imageSteps(tools);
     return project.imgs.map((img) => {
       const video = isVideoMedia(img);
       const inList = Boolean(final?.order.includes(String(img._id)));
@@ -284,19 +285,24 @@ function createRunManager({
     return { ...task(run, { ...file.toObject(), jobId, input }, 0), imgId: file.imgId };
   }
 
+  // A video of the merge list stays MP4: only the final one is converted
+  function videoResultName(run, file) {
+    if (audioOf(run.tools, { _id: file.imgId })?.procedure === "audio_extract") return `${path.parse(file.name).name}.m4a`;
+    return videoOutputName(file.name, file.inList ? undefined : videoConversion(run.tools)?.format);
+  }
+
   // The message of one task: a video goes with its whole pipeline, an image with one tool
   function task(run, file, step) {
     if (file.mediaType === "video") {
-      const extracts = audioOf(run.tools, { _id: file.imgId })?.procedure === "audio_extract";
-      const name = extracts ? `${path.parse(file.name).name}.m4a` : videoOutputName(file.name);
-      const output = files.makeParent(files.outputUri(run, file, 0, name));
+      const output = files.makeParent(files.outputUri(run, file, 0, videoResultName(run, file)));
       return {
         jobId: file.jobId, input: file.input, output, tool: "video",
         video: { run, file, tools: videoPipeline({ tools: run.tools }, file.imgId) },
       };
     }
-    const tool = imageTools({ tools: run.tools })[step];
-    const output = files.makeParent(files.outputUri(run, file, step, file.name));
+    const tool = imageSteps(run.tools)[step];
+    const name = tool.procedure === "convert" ? path.parse(file.name).name + IMAGE_EXTENSIONS[tool.params.format] : file.name;
+    const output = files.makeParent(files.outputUri(run, file, step, name));
     return { jobId: file.jobId, input: file.input, output, tool: tool.procedure, params: tool.params };
   }
 
@@ -450,6 +456,10 @@ function createRunManager({
 
   // ------------------------------------------------------------------- answers
 
+  // Whether a file of the answer is missing or empty. A MOV comes with the copy for the player.
+  const isIncomplete = (output) => !output?.imageURI ||
+    [output.imageURI, output.playerURI].some((uri) => uri && !files.isFilled(uri));
+
   // Percentage of the run: every task has the same weight and 100 is only for the end
   async function updatePercent(run) {
     const parts = run.files.filter((file) => file.jobId);
@@ -473,7 +483,7 @@ function createRunManager({
     const change = {
       $set: {
         "files.$.jobId": next.jobId, "files.$.step": step, "files.$.input": next.input, "files.$.waiting": true,
-        "files.$.percent": Math.floor((100 * step) / imageTools({ tools: run.tools }).length),
+        "files.$.percent": Math.floor((100 * step) / imageSteps(run.tools).length),
         lastActivityAt: now(),
       },
     };
@@ -494,7 +504,7 @@ function createRunManager({
     };
     if (status === "cancelled") return failed("PROCESSING_INTERRUPTED", "the task was discarded");
     if (status === "error") return failed(toolErrorCode(error, true), error?.message, error?.imgId ?? null);
-    if (!output?.imageURI || !files.isFilled(output.imageURI))
+    if (isIncomplete(output))
       return failed("OUTPUT_CHECK_FAILED", `missing or empty file: ${output?.imageURI}`);
     return runs.updateFinal(run._id, {
       $set: { "final.state": "ready", "final.percent": 100, "final.outputs": [output], lastActivityAt: now() },
@@ -515,13 +525,13 @@ function createRunManager({
     } else if (CANCELLABLE.includes(run.status) && file.state === "missing") {
       const { output } = reply;
       const isVideo = file.mediaType === "video";
-      const isLast = isVideo || file.step + 1 >= imageTools({ tools: run.tools }).length;
+      const isLast = isVideo || file.step + 1 >= imageSteps(run.tools).length;
       if (reply.status === "cancelled") {
         // Nobody cancelled this run: the task lost its folder
         updated = await failFile(run, file, "PROCESSING_INTERRUPTED", "the task was discarded");
       } else if (reply.status === "error") {
         updated = await failFile(run, file, toolErrorCode(reply.error, isVideo), reply.error?.message);
-      } else if (!output?.imageURI || !files.isFilled(output.imageURI)) {
+      } else if (isIncomplete(output)) {
         updated = await failFile(run, file, "OUTPUT_CHECK_FAILED", `missing or empty file: ${output?.imageURI}`);
       } else if (isLast) {
         updated = await runs.updateFile(run._id, jobId, {

@@ -270,10 +270,16 @@ function finalOperations(tools, imgs) {
 const operationsOf = (tools, imgs) =>
   sum(imgs.filter(isVideoMedia), (img) => videoOperations(tools, img)) + finalOperations(tools, imgs);
 
+// What is done to each image, in order. Converting is the last step (REQ-F3-CONVERT-019).
+function imageSteps(tools) {
+  const format = imageFormat(tools);
+  return [...imageTools({ tools }), ...(format ? [{ procedure: "convert", params: { format } }] : [])];
+}
+
 // Whether some tool has something to do in some file of the project
 function appliesToSomething(tools, imgs) {
   const videos = imgs.filter(isVideoMedia);
-  if (videos.length < imgs.length && (imageTools({ tools }).length > 0 || imageFormat(tools))) return true;
+  if (videos.length < imgs.length && imageSteps(tools).length > 0) return true;
   return videos.length > 0 && (tools.some((tool) => tool.procedure === "merge" || isAudio(tool))
     || Boolean(videoConversion(tools)) || videos.some((img) => videoPipeline({ tools }, img._id).length > 0));
 }
@@ -454,5 +460,5 @@ function finalName(projectName, format = "mp4") {
 module.exports = {
   RuleError, checkProfile, prepareTools, hasF3, mergeOf, videoAdded, videoRemoved, presetTools,
   dropWithoutTarget, audioIds, droppedAudios, audioOf, finalAudio, audioField, videoOperations, finalOperations, operationsOf,
-  mergeOps, allowCopy, planMerge, adjustments, videoConversion, imageFormat, appliesToSomething, estimateVideos, mergeDiskBytes, finalName, sizeExceeded,
+  mergeOps, allowCopy, planMerge, adjustments, videoConversion, imageSteps, appliesToSomething, estimateVideos, mergeDiskBytes, finalName, sizeExceeded,
 };
