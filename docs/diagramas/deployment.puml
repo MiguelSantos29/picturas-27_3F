@@ -43,6 +43,7 @@ G --> SU
 SU --> DS
 P <--> U
 P --> IS
+P --> S3
 P --> DP
 U --> DU
 IS --> S3

@@ -5,6 +5,7 @@ actor Utilizador as U
 participant frontend as F $ALTERADO
 participant projects as P $ALTERADO
 participant img_storage as I $ALTERADO
+database SeaweedFS as S3 $EXISTE
 queue video_queue as Q $EXISTE
 participant video_tool as W $ALTERADO
 U -> F : escolher musica.mp3
@@ -17,8 +18,10 @@ F -> P : acrescentar a ferramenta
 U -> F : Aplicar
 F -> P : pedir execução
 P -> P : validar e debitar
-P -> I : ler o áudio
-I --> P : cópia para a pasta da execução
+P -> I : pedir o endereço do áudio
+I --> P : endereço assinado
+P -> S3 : descarregar o áudio
+S3 --> P : cópia para a pasta da execução
 opt vídeos com efeitos ou áudio próprio
   P -> Q : efeitos e áudio de cada vídeo
   Q -> W : uma tarefa por vídeo

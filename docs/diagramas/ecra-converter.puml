@@ -7,7 +7,7 @@
   <b>Vídeos
   {
     Formato | ^MP4^
-    Qualidade | { () Alta | (X) Média | () Baixa }
+    Qualidade | ^Média^
   }
   {#
     Vídeo | Formato atual | O que acontece | Tamanho estimado

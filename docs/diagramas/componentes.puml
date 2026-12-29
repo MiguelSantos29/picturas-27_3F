@@ -56,7 +56,8 @@ WK --> VOL
 IT --> VOL
 CT --> VOL
 RM --> VOL : cópias e sinal\nde cancelamento
-RM --> IS : originais, áudio\ne resultados
+RM --> IS : pede endereços e\nguarda resultados
+PJ --> S3 : descarrega originais,\náudio e resultados
 legend right
   |= Cor |= Significado |
   |<$EXISTE> | existe, sem alteração |

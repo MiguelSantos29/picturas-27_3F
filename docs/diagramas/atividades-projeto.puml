@@ -5,8 +5,8 @@ skinparam ActivityFontSize 15
 skinparam ActivityDiamondFontSize 15
 skinparam ArrowFontSize 15
 start
-:Validar perfil, combinações, limites,
-espaço em disco e valores;
+:Validar perfil, combinações,
+limites e valores;
 if (Pedido válido?) then (não)
   :Mostrar o erro;
   stop
@@ -16,6 +16,11 @@ if (Outra execução em curso?) then (sim)
   :Rejeitar (PROJECT_BUSY);
   stop
 else (não)
+endif
+if (Espaço em disco para juntar?) then (não)
+  :Rejeitar (INSUFFICIENT_STORAGE);
+  stop
+else (sim)
 endif
 if (Operações disponíveis?) then (não)
   :Rejeitar (QUOTA_EXCEEDED);

@@ -12,9 +12,10 @@ W --> P : V2 falhou, com a causa técnica
 P -> P : registar a causa com o\nidentificador da execução
 P -> P : não enviar a junção
 W --> P : V3 pronto
-P -> P : guardar V3 como resultado\ne apagar os temporários
+P -> P : guardar V3 como resultado
 P -> S : devolver 3 operações\n(brilho de V1 e V2, juntar)
 S --> P : devolvido
+P -> P : apagar os temporários
 P --> F : fim com falhas: V2, PROCESSING_FAILED
 F --> U : um aviso com o nome e o motivo
 F --> U : resultado de V3
