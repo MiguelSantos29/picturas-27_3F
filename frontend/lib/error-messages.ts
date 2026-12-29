@@ -102,6 +102,18 @@ export function errorCode(error: unknown): string | undefined {
   return axios.isAxiosError(error) ? error.response?.data?.code : undefined;
 }
 
+// Only this 409 has `serverVersion` and no `code` (docs/F3-contratos.md, section 5.3)
+export function isVersionConflict(error: unknown) {
+  if (!axios.isAxiosError(error) || error.response?.status !== 409) return false;
+  const { data } = error.response;
+  return data?.code === undefined && data?.serverVersion !== undefined;
+}
+
+export const CONFLICT_TEXTS = {
+  title: "Conflito de edição",
+  description: "O projeto foi alterado por outro utilizador. Atualizámos para a versão mais recente.",
+};
+
 // The limit of a file and the total of a merge have the same code
 export function audioErrorText(error: unknown) {
   const { code, details } = (axios.isAxiosError(error) && error.response?.data) || {};

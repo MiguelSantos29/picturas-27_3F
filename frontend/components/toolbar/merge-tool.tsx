@@ -12,6 +12,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "../ui/dialog";
+import { useProjectConflict } from "@/hooks/use-project-conflict";
 import { useToast } from "@/hooks/use-toast";
 import { adjustmentText, getErrorMessage, errorCode, formatNumber, MERGE_TEXTS } from "@/lib/error-messages";
 import { mergeOrder, move, toggle, type Direction } from "@/lib/merge";
@@ -38,6 +39,7 @@ export default function MergeTool({ disabled }: { disabled: boolean }) {
   const confirmChange = useConfirmChange();
   const { setHasUnsavedChanges } = useUnsavedChanges();
   const { toast } = useToast();
+  const isConflict = useProjectConflict(project._id);
   const searchParams = useSearchParams();
   const ownerId = searchParams.get("owner") ?? session.user._id;
   const shareId = searchParams.get("share") ?? undefined;
@@ -98,6 +100,7 @@ export default function MergeTool({ disabled }: { disabled: boolean }) {
     const result = {
       onSuccess: () => changeOpen(false),
       onError: (error: unknown) => {
+        if (isConflict(error)) return;
         const { title, description } = getErrorMessage("project-update", error);
         toast({ title, description, variant: "destructive" });
       },

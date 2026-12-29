@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
+import { useProjectConflict } from "@/hooks/use-project-conflict";
 import { useToast } from "@/hooks/use-toast";
 import {
   useAssistantSuggest,
@@ -40,6 +41,7 @@ export function AiAssistantDialog(props: {
   currentImgId?: string
 }) {
   const { toast } = useToast();
+  const isConflict = useProjectConflict(props.pid);
   const confirmChange = useConfirmChange();
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
@@ -91,6 +93,7 @@ export function AiAssistantDialog(props: {
           );
         },
         onError: (err) => {
+          if (isConflict(err)) return;
           const { title, description } = getErrorMessage("assistant-suggest", err);
           toast({ title, description, variant: "destructive" });
         },
@@ -119,6 +122,7 @@ export function AiAssistantDialog(props: {
           setOpen(false);
         },
         onError: (err) => {
+          if (isConflict(err)) return;
           const { title, description } = getErrorMessage("project-reorder", err);
           toast({ title, description, variant: "destructive" });
         },

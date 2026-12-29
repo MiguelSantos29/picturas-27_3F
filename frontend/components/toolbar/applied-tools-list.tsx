@@ -11,6 +11,7 @@ import {
   useClearProjectTools,
   usePreviewProjectResult
 } from "@/lib/mutations/projects";
+import { useProjectConflict } from "@/hooks/use-project-conflict";
 import { useToast } from "@/hooks/use-toast";
 import { useSearchParams } from "next/navigation";
 import { getErrorMessage } from "@/lib/error-messages";
@@ -63,6 +64,7 @@ export function AppliedToolsList() {
   );
 
   const { toast } = useToast();
+  const isConflict = useProjectConflict(project._id);
 
   const tools = project.tools;
 
@@ -121,7 +123,8 @@ export function AppliedToolsList() {
           }
         },
         onError: (error) => {
-          console.error("Erro ao reordenar:", error);
+          setTools(tools); // the list went back to what the server has
+          if (isConflict(error)) return;
           const { title, description } = getErrorMessage("project-update", error);
           toast({
             title,
@@ -155,6 +158,7 @@ export function AppliedToolsList() {
           }
         },
         onError: (error) => {
+          if (isConflict(error)) return;
           const { title, description } = getErrorMessage("project-update", error);
           toast({ title, description, variant: "destructive" });
         },
@@ -199,6 +203,7 @@ export function AppliedToolsList() {
           }
         },
         onError: (error) => {
+          if (isConflict(error)) return;
           const { title, description } = getErrorMessage("project-update", error);
           toast({ title, description, variant: "destructive" });
         },
@@ -235,6 +240,7 @@ export function AppliedToolsList() {
           });
         },
         onError: (error) => {
+          if (isConflict(error)) return;
           const { title, description } = getErrorMessage("project-update", error);
           toast({ title, description, variant: "destructive" });
         },

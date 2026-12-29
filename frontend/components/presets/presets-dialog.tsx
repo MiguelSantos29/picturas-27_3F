@@ -11,8 +11,9 @@ import { usePresetsQuery } from "@/lib/queries/presets";
 import { useCreatePreset } from "@/lib/mutations/presets";
 import { useApplyPreset } from "@/lib/mutations/projects";
 import { useSearchParams } from "next/navigation";
+import { useProjectConflict } from "@/hooks/use-project-conflict";
 import { useToast } from "@/hooks/use-toast";
-import { getErrorMessage, presetAppliedText, presetErrorText, presetSavedText } from "@/lib/error-messages";
+import { errorText, getErrorMessage, presetAppliedText, presetErrorText, presetSavedText } from "@/lib/error-messages";
 import type { PresetTool } from "@/lib/presets";
 import type { ProjectTool } from "@/lib/projects";
 import { useDeletePreset, useSharePreset, useUpdatePreset } from "@/lib/mutations/presets";
@@ -25,6 +26,7 @@ export function PresetsDialog() {
   const project = useProjectInfo();
   const searchParams = useSearchParams();
   const { toast } = useToast();
+  const isConflict = useProjectConflict(project._id);
   const updatePreset = useUpdatePreset(session.user._id, session.token);
   const deletePreset = useDeletePreset(session.user._id, session.token);
   const sharePreset = useSharePreset(session.user._id, session.token);
@@ -82,6 +84,7 @@ export function PresetsDialog() {
           toast({ title: presetAppliedText(omitted, applied) });
         },
         onError: (error) => {
+          if (isConflict(error)) return;
           const { title, description } = getErrorMessage("project-update", error);
           toast({ title, description, variant: "destructive" });
         },

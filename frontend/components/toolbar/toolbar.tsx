@@ -39,6 +39,9 @@ import MergeTool from "./merge-tool";
 import AudioTool from "./audio-tool";
 import ConvertTool from "./convert-tool";
 import { isVideo } from "@/lib/projects";
+import { getErrorMessage } from "@/lib/error-messages";
+import { useProjectConflict } from "@/hooks/use-project-conflict";
+import { useToast } from "@/hooks/use-toast";
 
 export function Toolbar() {
   const searchParams = useSearchParams();
@@ -50,6 +53,8 @@ export function Toolbar() {
 
   const project = useProjectInfo();
   const confirmChange = useConfirmChange();
+  const isConflict = useProjectConflict(project._id);
+  const { toast } = useToast();
   const session = useSession();
 
   // Projects with videos only show the effects the video worker supports
@@ -138,10 +143,16 @@ export function Toolbar() {
               onClick={async () => {
                 setOpen(false);
                 if (!(await confirmChange())) return;
-                clearTools.mutate({
-                  toolIds: project.tools.map((t) => t._id),
-                  projectVersion: project.version,
-                });
+                clearTools.mutate(
+                  { toolIds: project.tools.map((t) => t._id), projectVersion: project.version },
+                  {
+                    onError: (error) => {
+                      if (isConflict(error)) return;
+                      const { title, description } = getErrorMessage("project-update", error);
+                      toast({ title, description, variant: "destructive" });
+                    },
+                  },
+                );
               }}
             >
               Clear

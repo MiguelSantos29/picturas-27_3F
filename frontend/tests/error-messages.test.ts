@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { AxiosError, AxiosHeaders } from "axios";
-import { errorText, getErrorMessage, presetErrorText, refundText } from "../lib/error-messages";
+import { errorText, getErrorMessage, isVersionConflict, presetErrorText, refundText } from "../lib/error-messages";
 
 function failure(status: number, data: unknown) {
   const config = { headers: new AxiosHeaders() };
@@ -51,4 +51,14 @@ test("TST-COM-28: what the server says about itself is not shown in a project", 
     const { description } = getErrorMessage("project-process", failure(status, "Projects service unavailable"));
     assert.match(description, /^Ocorreu um erro ao processar o projeto/);
   }
+});
+
+test("only a conflict of versions asks to read the project again", () => {
+  assert.equal(isVersionConflict(failure(409, { message: "Project version conflict", serverVersion: 4 })), true);
+  assert.equal(isVersionConflict(failure(409, { message: "Project version conflict", serverVersion: null })), true);
+  for (const [status, data] of [
+    [409, { code: "UNSAVED_CHANGES", serverVersion: 4 }], [409, { code: "PROJECT_BUSY" }], [409, { code: "PRESET_LIMIT", details: { max: 4 } }],
+    [409, "A preset with that name already exists."], [404, "Project not found"], [500, { serverVersion: 4 }],
+  ] as const) assert.equal(isVersionConflict(failure(status, data)), false, JSON.stringify(data));
+  assert.equal(isVersionConflict(new Error("x")), false);
 });

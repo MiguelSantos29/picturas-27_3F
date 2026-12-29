@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator,
 } from "../ui/dropdown-menu";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   useCurrentImage,
   usePreview,
@@ -28,7 +28,7 @@ import { ProjectTool, ProjectToolResponse } from "@/lib/projects";
 import { useGetSocket } from "@/lib/queries/projects";
 import { Tooltip, TooltipTrigger, TooltipContent } from "../ui/tooltip";
 import { getErrorMessage } from "@/lib/error-messages";
-import { useQueryClient } from "@tanstack/react-query";
+import { useProjectConflict } from "@/hooks/use-project-conflict";
 import { useToast } from "@/hooks/use-toast";
 
 interface ToolbarButtonProps {
@@ -84,31 +84,7 @@ export function ToolbarButton({
   const ownerParam = searchParams.get("owner") ?? session.user._id;
   const shareParam = searchParams.get("share") ?? undefined;
 
-  const qc = useQueryClient();
-
-  // memo para não recriar array a cada render (ajuda também)
-  const projectKey = useMemo(
-    () => ["project", session.user._id, project._id, session.token, ownerParam, shareParam],
-    [session.user._id, project._id, session.token, ownerParam, shareParam],
-  );
-
-  const handleProjectConflict = (error: any) => {
-    const status = error?.response?.status;
-
-    if (status === 409) {
-      toast({
-        title: "Conflito de edição",
-        description:
-          "O projeto foi alterado por outro utilizador. Atualizámos para a versão mais recente.",
-        variant: "destructive",
-      });
-
-      qc.invalidateQueries({ queryKey: projectKey, refetchType: "all" });
-      return true;
-    }
-
-    return false;
-  };
+  const isConflict = useProjectConflict(project._id);
 
   const variant =
     project.tools.find(isThisTool) !== undefined
@@ -168,7 +144,7 @@ export function ToolbarButton({
       { toolId: prevTool._id, projectVersion: project.version },
       {
         onError: (error) => {
-          if (handleProjectConflict(error)) return;
+          if (isConflict(error)) return;
           const { title, description } = getErrorMessage("project-update", error);
           toast({ title, description, variant: "destructive" });
         },
@@ -209,7 +185,7 @@ export function ToolbarButton({
           clearPreviewTimer();
           setWaiting(false);
           preview.setWaiting("");
-          if (handleProjectConflict(error)) return;
+          if (isConflict(error)) return;
           const { title, description } = getErrorMessage("project-process", error);
           toast({ title, description, variant: "destructive" });
         },
@@ -232,7 +208,7 @@ export function ToolbarButton({
         {
           onSuccess: afterSuccess,
           onError: (error) => {
-            if (handleProjectConflict(error)) return;
+            if (isConflict(error)) return;
             const { title, description } = getErrorMessage("project-update", error);
             toast({ title, description, variant: "destructive" });
           },
@@ -244,7 +220,7 @@ export function ToolbarButton({
         {
           onSuccess: afterSuccess,
           onError: (error) => {
-            if (handleProjectConflict(error)) return;
+            if (isConflict(error)) return;
             const { title, description } = getErrorMessage("project-update", error);
             toast({ title, description, variant: "destructive" });
           },
