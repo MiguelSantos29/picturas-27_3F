@@ -539,7 +539,8 @@ Os erros da base que não são das ferramentas F3 ficam como estão, no estado H
 | Situação | HTTP | O que o ecrã faz hoje |
 | --- | --- | --- |
 | Sem sessão válida, ou projeto de outra pessoa sem partilha | 401, do `api_gateway` | Ao abrir ou recarregar a página com a sessão expirada, termina-a e cria uma sessão anónima. A meio do uso, mostra um erro com o texto do servidor, em inglês |
-| Projeto inexistente | 404 nos pedidos que o alteram e nas ligações de partilha; 501 ao abrir um projeto próprio | Numa ligação de partilha: "Link de partilha inválido". Nos outros, um erro com o texto do servidor |
+| Projeto inexistente | 404 nos pedidos que o alteram e nas ligações de partilha; 501 ao abrir um projeto próprio | Numa ligação de partilha: "Link de partilha inválido". Com 404, um erro com o texto do servidor. Com 501, o texto da ação |
+| Erro 5xx sem código num pedido do projeto, por exemplo com um serviço em baixo | 500, 501 ou 503, só com texto | O texto da ação, em português. O do servidor não aparece, porque pode dizer nomes de serviços (REQ-F3-COM-028; muda a base) |
 | Conflito de versão | 409, com `message` e `serverVersion` | Ao mexer nas ferramentas pela barra: "Conflito de edição", e recarrega o projeto. Nos outros pedidos, o erro genérico da ação |
 | Limite de presenças (2 editores, se o dono não for Premium) | 429, com `active` e `limit` | Ao abrir um projeto partilhado: "Limite de colaboradores atingido". Nos outros pedidos, o erro genérico da ação |
 

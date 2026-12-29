@@ -662,7 +662,7 @@ docker stop picturas-test-mongo
 
 `e2e/` has browser tests of the whole application, with its own `package.json` so that Playwright
 stays out of the services. They need Node 20+, `ffmpeg`/`ffprobe` on the `PATH` and the application
-running. They create accounts (`e2e-...@example.test`) and projects and do not delete them, so
+running. The error codes that are hard to cause are simulated in `errors.test.js`. They create accounts (`e2e-...@example.test`) and projects and do not delete them, so
 use an instance without real data; `BASE_URL` has no default for that reason:
 
 ```bash

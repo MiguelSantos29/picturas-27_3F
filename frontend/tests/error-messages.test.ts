@@ -45,3 +45,10 @@ test("TST-COM-39: the refund is only mentioned when there is one", () => {
   assert.equal(refundText(1), "Foi devolvida 1 operação.");
   assert.equal(refundText(3), "Foram devolvidas 3 operações.");
 });
+
+test("TST-COM-28: what the server says about itself is not shown in a project", () => {
+  for (const status of [500, 501, 503]) {
+    const { description } = getErrorMessage("project-process", failure(status, "Projects service unavailable"));
+    assert.match(description, /^Ocorreu um erro ao processar o projeto/);
+  }
+});

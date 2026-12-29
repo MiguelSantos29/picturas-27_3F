@@ -400,6 +400,8 @@ TST-COM-26: um vídeo de 58 s, 1920×1080, com fala. Em todos os casos a execuç
 
 O pior caso é cancelar logo que o reconhecimento começa: não há processo para matar e a primeira frase demora. O worker passou a ver o cancelamento também depois de detetar a língua.
 
+TST-COM-28: `e2e/tests/errors.test.js`. As respostas simuladas levam também um texto técnico, que não pode aparecer. Os códigos de falha viram-se no aviso do fim da execução e na pré-visualização; nesta só se provocou INVALID_TRIM. O último teste falha se um código com texto no ecrã ficar por experimentar. O vídeo corrompido no carregamento mostra o texto da base, em inglês e sem dados internos.
+
 | Requisito | Caso de uso | Componentes | Decisão | Teste | Resultado |
 | --- | --- | --- | --- | --- | --- |
 | REQ-F3-MERGE-001 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-01 | passou (2026-12-28) |
@@ -517,7 +519,7 @@ O pior caso é cancelar logo que o reconhecimento começa: não há processo par
 | REQ-F3-COM-025 | Comum | Worker, Avisos | DA-08 | TST-COM-25 | passou (2026-12-29): 60 s, no máximo 1,3 s; 600 s em Premium, no máximo 3,0 s entre atualizações e 4,5 s entre valores no ecrã |
 | REQ-F3-COM-026 | Comum | Worker, Gestor de execuções | DA-07 | TST-COM-26 | passou (2026-12-29): 10 cancelamentos em 0,5 s ou menos, 1 na fila, 3 a gravar legendas em 0,4 s ou menos e 4 a reconhecer a fala em 3,5 s ou menos |
 | REQ-F3-COM-027 | Comum | Worker, Gestor de execuções | DA-07 | TST-COM-27 | passou (2026-12-28) |
-| REQ-F3-COM-028 | Comum | Gestor de execuções, Avisos | DA-10 | TST-COM-28 | parcial (2026-12-28): códigos nos testes; no browser, INVALID_TRIM, LIMIT_EXCEEDED e INSUFFICIENT_INPUTS |
+| REQ-F3-COM-028 | Comum | Gestor de execuções, Avisos | DA-10 | TST-COM-28 | passou (2026-12-29): os 26 códigos vistos no browser, sem dados internos. Provocados: QUOTA_EXCEEDED, INVALID_CHAIN, INSUFFICIENT_INPUTS, LIMIT_EXCEEDED, UNSUPPORTED_AUDIO, PRESET_TOO_SMALL, PRESET_LIMIT, PROCESSING_FAILED, NO_AUDIO_STREAM, INVALID_TRIM e INVALID_SPEED. Simulados (só a resposta do servidor): PERMISSION_DENIED, PROFILE_NOT_ALLOWED, INVALID_PARAMETERS, UNSUPPORTED_TARGET_FORMAT, PROJECT_BUSY, RUN_FINISHED, RUN_CANCELLED, SOURCE_UNAVAILABLE, PROCESSING_TIMEOUT, PROCESSING_INTERRUPTED, INSUFFICIENT_STORAGE, OUTPUT_CHECK_FAILED, INVALID_VIDEO, INVALID_EXTRACTION e UNSUPPORTED_EFFECT |
 | REQ-F3-COM-029 | Comum | Configuração, Regras das ferramentas | DA-10 | TST-COM-29 | passou (2026-12-28): duração e tamanho em Free, duração em Premium |
 | REQ-F3-COM-030 | Comum | Worker, Rotas | DA-01 | TST-COM-30 | passou (2026-12-28) |
 | REQ-F3-COM-031 | Comum | Conjuntos | DA-10 | TST-COM-31 | passou (2026-12-29) |

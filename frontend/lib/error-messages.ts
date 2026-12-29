@@ -284,11 +284,13 @@ export function getErrorMessage(
   }
 
   // 2) Código ou mensagem (string simples) vindos do backend
-  const data = axios.isAxiosError(error) ? error.response?.data : undefined;
+  const { data, status = 0 } = (axios.isAxiosError(error) && error.response) || {};
+  // A plain text with a 5xx is about the server, and may name its services (REQ-F3-COM-028)
+  const internal = context.startsWith("project-") && status >= 500 && status < 600;
   const backendMsg: string | undefined =
     typeof data?.code === "string"
       ? errorText(data.code, data.details)
-      : typeof data === "string"
+      : typeof data === "string" && !internal
         ? data
         : undefined;
 
