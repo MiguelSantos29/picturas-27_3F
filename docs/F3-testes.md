@@ -386,6 +386,10 @@ O TST-COM-48 usou vídeos mais pequenos do que o D03 do plano. Os tamanhos estim
 
 Na aplicação, e abrindo sempre os ficheiros: as 18 conversões do TST-CONVERT-25 fizeram o que a estimativa dizia; um lote com um vídeo igual, um copiado e um recodificado gastou 2 operações; cancelar a meio parou tudo em 0,4 s; com o worker morto uma vez a conversão terminou, e com duas deu PROCESSING_INTERRUPTED e devolveu tudo.
 
+**Requisitos que estavam parciais (2026-12-29).** Mesma máquina e 1 worker.
+
+TST-COM-25: D24 (600 s, 1920×1080 a 30 fps) com brilho, em Premium, demorou 241 s. O browser recebeu 82 atualizações, com 3,0 s de mediana e 3,02 s de máximo. A primeira chegou 5,0 s depois do pedido, porque antes copia-se o original, e a última 1,7 s antes do fim. O número no ecrã mudou no máximo a cada 4,5 s e nunca desceu.
+
 | Requisito | Caso de uso | Componentes | Decisão | Teste | Resultado |
 | --- | --- | --- | --- | --- | --- |
 | REQ-F3-MERGE-001 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-01 | passou (2026-12-28) |
@@ -500,7 +504,7 @@ Na aplicação, e abrindo sempre os ficheiros: as 18 conversões do TST-CONVERT-
 | REQ-F3-COM-022 | Comum | Gestor de execuções | DA-02 | TST-COM-22 | passou (2026-12-28) |
 | REQ-F3-COM-023 | Comum | Quota | DA-02 | TST-COM-23 | passou (2026-12-28) |
 | REQ-F3-COM-024 | Comum | Rotas, Gestor de execuções | DA-02 | TST-COM-24 | passou (2026-12-28): 20 em 20; no máximo 0,18 s |
-| REQ-F3-COM-025 | Comum | Worker, Avisos | DA-08 | TST-COM-25 | parcial (2026-12-28): 60 s: no máximo 1,3 s; falta 600 s em Premium |
+| REQ-F3-COM-025 | Comum | Worker, Avisos | DA-08 | TST-COM-25 | passou (2026-12-29): 60 s, no máximo 1,3 s; 600 s em Premium, no máximo 3,0 s entre atualizações e 4,5 s entre valores no ecrã |
 | REQ-F3-COM-026 | Comum | Worker, Gestor de execuções | DA-07 | TST-COM-26 | parcial (2026-12-28): 10 cancelamentos em 0,5 s ou menos e 1 na fila; falta a gravar legendas |
 | REQ-F3-COM-027 | Comum | Worker, Gestor de execuções | DA-07 | TST-COM-27 | passou (2026-12-28) |
 | REQ-F3-COM-028 | Comum | Gestor de execuções, Avisos | DA-10 | TST-COM-28 | parcial (2026-12-28): códigos nos testes; no browser, INVALID_TRIM, LIMIT_EXCEEDED e INSUFFICIENT_INPUTS |
