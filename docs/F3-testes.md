@@ -1,6 +1,6 @@
 # F3 — Plano de testes
 
-Como se testam as três ferramentas da fase 3. Os testes da base comum (etapa 1) e de juntar vídeos (etapa 2) já estão escritos; os de áudio e de converter ainda não. A coluna "Resultado" da secção 6 diz o que já foi executado e quando.
+Como se testam as três ferramentas da fase 3. Os testes automáticos da base comum e das três ferramentas estão escritos. Faltam verificações manuais e a estimativa com vídeos de telemóvel. A coluna "Resultado" da secção 6 diz o que já foi executado e quando.
 
 O texto Dado/Quando/Então de cada teste está nos ficheiros de requisitos. Aqui está o resto: tipo, dados, passos e resultado resumido. Limites (L) e erros em [F3-contratos.md](F3-contratos.md); decisões (DA) e componentes em [F3-arquitetura.md](F3-arquitetura.md).
 
