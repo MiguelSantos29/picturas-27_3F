@@ -11,9 +11,11 @@ function stable(obj) {
   return obj;
 }
 
-function makePreviewCacheKey(imgSha256, tools) {
+// The stored preview belongs to one project: another one cannot open its file
+function makePreviewCacheKey(projectId, imgSha256, tools) {
   const payload = stable({
     type: "preview",
+    projectId: String(projectId),
     imgSha256,
     tools: tools.map(t => ({ procedure: t.procedure, params: t.params })),
   });

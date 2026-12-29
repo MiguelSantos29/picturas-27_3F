@@ -354,12 +354,22 @@ async function dropPreviews(ownerId, projectId) {
 }
 
 // What phase 3 adds to deleting a project: the run stops, and its files, the
-// replacement audios and the MP4 copies of the MOV results go away
+// replacement audios and the MP4 copies of the MOV results go away. The project no longer
+// exists, so a step that fails is only logged and the others go on.
 async function stopDeletedProject(project) {
-  await runManager.cancelOpen(project._id);
-  await dropPreviews(project.user_id, project._id);
-  await audioFiles.removeAll(project);
-  await deletePlayerCopies(await Result.getAll(project.user_id, project._id));
+  const steps = {
+    run: () => runManager.cancelOpen(project._id),
+    previews: () => dropPreviews(project.user_id, project._id),
+    audios: () => audioFiles.removeAll(project),
+    "player copies": async () => deletePlayerCopies(await Result.getAll(project.user_id, project._id)),
+  };
+  for (const [name, step] of Object.entries(steps)) {
+    try {
+      await step();
+    } catch (err) {
+      console.error(`Error cleaning the ${name} of the deleted project ${project._id}:`, err);
+    }
+  }
 }
 
 async function deleteProjectAndResources(userId, projectId) {
@@ -781,63 +791,27 @@ router.get("/:user/:project/imgs", checkSharePermission, async (req, res, next) 
     .catch((_) => res.status(501).jsonp(`Error acquiring user's project`));
 });
 
-// Get results of processing a project
-router.get("/:user/:project/process", checkSharePermission, (req, res, next) => {
-  // Getting last processed request from project in order to get their result's path
-  Project.getOne(req.params.user, req.params.project)
-    .then(async (_) => {
-      const zip = new JSZip();
-      const project = await Project.getOne(req.params.user, req.params.project);
-      const committed = project.committedToken || 0;
-      const results = await Result.getAllByToken(req.params.user, req.params.project, committed);
+// Get results of processing a project, all in one ZIP. It is made in memory: two requests
+// at the same time have nothing in common.
+router.get("/:user/:project/process", checkSharePermission, async (req, res) => {
+  const { user, project: projectId } = req.params;
+  try {
+    const project = await Project.getOne(user, projectId);
+    const zip = new JSZip();
+    for (const r of await Result.getAllByToken(user, projectId, project.committedToken || 0)) {
+      const { data } = await get_image_internal_url(r.user_id, r.project_id, "out", r.img_key);
+      const file = await axios.get(data.url, { responseType: "arraybuffer" });
+      zip.file(r.file_name, file.data);
+    }
+    const content = await zip.generateAsync({ type: "nodebuffer" });
 
-      const result_path = `/../images/users/${req.params.user}/projects/${req.params.project}/tmp`;
-
-      fs.mkdirSync(path.join(__dirname, result_path), { recursive: true });
-
-      for (let r of results) {
-        const res_path = path.join(__dirname, result_path, r.file_name);
-
-        const resp = await get_image_internal_url(
-          r.user_id,
-          r.project_id,
-          "out",
-          r.img_key
-        );
-        const url = resp.data.url;
-
-        const file_resp = await axios.get(url, { responseType: "stream" });
-        const writer = fs.createWriteStream(res_path);
-
-        // Use a Promise to handle the stream completion
-        await new Promise((resolve, reject) => {
-          writer.on("finish", resolve);
-          writer.on("error", reject);
-          file_resp.data.pipe(writer); // Pipe AFTER setting up the event handlers
-        });
-
-        const fs_res = fs.readFileSync(res_path);
-        zip.file(r.file_name, fs_res);
-      }
-
-      fs.rmSync(path.join(__dirname, result_path), {
-        recursive: true,
-        force: true,
-      });
-
-      const ans = await zip.generateAsync({ type: "blob" });
-
-      res.type(ans.type);
-      res.set(
-        "Content-Disposition",
-        `attachment; filename=user_${req.params.user}_project_${req.params.project}_results.zip`
-      );
-      const b = await ans.arrayBuffer();
-      res.status(200).send(Buffer.from(b));
-    })
-    .catch((_) =>
-      res.status(601).jsonp(`Error acquiring project's processing result`)
-    );
+    res.type("application/zip");
+    res.set("Content-Disposition", `attachment; filename=user_${user}_project_${projectId}_results.zip`);
+    return res.status(200).send(content);
+  } catch (err) {
+    console.error(`[ZIP] project=${projectId}:`, err);
+    return res.status(601).jsonp("Error acquiring project's processing result");
+  }
 });
 
 
@@ -944,7 +918,7 @@ router.post("/:user/:project/preview/:img", checkSharePermission, requireEditPer
 
       const orderedTools = [...project.tools].sort((a,b) => a.position - b.position);
       // The merge, the audio of the final video and the conversion do not change the preview of a video
-      const cacheKey = makePreviewCacheKey(img.og_sha256,
+      const cacheKey = makePreviewCacheKey(project._id, img.og_sha256,
         orderedTools.filter((tool) => !["merge", "convert"].includes(tool.procedure) && tool.params?.target !== "final"));
       // Extracting shows the video with its own sound (REQ-F3-COM-020)
       const own = previewIsVideo ? audioOf(orderedTools, img) : null;
@@ -1632,7 +1606,7 @@ router.put(
 
 // Delete a project
 router.delete( "/:user/:project", checkSharePermission, requireEditPermission, enforcePresenceLimit, requireProjectVersion, async (req, res) => {
-
+    // What fails before the project is gone is answered with a 500 (utils/asyncRouter.js)
     const deleted = await Project.deleteIfVersion(req.params.user, req.params.project, req.expectedVersion);
     if (!deleted) {
       const fresh = await Project.getOne(req.params.user, req.params.project);
