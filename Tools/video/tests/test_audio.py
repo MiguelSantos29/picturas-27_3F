@@ -204,6 +204,7 @@ def test_one_song_for_all_the_videos(tmp_path):
     info = merge_with_audio(videos, out, replace(tone(tmp_path / "m.mp3", 6)), progress_cb=seen.append)
     assert info["duration"] == pytest.approx(6, abs=0.2)
     assert seen == sorted(seen) and seen[-1] == 100
+    assert stream(out, "a", "channels", "sample_rate") == ["48000", "2"], "TST-MERGE-29"
     samples = sound(out)
     for cut in (2, 4):
         parts = [volume(samples, cut + i / 100, cut + (i + 1) / 100) for i in range(-20, 20)]

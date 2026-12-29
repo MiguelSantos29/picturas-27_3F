@@ -115,7 +115,9 @@ def merge_with_audio(inputs, output_path, audio, progress_cb=None):
 
     if audio["mode"] == "remove" and not any(probe(video["uri"])["has_audio"] for video in inputs):
         return merge_videos(inputs, output_path, progress_cb=progress_cb)
-    return _change_sound(output_path, audio, FINAL, before, progress_cb)
+    # The final video always has stereo sound (REQ-F3-MERGE-029)
+    stereo = {**FINAL, "audio": [*FINAL["audio"], "-ac", "2"]}
+    return _change_sound(output_path, audio, stereo, before, progress_cb)
 
 
 # --------------------------------------------------------------------------- extract
