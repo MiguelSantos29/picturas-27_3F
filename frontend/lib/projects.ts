@@ -3,6 +3,7 @@ import axios from "axios";
 import JSZip from "jszip";
 import { ToolNames, ToolParams } from "./tool-types";
 import { PDFDocument } from "pdf-lib";
+import { pdfImageKind, toPng } from "./pdf-image";
 
 function buildQuery(params: { ownerId?: string; shareId?: string }) {
   if (!params.shareId) return "";          // <-- chave
@@ -690,12 +691,11 @@ export const downloadProjectPdf = async ({
     });
 
     const arrayBuffer = await file.arrayBuffer();
-    const lower = image.name.toLowerCase();
-    const isJpeg = lower.endsWith(".jpg") || lower.endsWith(".jpeg");
+    const kind = pdfImageKind(new Uint8Array(arrayBuffer));
 
-    const pageImage = isJpeg
+    const pageImage = kind === "jpeg"
       ? await pdfDoc.embedJpg(arrayBuffer)
-      : await pdfDoc.embedPng(arrayBuffer);
+      : await pdfDoc.embedPng(kind === "png" ? arrayBuffer : await toPng(new Blob([arrayBuffer])));
 
     const page = pdfDoc.addPage();
     const { width, height } = pageImage;

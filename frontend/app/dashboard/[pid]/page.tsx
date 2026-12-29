@@ -454,6 +454,11 @@ const showRunError = (error: unknown) => {
   toast({ title, description, variant: "destructive" });
 };
 
+const showDownloadError = (error: unknown) => {
+  const { title, description } = getErrorMessage("project-download", error);
+  toast({ title, description, variant: "destructive" });
+};
+
 // O número de operações aparece antes de confirmar (REQ-F3-COM-006)
 const askToApply = async () => {
   setEstimating(true);
@@ -642,6 +647,7 @@ const applyTools = () => {
                                         : `Results for ${project.data.name} downloaded as ZIP.`,
                                   });
                                 },
+                                onError: showDownloadError,
                               },
                             );
                           }}
@@ -677,6 +683,7 @@ const applyTools = () => {
                                           : `Project ${project.data.name} downloaded as PDF.`,
                                     });
                                   },
+                                  onError: showDownloadError,
                                 },
                               );
                             }}
