@@ -316,6 +316,39 @@ Estes testes usam o perfil Free e precisam de mais de 5 operações no mesmo dia
 - **Correm sempre com 5:** os testes que verificam a quota. São TST-MERGE-20, TST-MERGE-21, TST-MERGE-26, TST-AUDIO-08, TST-AUDIO-19, TST-AUDIO-23, TST-CONVERT-18, TST-CONVERT-21, TST-COM-05, TST-COM-07 a TST-COM-11, TST-COM-23, TST-COM-27, TST-COM-36, TST-COM-37, TST-COM-38, TST-COM-40, TST-COM-41 e TST-COM-43.
 - **TST-COM-47** também confirma o débito, mas pela diferença entre antes e depois de cada execução. Por isso corre com 1000.
 
+### 5.2 Alvos numéricos e valores medidos
+
+Valores de 2026-12-28 e 2026-12-29, na máquina descrita na secção 6, onde estão as condições de cada medição. Na última coluna, "Produção" quer dizer que os dois alvos foram atingidos, e "MVP" que só esse foi. Os alvos completos estão nas tabelas "Alvos MVP" dos requisitos.
+
+| Requisito | Valor medido | Alvo MVP | Valor de produção | Atingido |
+| --- | --- | --- | --- | --- |
+| REQ-F3-MERGE-024 | máximo de 38,3 s, 20 em 20 | ≤ 4 min em 95% | ≤ 2 min em 95% | Produção |
+| REQ-F3-MERGE-025 | 30 vídeos: 653 MiB; 100 vídeos: 701 MiB, com cache | 30 vídeos com ≤ 2 GB | 100 vídeos com ≤ 2 GB | Produção |
+| REQ-F3-MERGE-026 | 206 MiB rejeitado e 207 aceite, com espaço simulado; 600 s: usados 2,46 GB de 8,08 estimados. As 50 junções: não medido | Fórmula do L15 | Igual, com 0 falhas por falta de espaço em 50 junções | MVP |
+| REQ-F3-MERGE-027 | 13 ms | ≤ 100 ms | ≤ 40 ms | Produção |
+| REQ-F3-AUDIO-024 | máximo de 0,50 s, 20 em 20 | ≤ 30 s em 95% | ≤ 10 s em 95% | Produção |
+| REQ-F3-AUDIO-026 | 0 acessos nos casos feitos; a partir de outra máquina: não medido. As ligações duram 60 min | 0 acessos | 0 acessos, com ligações de ≤ 15 min | Nenhum ainda: falta um caso do MVP |
+| REQ-F3-AUDIO-027 | 13 ms, com MP3 e com M4A | ≤ 100 ms | ≤ 40 ms | Produção |
+| REQ-F3-CONVERT-022 | máximo de 7,9 s, 20 em 20 | ≤ 2 min em 95% | ≤ 1 min em 95% | Produção |
+| REQ-F3-CONVERT-023 | máximo de 30,3 s, 20 em 20 | ≤ 6 min em 95% | ≤ 3 min em 95% | Produção |
+| REQ-F3-CONVERT-025 | 0 erros em 18 conversões (9 com som e 9 sem som) | 0 erros em 9 | 0 erros em 9, em cada nova versão | MVP |
+| REQ-F3-CONVERT-026 | não medido: faltam os vídeos de telemóvel | Erro ≤ 30% em 8 de 10 e em 7 de 8 de telemóvel | Erro ≤ 15%, com as mesmas contagens | Não medido |
+| REQ-F3-COM-024 | máximo de 0,18 s, 20 em 20 | ≤ 2 s em 95% | ≤ 1 s em 95% | Produção |
+| REQ-F3-COM-025 | 60 s: 1,3 s; 600 s: 3,02 s entre atualizações | ≤ 5 s | ≤ 1 s | MVP |
+| REQ-F3-COM-026 | 3,5 s no pior caso, a reconhecer a fala; 0,5 s a meio dos efeitos | ≤ 5 s | ≤ 2 s | MVP |
+| REQ-F3-COM-027 | 2 tentativas, 0 parciais, tudo devolvido; aviso em 0,7 s no máximo | 2 tentativas, 0 parciais, tudo devolvido | Igual, com aviso em ≤ 10 s | Produção |
+| REQ-F3-COM-028 | 0 mensagens com dados internos nos 26 códigos, 15 deles simulados | 0 em 5 falhas | 0 em todos os códigos | Produção |
+| REQ-F3-COM-030 | 0 testes a falhar | 0 testes a falhar | 0 em cada nova versão | MVP |
+| REQ-F3-COM-046 | 1 entrega em 40 min; 2 h 55 min: não medido | 1 tentativa em 40 min | 1 tentativa em 2 h 55 min | MVP |
+| REQ-F3-COM-047 | 8 reinícios corretos; retomada em 5,9 s no máximo | 5 reinícios corretos | Igual, com retomada em ≤ 30 s | Produção |
+| REQ-F3-COM-048 | 54% | ≤ 70% do tempo | ≤ 60% do tempo | Produção |
+| REQ-F3-COM-049 | não medido: falta a revisão manual | 0 textos novos em inglês | 0 textos em inglês em toda a edição | Não medido |
+| REQ-F3-COM-050 | 32,1 a 47,0 s, sem reinício automático | ≤ 60 s | ≤ 30 s, com reinício automático | MVP |
+
+- Os alvos do REQ-F3-MERGE-028, REQ-F3-AUDIO-025, REQ-F3-CONVERT-024 e REQ-F3-COM-029 são de sim ou não, sem número. O estado deles está na secção 6.
+- REQ-F3-CONVERT-025 e REQ-F3-COM-030 ficam no MVP porque a produção pede a repetição em cada nova versão.
+- O alvo do REQ-F3-COM-025 e o do REQ-F3-COM-026 contam com o pior caso medido.
+
 ## 6. Rastreabilidade
 
 Requisito → caso de uso → componente → decisão → teste. "Comum" quer dizer que o requisito vale para os três casos de uso. No resultado, **parcial** quer dizer que os passos executados passaram e que falta o que está indicado, quase sempre porque depende de uma ferramenta de outra etapa. Só "passou" fecha o requisito.
