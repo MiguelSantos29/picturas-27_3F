@@ -29,8 +29,7 @@ module.exports.create = async (cardData, subscriptionId) => {
 
 module.exports.removeCard = async (idCard) => {
     try {
-        const deletedCard = await Card.findByIdAndDelete(idCard);
-        console.log('Card deleted successfully:', deletedCard);
+        await Card.findByIdAndDelete(idCard);
     } catch (error) {
         console.error('Error deleting card:', error);
     }

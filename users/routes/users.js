@@ -162,11 +162,6 @@ router.post("/", function (req, res, next) {
     user.password = req.body.password;
   }
 
-  console.log("---- USERS-MS: REGISTER REQUEST ----");
-  console.log("BODY:", req.body);
-  console.log("USER OBJECT BEFORE SAVE:", user);
-  console.log("User object to persist:", user);
-
   User.create(user)
     .then((createdUser) => {
       const userResponse = removeSensitiveInfo(createdUser);
@@ -178,11 +173,8 @@ router.post("/", function (req, res, next) {
       });
     })
     .catch((err) => {
-      console.error("USERS-MS ERROR CREATING USER:");
-      console.error(err);              // stack completo
-      console.error(err.message);
-      console.error(err?.errors);      // mongoose validation errors
-      console.error(err?.response?.data);
+      // Only what failed: the error itself may bring the values of the account
+      console.error("Error creating a user:", err.name, err.code ?? "", Object.keys(err.errors ?? {}).join(", "));
 
       res.status(702).jsonp("Error creating a new user.");
     });

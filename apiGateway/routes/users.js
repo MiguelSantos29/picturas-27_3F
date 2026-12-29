@@ -71,12 +71,8 @@ router.post("/", function (req, res, next) {
     .post(usersURL, req.body, { httpsAgent })
     .then((resp) => res.status(201).jsonp(resp.data))
     .catch((err) => {
-      console.error("GATEWAY REGISTER ERROR FULL OBJECT:");
-      console.error(err);                // <-- log total
-      console.error("GATEWAY REGISTER ERROR RESPONSE:");
-      console.error(err.response?.data); // <-- resposta do users-ms
-      console.error("GATEWAY REGISTER ERROR STATUS:");
-      console.error(err.response?.status);
+      // Not the error itself: it brings the request, with the password
+      console.error("Gateway register error:", err.response?.status ?? err.code, err.response?.data ?? err.message);
 
       if (err.response) {
         // devolve o status e body reais do microserviço de users

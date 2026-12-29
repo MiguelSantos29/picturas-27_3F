@@ -16,7 +16,7 @@ axios.defaults.adapter = async (config) => {
   forwarded.push({ method: config.method, url: config.url, share: config.params?.share, caller: config.headers['X-Caller-Id'] });
   sentBody = config.data;
   const response = { ...upstream, headers: {}, config };
-  if (upstream.status >= 400) throw Object.assign(new Error('upstream'), { response });
+  if (upstream.status >= 400) throw Object.assign(new Error('upstream'), { response, config });
   return response;
 };
 

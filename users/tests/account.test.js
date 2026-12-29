@@ -9,6 +9,10 @@ const controller = require.resolve('../controllers/user');
 const deleted = [];
 require.cache[controller] = { id: controller, filename: controller, loaded: true, exports: {
   delete: async (id) => deleted.push(id),
+  create: async (user) => {
+    if (user.name === 'refused') throw Object.assign(new Error(`cannot save ${JSON.stringify(user)}`), { errors: { type: user } });
+    return { _id: 'user-2', operations: [], ...user };
+  },
 } };
 
 test('TST-AUDIO-28: deleting an account asks the projects service to delete its projects', async (t) => {
@@ -48,4 +52,26 @@ test('TST-AUDIO-26: an address with something else than an identifier gets 400',
     assert.equal(response.status, 400, user);
   }
   assert.deepEqual([requests, deleted], [[], []]);
+});
+
+test('neither a new account nor its error write the password or the email in the log', async (t) => {
+  process.env.JWT_SECRET_KEY = 'x';
+  const server = http.createServer(express().use(express.json()).use('/', require('../routes/users')));
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const logged = [];
+  for (const method of ['log', 'error', 'warn', 'info']) t.mock.method(console, method, (...parts) => logged.push(require('node:util').inspect(parts, { depth: 9 })));
+
+  for (const [name, status] of [['accepted', 201], ['refused', 702]]) {
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name, email: 'ana@example.com', password: 'my-password', type: 'free' }),
+    });
+    assert.equal(response.status, status);
+  }
+  const { validate_jwt, get_jwt } = require('../auth/auth');
+  const user = { _id: 'user-2', email: 'ana@example.com' };
+  assert.equal(validate_jwt(user, get_jwt(user)), true);
+  assert.doesNotMatch(logged.join('\n'), /my-password|ana@example/);
+  assert.match(logged.join('\n'), /Error creating a user/);
 });

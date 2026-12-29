@@ -11,7 +11,6 @@ const validator = require('validator');
 
 function validateCreditCard(cardNumber, expireMonth, expireYear, cvc) {
 	const expiryDate = `${expireMonth}/${expireYear}`;
-	console.log(expiryDate);
     // Validate card number
     const clean = String(cardNumber).replace(/\D/g, "");
         if (!/^\d{16}$/.test(clean)) {
