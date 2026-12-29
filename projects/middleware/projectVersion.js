@@ -15,4 +15,12 @@ async function requireProjectVersion(req, res, next) {
   next();
 }
 
-module.exports = { requireProjectVersion };
+// For the tools: with an old version, the rules would be checked against tools that whoever asked
+// has not seen, and the answer would be about them. Saving compares the version again.
+function refuseOldVersion(req, res, next) {
+  const { version } = req.projectDoc;
+  if (version === req.expectedVersion) return next();
+  return res.status(409).jsonp({ message: "Project version conflict", serverVersion: version ?? null });
+}
+
+module.exports = { requireProjectVersion, refuseOldVersion };

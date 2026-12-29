@@ -27,6 +27,25 @@ describe('failures', { skip }, () => {
     assert.equal((await w.project()).tools.length, 1);
   });
 
+  test('an old version is told before what is wrong with the tools', async () => {
+    await open({ files: ['a.mp4', 'b.mp4'], tools: [brightness, tool('merge', {})] });
+    const { version, tools } = await w.project();
+    const old = { message: 'Project version conflict', serverVersion: version };
+    const [first] = tools;
+    // Two merges, a list with the same mistake, and tools that another tab removed
+    for (const [method, url, body] of [
+      ['POST', '/tool', { procedure: 'merge', params: {} }],
+      ['POST', '/reorder', [first, tool('merge', {}), tool('merge', {})]],
+      ['PUT', `/tool/${'a'.repeat(24)}`, { params: {} }],
+      ['DELETE', `/tool/${'a'.repeat(24)}`],
+    ]) {
+      const answer = await w.request(method, url, { version: version - 1, body });
+      assert.deepEqual([answer.status, answer.body], [409, old], `${method} ${url}`);
+    }
+    const now = await w.request('POST', '/tool', { version, body: { procedure: 'merge', params: {} } });
+    assert.equal(now.body.code, 'INVALID_CHAIN');
+  });
+
   test('two ZIPs asked at the same time are both complete', async () => {
     await open({ files: ['1.png', '2.png', '3.png'], tools: [tool('convert', { image: { format: 'png' } })] });
     assert.equal((await w.process()).status, 201);

@@ -49,7 +49,7 @@ const {
   requireEditPermission
 } = require("../middleware/shareAuth");
 
-const { requireProjectVersion } = require("../middleware/projectVersion");
+const { requireProjectVersion, refuseOldVersion } = require("../middleware/projectVersion");
 
 // Video support
 const {
@@ -1250,7 +1250,7 @@ router.post(
 );
 
 // Add new tool to a project
-router.post("/:user/:project/tool", checkSharePermission, requireEditPermission, enforcePresenceLimit, requireProjectVersion, (req, res, next) => {
+router.post("/:user/:project/tool", checkSharePermission, requireEditPermission, enforcePresenceLimit, requireProjectVersion, refuseOldVersion, (req, res, next) => {
   // Reject posts to tools that don't fullfil the requirements
   if (!req.body.procedure || !req.body.params) {
     res
@@ -1330,6 +1330,7 @@ router.post(
   requireEditPermission,
   enforcePresenceLimit,
   requireProjectVersion,
+  refuseOldVersion,
   (req, res) => {
     return Project.getOne(req.params.user, req.params.project)
       .then(async (project) => {
@@ -1537,6 +1538,7 @@ router.put(
   requireEditPermission,
   enforcePresenceLimit,
   requireProjectVersion,
+  refuseOldVersion,
   (req, res) => {
     return Project.getOne(req.params.user, req.params.project)
       .then(async (project) => {
@@ -1730,6 +1732,7 @@ router.delete(
   requireEditPermission,
   enforcePresenceLimit,
   requireProjectVersion,
+  refuseOldVersion,
   async (req, res) => {
     try {
       const project = await Project.getOne(req.params.user, req.params.project);
