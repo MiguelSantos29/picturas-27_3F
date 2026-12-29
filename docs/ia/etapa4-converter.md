@@ -136,3 +136,44 @@ Não pares a meio. No fim, dá-me o resumo do que mudou, os testes que passaram,
 ### Testes existentes que mudaram
 
 O teste do M4A em `e2e/tests/audio.test.js` ficou mais exigente: o nome tem de ser `a_edited.m4a`, e não só começar por `a_edited`.
+
+## Últimas medições antes do merge
+
+### Prompt
+
+````
+Os quatro requisitos ficam aceites. Respostas às dúvidas:
+1. Aceite: os erros 5xx sem código mostram o texto em português. Regista nos contratos como mudança à base, se ainda não estiver.
+2. Fica em inglês. Regista como limitação: os avisos de carregamento da base não foram traduzidos.
+
+Último bloco antes do merge, sem mudar código de produção:
+
+A. Limitações a registar, se ainda não estiverem:
+   - O WebP não aceita imagens com mais de 16383 píxeis de lado: essa imagem falha com PROCESSING_FAILED. Vai para os casos-limite da parte de imagens nos contratos.
+   - Comportamento da base: num projeto processado várias vezes, apagar um ficheiro só apaga o resultado mais antigo desse ficheiro. Os outros ficam até se limpar o projeto.
+
+B. Medições, na mesma máquina, com os valores escritos em F3-testes.md:
+   - COM-048 com os vídeos do requisito: 4 vídeos de 60 s a 1920×1080 com brilho, Premium, 3 vezes com 1 worker e 3 com 2. Repõe 1 worker no fim.
+   - COM-050: os 5 tempos até "unhealthy".
+   - COM-027: o tempo entre a segunda falha e o aviso no browser.
+   - COM-047: o tempo entre o reinício do serviço e a execução retomada.
+   - MERGE-025: pico de memória ao juntar 100 vídeos de 2 s a 1080p, em Premium.
+
+C. Em F3-testes.md, acrescenta uma tabela com todos os alvos numéricos: requisito, valor medido, alvo MVP, valor de produção e qual dos dois foi atingido. Onde não houver medição, escreve "não medido". O cancelamento conta com o pior caso, 3,5 s, e o COM-046 fica só no MVP, com 40 min.
+
+Se uma medição falhar o MVP, regista o valor e a causa provável, mas não mudes o alvo nem o código: diz-me no fim.
+Usa contas de teste novas ou as que já existem, sem apagar nada. Commits próprios no f3/4-converter, sem push nem merge.
+Não pares a meio. No fim, dá-me o resumo, a tabela do ponto C e todas as dúvidas numa só lista numerada.
+````
+
+### O que foi feito
+
+| Pedido | Commit |
+| --- | --- |
+| A: limite do WebP nos contratos; na arquitetura, os avisos de carregamento em inglês e o resultado mais antigo | `63ca012` |
+| B: COM-048, COM-050, COM-027, COM-047 e MERGE-025 | `76cf9b5` |
+| C: tabela dos alvos numéricos, na secção 5.2 de `docs/F3-testes.md` | `aeceb60` |
+
+O texto dos erros 5xx sem código já estava nos contratos (secção 5.3) como mudança à base. Nenhuma medição falhou o MVP e o código de produção não mudou.
+
+O tempo até ao aviso do COM-027 foi medido duas vezes: na primeira, o relógio podia começar tarde. O valor que conta é o da segunda, com a hora da morte dada pelo Docker.
