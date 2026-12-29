@@ -58,6 +58,8 @@ test("TST-CONVERT-01, TST-CONVERT-04, TST-CONVERT-05: formats, modes, sizes, pre
 
   await screen.getByRole("button", { name: "Mobile" }).click();
   assert.deepEqual([await format.inputValue(), await quality.inputValue()], ["mp4", "low"]);
+  await format.selectOption("webm");
+  assert.deepEqual([await format.inputValue(), await quality.inputValue()], ["webm", "low"], "both can still be changed");
   await screen.getByRole("button", { name: "Web", exact: true }).click();
   assert.deepEqual([await format.inputValue(), await quality.inputValue()], ["mp4", "medium"]);
   await screen.getByText("a.mp4: Este vídeo já está neste formato. A conversão conta 1 operação.").waitFor();
@@ -77,6 +79,23 @@ test("TST-CONVERT-01, TST-CONVERT-04, TST-CONVERT-05: formats, modes, sizes, pre
   screen = await openConvert(page);
   await screen.getByRole("group", { name: "Imagens" }).getByLabel("Formato").selectOption({ label: "Não converter" });
   assert.ok(await screen.getByRole("button", { name: "Guardar" }).isDisabled());
+});
+
+test("TST-CONVERT-02, TST-CONVERT-05, TST-CONVERT-06: an edited video, and the size of the estimate", async (t) => {
+  const me = await h.newAccount();
+  const project = await h.newProject(me, [video("a.mp4", { size: "1280x720" })], [h.BRIGHTNESS]);
+  const page = await openPage(t, me, project, EDIT);
+  const screen = await openConvert(page);
+  await screen.getByText("a.mp4: Este vídeo já está neste formato. A conversão conta 1 operação.").waitFor();
+  assert.deepEqual(await rows(screen), [["a.mp4", "MP4 (H.264/AAC)", "recodificação"]]);
+  const params = { video: { format: "webm", quality: "medium" } };
+  await screen.getByRole("group", { name: "Vídeos" }).getByLabel("Formato").selectOption("webm");
+  await screen.getByLabel("Qualidade").selectOption("medium");
+  await screen.getByText(/A conversão conta 1 operação/).waitFor({ state: "hidden" });
+  const { data } = await h.api.post(`${project.url}/process/estimate`, { tools: [h.BRIGHTNESS, convert(params)] }, { headers: me.headers });
+  const size = String(Math.round((data.videos[0].estimatedBytes / 1024 / 1024) * 10) / 10).replace(".", ",");
+  await screen.getByRole("cell", { name: `${size} MB`, exact: true }).waitFor();
+  assert.equal(await h.remaining(me), 5);
 });
 
 test("the screen works only with the keyboard", async (t) => {

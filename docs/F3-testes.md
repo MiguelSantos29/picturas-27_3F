@@ -364,6 +364,28 @@ Repetiram-se também, com a mesma linha de tempo: trocar o áudio em quatro mome
 
 **Áudio (2026-12-29).** Mesma máquina, 1 worker, um pedido de cada vez. Remover o som de D03 (60 s, 1920×1080), 20 vezes depois de uma de aquecimento e com a quota de teste: mediana de 0,41 s e máximo de 0,50 s, do início do processamento ao resultado. O desvio de um áudio de substituição, em D09, foi de 13 ms com MP3 e com M4A, a 25 e a 30 fps. Os ficheiros produzidos foram abertos para confirmar faixas, duração, frequências, silêncio e imagem.
 
+**Converter (2026-12-29).** Mesma máquina e 1 worker de 3 GB, um pedido de cada vez. As séries usaram uma conta Premium, em vez da quota de teste; o débito mediu-se em contas Free.
+
+| Medição | Resultado | Alvo |
+| --- | --- | --- |
+| TST-CONVERT-22: D07 para MP4 alta, 20 vezes depois de uma de aquecimento | mediana 7,8 s, máximo 7,9 s | 19 em 2 min ou menos |
+| TST-CONVERT-23: D03 para WebM alta, 20 vezes depois de uma de aquecimento | mediana 30,1 s, máximo 30,3 s | 19 em 6 min ou menos |
+| TST-COM-48: 4 vídeos de 20 s a 1280×720, com brilho, 3 vezes | 1 worker: 15,7, 15,9 e 15,9 s; 2 workers: 8,9, 9,2 e 9,2 s | 70% ou menos: 58% |
+| TST-COM-46: tarefa simulada de 40 min, com o worker e o RabbitMQ da aplicação e uma fila de teste | 1 entrega | 1 entrega |
+
+| Caso em 4K a 60 fps | Tempo total | Processos | Pico com cache | Reinícios |
+| --- | --- | --- | --- | --- |
+| 10 s para MP4 média | 9,9 s | 1191 MiB | 1219 MiB | 0 |
+| 10 s para WebM alta | 27,1 s | 1375 MiB | 1465 MiB | 0 |
+| 10 s com brilho para MP4 alta | 34,1 s | 1847 MiB | 1926 MiB | 0 |
+| 10 s com brilho para WebM alta | 35,5 s | 2103 MiB | 2209 MiB | 0 |
+| Juntar 3 × 10 s e converter para MP4 alta | 24,4 s | 1714 MiB | 1866 MiB | 0 |
+| Juntar 3 × 10 s e converter para WebM alta | 82,0 s | 1920 MiB | 2165 MiB | 0 |
+
+O TST-COM-48 usou vídeos mais pequenos do que o D03 do plano. Os tamanhos estimados dos vídeos de teste, que são sintéticos, ficaram longe dos reais: com brilho em D01, MP4 média deu 4,0 MB estimados e 3,2 reais, e WebM média 2,9 e 4,6. Os fatores são ainda os propostos e só se acertam com os vídeos de telemóvel (TST-CONVERT-26).
+
+Na aplicação, e abrindo sempre os ficheiros: as 18 conversões do TST-CONVERT-25 fizeram o que a estimativa dizia; um lote com um vídeo igual, um copiado e um recodificado gastou 2 operações; cancelar a meio parou tudo em 0,4 s; com o worker morto uma vez a conversão terminou, e com duas deu PROCESSING_INTERRUPTED e devolveu tudo.
+
 | Requisito | Caso de uso | Componentes | Decisão | Teste | Resultado |
 | --- | --- | --- | --- | --- | --- |
 | REQ-F3-MERGE-001 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-01 | passou (2026-12-28) |
@@ -385,7 +407,7 @@ Repetiram-se também, com a mesma linha de tempo: trocar o áudio em quatro mome
 | REQ-F3-MERGE-017 | UC-F3-01 | Gestor de execuções | DA-03 | TST-MERGE-17 | passou (2026-12-28) |
 | REQ-F3-MERGE-018 | UC-F3-01 | Gestor de execuções | DA-03 | TST-MERGE-18 | passou (2026-12-28) |
 | REQ-F3-MERGE-019 | UC-F3-01 | Gestor de execuções | DA-03 | TST-MERGE-19 | passou (2026-12-28) |
-| REQ-F3-MERGE-020 | UC-F3-01 | Gestor de execuções, Quota | DA-03 | TST-MERGE-20 | parcial (2026-12-29): com e sem áudio no vídeo final; falta com conversão |
+| REQ-F3-MERGE-020 | UC-F3-01 | Gestor de execuções, Quota | DA-03 | TST-MERGE-20 | passou (2026-12-29): com efeitos, com áudio no vídeo final e com conversão para WebM (E19) |
 | REQ-F3-MERGE-021 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-21 | passou (2026-12-28) |
 | REQ-F3-MERGE-022 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-22 | passou (2026-12-28) |
 | REQ-F3-MERGE-023 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-23 | passou (2026-12-28) |
@@ -395,7 +417,7 @@ Repetiram-se também, com a mesma linha de tempo: trocar o áudio em quatro mome
 | REQ-F3-MERGE-027 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-27 | passou (2026-12-28): 13 ms nos 6 pontos; repetido em 2026-12-29 com a imagem ou o som atrasados 0,04, 0,2 e 0,4 s: no máximo 13 ms na aplicação, sem fotogramas perdidos no fim |
 | REQ-F3-MERGE-028 | UC-F3-01 | Interface | DA-10 | TST-MERGE-28 | parcial (2026-12-28): automático, no Chromium, com 5 vídeos; falta a passagem manual em 2 browsers |
 | REQ-F3-MERGE-029 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-29 | passou (2026-12-28) |
-| REQ-F3-MERGE-030 | UC-F3-01 | Gestor de execuções | DA-10 | TST-MERGE-30 | parcial (2026-12-29): nome certo em MP4, também com um emoji no corte dos 80 caracteres e com caracteres de controlo; falta converter para WebM |
+| REQ-F3-MERGE-030 | UC-F3-01 | Gestor de execuções | DA-10 | TST-MERGE-30 | passou (2026-12-29): em MP4 e em WebM, com "Férias" e "a/b"; também com um emoji no corte dos 80 caracteres e com caracteres de controlo |
 | REQ-F3-AUDIO-001 | UC-F3-02 | Interface | DA-05 | TST-AUDIO-01 | passou (2026-12-29) |
 | REQ-F3-AUDIO-002 | UC-F3-02 | Regras das ferramentas, Módulo áudio | DA-10 | TST-AUDIO-02 | passou (2026-12-29) |
 | REQ-F3-AUDIO-003 | UC-F3-02 | Interface | DA-10 | TST-AUDIO-03 | passou (2026-12-29) |
@@ -427,52 +449,52 @@ Repetiram-se também, com a mesma linha de tempo: trocar o áudio em quatro mome
 | REQ-F3-AUDIO-029 | UC-F3-02 | Gestor de execuções, Armazenamento | DA-09 | TST-AUDIO-29 | passou (2026-12-29): também na aplicação, trocando o áudio 0, 20, 60 e 150 ms depois de aplicar |
 | REQ-F3-AUDIO-030 | UC-F3-02 | Regras das ferramentas, Interface | DA-10 | TST-AUDIO-30 | passou (2026-12-29) |
 | REQ-F3-AUDIO-031 | UC-F3-02 | Regras das ferramentas | DA-10 | TST-AUDIO-31 | passou (2026-12-29) |
-| REQ-F3-CONVERT-001 | UC-F3-03 | Interface | DA-05 | TST-CONVERT-01 | por executar |
-| REQ-F3-CONVERT-002 | UC-F3-03 | Interface | DA-10 | TST-CONVERT-02 | por executar |
-| REQ-F3-CONVERT-003 | UC-F3-03 | Módulo conversão | DA-04 | TST-CONVERT-03 | por executar |
-| REQ-F3-CONVERT-004 | UC-F3-03 | Interface | DA-10 | TST-CONVERT-04 | por executar |
-| REQ-F3-CONVERT-005 | UC-F3-03 | Interface, Regras das ferramentas, Rotas | DA-10 | TST-CONVERT-05 | por executar |
-| REQ-F3-CONVERT-006 | UC-F3-03 | Interface, Regras das ferramentas, Rotas | DA-10 | TST-CONVERT-06 | por executar |
-| REQ-F3-CONVERT-007 | UC-F3-03 | Módulo conversão | DA-05 | TST-CONVERT-07 | por executar |
-| REQ-F3-CONVERT-008 | UC-F3-03 | Módulo conversão | DA-04 | TST-CONVERT-08 | por executar |
-| REQ-F3-CONVERT-009 | UC-F3-03 | Módulo conversão | DA-04 | TST-CONVERT-09 | por executar |
-| REQ-F3-CONVERT-010 | UC-F3-03 | Interface, Módulo conversão | DA-05 | TST-CONVERT-10 | por executar |
-| REQ-F3-CONVERT-011 | UC-F3-03 | Rotas, Interface | DA-10 | TST-CONVERT-11 | por executar |
-| REQ-F3-CONVERT-012 | UC-F3-03 | Gestor de execuções, Módulo conversão | DA-05 | TST-CONVERT-12 | por executar |
-| REQ-F3-CONVERT-013 | UC-F3-03 | Conversor de imagens, Gestor de execuções | DA-06 | TST-CONVERT-13 | por executar |
-| REQ-F3-CONVERT-014 | UC-F3-03 | Regras das ferramentas | DA-10 | TST-CONVERT-14 | por executar |
-| REQ-F3-CONVERT-015 | UC-F3-03 | Regras das ferramentas | DA-10 | TST-CONVERT-15 | por executar |
-| REQ-F3-CONVERT-016 | UC-F3-03 | Módulo conversão | DA-05 | TST-CONVERT-16 | por executar |
-| REQ-F3-CONVERT-017 | UC-F3-03 | Módulo conversão | DA-04 | TST-CONVERT-17 | por executar |
-| REQ-F3-CONVERT-018 | UC-F3-03 | Regras das ferramentas | DA-10 | TST-CONVERT-18 | por executar |
-| REQ-F3-CONVERT-019 | UC-F3-03 | Conversor de imagens | DA-06 | TST-CONVERT-19 | por executar |
-| REQ-F3-CONVERT-020 | UC-F3-03 | Conversor de imagens | DA-06 | TST-CONVERT-20 | por executar |
-| REQ-F3-CONVERT-021 | UC-F3-03 | Regras das ferramentas, Conversor de imagens | DA-06 | TST-CONVERT-21 | por executar |
-| REQ-F3-CONVERT-022 | UC-F3-03 | Módulo conversão | DA-04 | TST-CONVERT-22 | por executar |
-| REQ-F3-CONVERT-023 | UC-F3-03 | Módulo conversão | DA-04 | TST-CONVERT-23 | por executar |
-| REQ-F3-CONVERT-024 | UC-F3-03 | Interface, Módulo conversão | DA-05 | TST-CONVERT-24 | por executar |
-| REQ-F3-CONVERT-025 | UC-F3-03 | Módulo conversão | DA-04 | TST-CONVERT-25 | por executar |
-| REQ-F3-CONVERT-026 | UC-F3-03 | Interface, Regras das ferramentas | DA-10 | TST-CONVERT-26 | por executar |
-| REQ-F3-CONVERT-027 | UC-F3-03 | Módulo conversão, Worker | DA-04 | TST-CONVERT-27 | por executar |
+| REQ-F3-CONVERT-001 | UC-F3-03 | Interface | DA-05 | TST-CONVERT-01 | passou (2026-12-29) |
+| REQ-F3-CONVERT-002 | UC-F3-03 | Interface | DA-10 | TST-CONVERT-02 | passou (2026-12-29) |
+| REQ-F3-CONVERT-003 | UC-F3-03 | Módulo conversão | DA-04 | TST-CONVERT-03 | passou (2026-12-29): D02 com brilho: 20,3, 12,9 e 6,9 MB |
+| REQ-F3-CONVERT-004 | UC-F3-03 | Interface | DA-10 | TST-CONVERT-04 | passou (2026-12-29) |
+| REQ-F3-CONVERT-005 | UC-F3-03 | Interface, Regras das ferramentas, Rotas | DA-10 | TST-CONVERT-05 | passou (2026-12-29) |
+| REQ-F3-CONVERT-006 | UC-F3-03 | Interface, Regras das ferramentas, Rotas | DA-10 | TST-CONVERT-06 | passou (2026-12-29) |
+| REQ-F3-CONVERT-007 | UC-F3-03 | Módulo conversão | DA-05 | TST-CONVERT-07 | passou (2026-12-29) |
+| REQ-F3-CONVERT-008 | UC-F3-03 | Módulo conversão | DA-04 | TST-CONVERT-08 | passou (2026-12-29) |
+| REQ-F3-CONVERT-009 | UC-F3-03 | Módulo conversão | DA-04 | TST-CONVERT-09 | passou (2026-12-29): os dados da imagem e do som são iguais bit a bit |
+| REQ-F3-CONVERT-010 | UC-F3-03 | Interface, Módulo conversão | DA-05 | TST-CONVERT-10 | parcial (2026-12-29): automático, no Chromium, até ao fim; falta no Firefox |
+| REQ-F3-CONVERT-011 | UC-F3-03 | Rotas, Interface | DA-10 | TST-CONVERT-11 | passou (2026-12-29): no botão de cada ficheiro, no ZIP e num projeto partilhado |
+| REQ-F3-CONVERT-012 | UC-F3-03 | Gestor de execuções, Módulo conversão | DA-05 | TST-CONVERT-12 | passou (2026-12-29) |
+| REQ-F3-CONVERT-013 | UC-F3-03 | Conversor de imagens, Gestor de execuções | DA-06 | TST-CONVERT-13 | passou (2026-12-29) |
+| REQ-F3-CONVERT-014 | UC-F3-03 | Regras das ferramentas | DA-10 | TST-CONVERT-14 | passou (2026-12-29) |
+| REQ-F3-CONVERT-015 | UC-F3-03 | Regras das ferramentas | DA-10 | TST-CONVERT-15 | passou (2026-12-29) |
+| REQ-F3-CONVERT-016 | UC-F3-03 | Módulo conversão | DA-05 | TST-CONVERT-16 | passou (2026-12-29) |
+| REQ-F3-CONVERT-017 | UC-F3-03 | Módulo conversão | DA-04 | TST-CONVERT-17 | passou (2026-12-29) |
+| REQ-F3-CONVERT-018 | UC-F3-03 | Regras das ferramentas | DA-10 | TST-CONVERT-18 | passou (2026-12-29) |
+| REQ-F3-CONVERT-019 | UC-F3-03 | Conversor de imagens | DA-06 | TST-CONVERT-19 | passou (2026-12-29) |
+| REQ-F3-CONVERT-020 | UC-F3-03 | Conversor de imagens | DA-06 | TST-CONVERT-20 | passou (2026-12-29) |
+| REQ-F3-CONVERT-021 | UC-F3-03 | Regras das ferramentas, Conversor de imagens | DA-06 | TST-CONVERT-21 | passou (2026-12-29) |
+| REQ-F3-CONVERT-022 | UC-F3-03 | Módulo conversão | DA-04 | TST-CONVERT-22 | passou (2026-12-29): 20 em 20, no máximo 7,9 s |
+| REQ-F3-CONVERT-023 | UC-F3-03 | Módulo conversão | DA-04 | TST-CONVERT-23 | passou (2026-12-29): 20 em 20, no máximo 30,3 s |
+| REQ-F3-CONVERT-024 | UC-F3-03 | Interface, Módulo conversão | DA-05 | TST-CONVERT-24 | parcial (2026-12-29): automático, no Chromium 159, os três formatos até ao fim e com som; falta a passagem manual no Chrome e no Firefox |
+| REQ-F3-CONVERT-025 | UC-F3-03 | Módulo conversão | DA-04 | TST-CONVERT-25 | passou (2026-12-29): 18 conversões, 0 erros |
+| REQ-F3-CONVERT-026 | UC-F3-03 | Interface, Regras das ferramentas | DA-10 | TST-CONVERT-26 | por executar: faltam os vídeos de telemóvel (D23) |
+| REQ-F3-CONVERT-027 | UC-F3-03 | Módulo conversão, Worker | DA-04 | TST-CONVERT-27 | passou (2026-12-29): com D01, ficheiros do mesmo tamanho e com a mesma imagem |
 | REQ-F3-COM-001 | Comum | Rotas | DA-10 | TST-COM-01 | passou (2026-12-29): com juntar e com remover áudio |
 | REQ-F3-COM-002 | Comum | Rotas | DA-10 | TST-COM-02 | passou (2026-12-28) |
-| REQ-F3-COM-003 | Comum | Regras das ferramentas | DA-03 | TST-COM-03 | parcial (2026-12-29): efeitos, juntar e áudio; falta converter |
+| REQ-F3-COM-003 | Comum | Regras das ferramentas | DA-03 | TST-COM-03 | passou (2026-12-29) |
 | REQ-F3-COM-004 | Comum | Regras das ferramentas | DA-10 | TST-COM-04 | passou (2026-12-29) |
 | REQ-F3-COM-005 | Comum | Regras das ferramentas, Quota | DA-02 | TST-COM-05 | passou (2026-12-29): também na aplicação, 5 operações |
 | REQ-F3-COM-006 | Comum | Interface, Regras das ferramentas, Rotas | DA-02 | TST-COM-06 | passou (2026-12-28) |
 | REQ-F3-COM-007 | Comum | Quota, Gestor de execuções | DA-02 | TST-COM-07 | passou (2026-12-28) |
 | REQ-F3-COM-008 | Comum | Gestor de execuções, Quota | DA-02 | TST-COM-08 | passou (2026-12-28) |
 | REQ-F3-COM-009 | Comum | Gestor de execuções, Quota | DA-02 | TST-COM-09 | passou (2026-12-28) |
-| REQ-F3-COM-010 | Comum | Gestor de execuções, Quota | DA-02 | TST-COM-10 | parcial (2026-12-28): com brilho; falta converter para WebM |
+| REQ-F3-COM-010 | Comum | Gestor de execuções, Quota | DA-02 | TST-COM-10 | passou (2026-12-29): converter para WebM, com o `users` em baixo e o `projects` reiniciado |
 | REQ-F3-COM-011 | Comum | Gestor de execuções, Configuração | DA-02 | TST-COM-11 | passou (2026-12-29): com a cópia do áudio a falhar |
 | REQ-F3-COM-012 | Comum | Worker, Gestor de execuções | DA-07 | TST-COM-12 | passou (2026-12-28) |
 | REQ-F3-COM-013 | Comum | Gestor de execuções | DA-02 | TST-COM-13 | passou (2026-12-28) |
-| REQ-F3-COM-014 | Comum | Gestor de execuções | DA-02 | TST-COM-14 | parcial (2026-12-28): com efeitos e juntar; falta converter |
+| REQ-F3-COM-014 | Comum | Gestor de execuções | DA-02 | TST-COM-14 | passou (2026-12-29): também a converter |
 | REQ-F3-COM-015 | Comum | Gestor de execuções, Avisos, Rotas | DA-02 | TST-COM-15 | passou (2026-12-28) |
 | REQ-F3-COM-016 | Comum | Interface, Worker | DA-10 | TST-COM-16 | passou (2026-12-29) |
 | REQ-F3-COM-017 | Comum | Interface, Avisos | DA-02 | TST-COM-17 | passou (2026-12-28): com a junção e com o worker terminado a meio |
-| REQ-F3-COM-018 | Comum | Worker, Armazenamento | DA-01 | TST-COM-18 | parcial (2026-12-29): recorte, brilho, juntar e os três modos de áudio; falta converter |
-| REQ-F3-COM-019 | Comum | Gestor de execuções | DA-02 | TST-COM-19 | parcial (2026-12-28): nomes iguais com efeitos e com o vídeo final; falta converter |
+| REQ-F3-COM-018 | Comum | Worker, Armazenamento | DA-01 | TST-COM-18 | passou (2026-12-29): recorte, brilho, juntar, os três modos de áudio e converter |
+| REQ-F3-COM-019 | Comum | Gestor de execuções | DA-02 | TST-COM-19 | passou (2026-12-29): também `clip.mov` e `clip.webm` convertidos para MP4 |
 | REQ-F3-COM-020 | Comum | Worker, Rotas | DA-01 | TST-COM-20 | passou (2026-12-29): também com áudio |
 | REQ-F3-COM-021 | Comum | Gestor de execuções | DA-02 | TST-COM-21 | passou (2026-12-28): até ao fim da execução, e com dois separadores |
 | REQ-F3-COM-022 | Comum | Gestor de execuções | DA-02 | TST-COM-22 | passou (2026-12-28) |
@@ -484,7 +506,7 @@ Repetiram-se também, com a mesma linha de tempo: trocar o áudio em quatro mome
 | REQ-F3-COM-028 | Comum | Gestor de execuções, Avisos | DA-10 | TST-COM-28 | parcial (2026-12-28): códigos nos testes; no browser, INVALID_TRIM, LIMIT_EXCEEDED e INSUFFICIENT_INPUTS |
 | REQ-F3-COM-029 | Comum | Configuração, Regras das ferramentas | DA-10 | TST-COM-29 | passou (2026-12-28): duração e tamanho em Free, duração em Premium |
 | REQ-F3-COM-030 | Comum | Worker, Rotas | DA-01 | TST-COM-30 | passou (2026-12-28) |
-| REQ-F3-COM-031 | Comum | Conjuntos | DA-10 | TST-COM-31 | parcial (2026-12-29): juntar sem lista e áudio; falta converter |
+| REQ-F3-COM-031 | Comum | Conjuntos | DA-10 | TST-COM-31 | passou (2026-12-29) |
 | REQ-F3-COM-032 | Comum | Conjuntos | DA-10 | TST-COM-32 | passou (2026-12-29) |
 | REQ-F3-COM-033 | Comum | Interface, Conjuntos | DA-10 | TST-COM-33 | passou (2026-12-29) |
 | REQ-F3-COM-034 | UC-F3-01, UC-F3-02 | Regras das ferramentas, Rotas, Interface | DA-10 | TST-COM-34 | passou (2026-12-29) |
@@ -497,11 +519,11 @@ Repetiram-se também, com a mesma linha de tempo: trocar o áudio em quatro mome
 | REQ-F3-COM-041 | UC-F3-01 | Gestor de execuções, Rotas | DA-02 | TST-COM-41 | passou (2026-12-28) |
 | REQ-F3-COM-042 | Comum | Ferramentas de imagem | DA-08 | TST-COM-42 | passou (2026-12-28) |
 | REQ-F3-COM-043 | UC-F3-03 | Gestor de execuções | DA-02 | TST-COM-43 | passou (2026-12-28) |
-| REQ-F3-COM-044 | Comum | Regras das ferramentas | DA-10 | TST-COM-44 | parcial (2026-12-29): lista repetida, F1 e alvo do áudio; falta a qualidade |
-| REQ-F3-COM-045 | UC-F3-01, UC-F3-03 | Regras das ferramentas | DA-10 | TST-COM-45 | parcial (2026-12-28): segunda ferramenta de juntar; falta converter |
-| REQ-F3-COM-046 | Comum | Fila, Worker | DA-08 | TST-COM-46 | por executar |
+| REQ-F3-COM-044 | Comum | Regras das ferramentas | DA-10 | TST-COM-44 | passou (2026-12-29) |
+| REQ-F3-COM-045 | UC-F3-01, UC-F3-03 | Regras das ferramentas | DA-10 | TST-COM-45 | passou (2026-12-29) |
+| REQ-F3-COM-046 | Comum | Fila, Worker | DA-08 | TST-COM-46 | passou (2026-12-29): 1 entrega; prazos e CRF das legendas nos testes |
 | REQ-F3-COM-047 | Comum | Gestor de execuções | DA-02 | TST-COM-47 | parcial (2026-12-29): 3 reinícios reais a meio da junção e 3 a meio dos efeitos, 2 deles com áudio no vídeo final; falta 1 real no arranque, feito só com serviços simulados |
-| REQ-F3-COM-048 | Comum | Configuração, Worker | DA-01 | TST-COM-48 | por executar |
-| REQ-F3-COM-049 | Comum | Interface | DA-10 | TST-COM-49 | parcial (2026-12-29): os textos das etapas 1 a 3; falta a revisão manual do autor |
+| REQ-F3-COM-048 | Comum | Configuração, Worker | DA-01 | TST-COM-48 | passou (2026-12-29): 4 vídeos de 20 s a 1280×720: 58% do tempo |
+| REQ-F3-COM-049 | Comum | Interface | DA-10 | TST-COM-49 | parcial (2026-12-29): os textos das etapas 1 a 4; falta a revisão manual do autor |
 | REQ-F3-COM-050 | Comum | Worker, Configuração | DA-07 | TST-COM-50 | passou (2026-12-28) |
 | REQ-F3-COM-051 | Comum | Worker, Rotas | DA-01 | TST-COM-51 | passou (2026-12-29): com brilho e com remover áudio |

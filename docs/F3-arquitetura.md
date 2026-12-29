@@ -182,7 +182,7 @@ O slide 9, p. 6 refere também táticas de modificabilidade, segurança, testabi
 - **Alternativas.** Comprimir normalmente em cada passo: gasta menos disco, mas perde qualidade em cada um.
 - **Boas consequências.** A qualidade não depende do número de passos.
 - **Más consequências.** Muito mais espaço temporário. Por isso os ficheiros produzidos são estimados pela duração, resolução e fps, e não pelo tamanho dos originais, que só conta para as suas cópias (L15).
-- **Limite.** As cadeias sem ferramentas F3 ficam como estão, mesmo as que têm legendas e recomprimem mais do que uma vez (REQ-F3-COM-030). Em cadeias com ferramentas F3, as legendas são gravadas como os outros intermédios, com CRF 12, e o seu prazo passa de 30 min para o da tarefa (L14).
+- **Limite.** As cadeias sem ferramentas F3 ficam como estão, mesmo as que têm legendas e recomprimem mais do que uma vez (REQ-F3-COM-030). Em cadeias com ferramentas F3, as legendas são gravadas como os outros intermédios, com CRF 12, e o seu prazo passa de 30 min para o da tarefa (L14). Se forem o último passo antes de converter, são logo gravadas no formato e no nível escolhidos, que é a única compressão.
 - **Riscos.** R4, R6, R8 e R10.
 - **Requisitos.** REQ-F3-MERGE-026, REQ-F3-AUDIO-005 a REQ-F3-AUDIO-007, REQ-F3-AUDIO-024, REQ-F3-CONVERT-003, REQ-F3-CONVERT-008, REQ-F3-CONVERT-009, REQ-F3-CONVERT-017, REQ-F3-CONVERT-022, REQ-F3-CONVERT-023, REQ-F3-CONVERT-025, REQ-F3-CONVERT-027.
 
