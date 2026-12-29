@@ -357,7 +357,7 @@ router.get(
 
 /**
  * Get the project's last run
- * @returns { runId, status, stage, percent, refunded, failed }, with runId null if there is none
+ * @returns { runId, status, stage, percent, refunded, failed, startedByMe }, with runId null if there is none
  */
 router.get("/:user/:project/process/run", auth.checkProjectAccess, (req, res) => {
   const ownerId = req.query.owner || req.params.user;
@@ -379,7 +379,8 @@ router.get("/:user/:project/process/run", auth.checkProjectAccess, (req, res) =>
 /**
  * What a run would cost and do, without charging or saving anything
  * @body { "tools": [{ "procedure": String, "params": Object }] }, optional
- * @returns { operations, limits, totalDuration, totalBytes, adjustments }
+ * @returns { operations, limits, videos, totalDuration, totalBytes, adjustments }, without the
+ *   ones that do not apply
  */
 router.post("/:user/:project/process/estimate", auth.checkProjectAccess, (req, res) => {
   const ownerId = req.query.owner || req.params.user;

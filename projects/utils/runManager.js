@@ -412,7 +412,7 @@ function createRunManager({
   }) {
     const tools = sorted(project.tools);
     const described = describeFiles(project, tools, aiOpsPerImage, final);
-    if (!final && !described.some((file) => file.state === "missing")) return fail(400, "The project has no files to process");
+    if (!final && !described.some((file) => file.state === "missing")) return fail(400, "O projeto não tem ficheiros para processar.");
 
     // Known to be late: registering it, even for an instant, would refuse a valid request
     if (project.version !== expectedVersion) return versionConflict(project);

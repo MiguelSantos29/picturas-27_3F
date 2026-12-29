@@ -9,7 +9,7 @@ const { skip, connect, disconnect, createWorld, failing, tool } = require('./hel
 
 const brightness = tool('brightness', { brightness: 1.2 });
 const contrast = tool('contrast', { contrastFactor: 1.2 });
-const border = tool('border', { bordersWidth: 5 });
+const border = tool('border', { borderWidth: 5 });
 const ai = tool('bg_remove_ai');
 
 describe('runs', { skip }, () => {
