@@ -355,8 +355,12 @@ A fala foi reconhecida e as legendas veem-se nos resultados. O pico com cache da
 | --- | --- | --- | --- | --- |
 | 3 × 3840×2160 a 30 fps, brilho e juntar | 61,9 s (13,2 s) | 1879 / 1734 MiB | 1992 MiB | 0 |
 | 3 × 3840×2160 a 30 fps, brilho, legendas e juntar | 86,5 s (12,8 s) | 1994 / 1823 MiB | 2705 MiB | 0 |
+| 3 × 3840×2160 a 60 fps, brilho e juntar | 129,3 s (27,7 s) | 1911 / 1780 MiB | 2101 MiB | 0 |
+| 1920×1080 primeiro, 2 × 3840×2160, brilho e juntar | 46,7 s (7,7 s) | 1880 / 605 MiB | 2006 MiB | 0 |
+| 30 × 2 s, 1920×1080 a 30 fps, só juntar | 12,2 s (11,7 s) | só junção: 590 MiB | 653 MiB | 0 |
+| 600 s: D24 ×2, recortados para 300 s, e juntar | 223,8 s (67,0 s) | 667 / 599 MiB | 2297 MiB | 0 |
 
-Os casos de 60 fps, de 1080p, dos 30 vídeos e de 600 s não se repetiram. Na aplicação, três vídeos de 10 s, com a imagem atrasada 0,4 s, o som atrasado 0,4 s e a imagem atrasada 0,2 s, deram 260, 250 e 255 fotogramas, com o último fotograma presente. Na junção foram 765, e o desvio máximo foi de 13 ms. O contentor tem o ffmpeg 7.1.6.
+Repetiram-se também, com a mesma linha de tempo: trocar o áudio em quatro momentos do arranque (RUN_CANCELLED, nada debitado e o áudio antigo apagado), cancelar a meio (0 processos em 96 ms), matar o worker uma vez (termina) e duas vezes (PROCESSING_INTERRUPTED, tudo devolvido), os ficheiros de áudio falsos (415) e a conta de outra pessoa (401, 404 e 400). Tudo como antes. Na aplicação, três vídeos de 10 s, com a imagem atrasada 0,4 s, o som atrasado 0,4 s e a imagem atrasada 0,2 s, deram 260, 250 e 255 fotogramas, com o último fotograma presente. Na junção foram 765, e o desvio máximo foi de 13 ms. O contentor tem o ffmpeg 7.1.6.
 
 **Áudio (2026-12-29).** Mesma máquina, 1 worker, um pedido de cada vez. Remover o som de D03 (60 s, 1920×1080), 20 vezes depois de uma de aquecimento e com a quota de teste: mediana de 0,41 s e máximo de 0,50 s, do início do processamento ao resultado. O desvio de um áudio de substituição, em D09, foi de 13 ms com MP3 e com M4A, a 25 e a 30 fps. Os ficheiros produzidos foram abertos para confirmar faixas, duração, frequências, silêncio e imagem.
 
