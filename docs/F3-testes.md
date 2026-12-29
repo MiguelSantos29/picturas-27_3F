@@ -281,11 +281,11 @@ Antes de cada medição regista-se a máquina: modelo, processador, memória, si
 | TST-COM-24 | Tempo do pedido à resposta, no browser | 20 pedidos, cada um depois de a execução anterior terminar | 19 em ≤ 2 s |
 | TST-COM-25 | Hora de chegada de cada atualização ao browser | 1 com 60 s (D03); 1 com 600 s em Premium (D24) | Maior intervalo ≤ 5 s |
 | TST-COM-26 | Do pedido até não haver processo ffmpeg nem temporários | 10 cancelamentos, mais 1 a gravar legendas e 1 com uma tarefa na fila | Todos em ≤ 5 s |
-| TST-COM-27 | Enviar SIGKILL ao processo do worker, a cerca de 50%. O contentor termina e o Docker volta a arrancá-lo (com `init: true`). Parar o contentor com `docker kill` não serve, porque o Docker não o deve reiniciar | 2 interrupções, 3 vezes | Máximo de 2 tentativas e quota devolvida |
+| TST-COM-27 | Enviar SIGKILL ao processo do worker, a cerca de 50%. O contentor termina e o Docker volta a arrancá-lo (com `init: true`). Parar o contentor com `docker kill` não serve, porque o Docker não o deve reiniciar. O tempo até ao aviso conta da hora da segunda morte, dada pelo Docker, até o aviso se ver na página | 2 interrupções, 3 vezes | Máximo de 2 tentativas e quota devolvida |
 | TST-COM-28 | Procurar caminhos, comandos e nomes de serviços nas mensagens | 5 falhas | 0 ocorrências |
 | TST-COM-29 | Mudar a variável, reiniciar e repetir | 2 perfis, 3 limites | O novo valor aplica-se sem mudar o código |
 | TST-COM-46 | Contar as entregas da tarefa no RabbitMQ | 1 | 1 entrega |
-| TST-COM-47 | Reiniciar `projects`; contar resultados e execuções abertas; comparar a quota antes e depois de cada execução | 5 reinícios: 1 no arranque, 2 a meio dos efeitos, 2 a meio da junção | Arranque: Falhada, 0 resultados, diferença de 0 e novo pedido aceite. Efeitos: 3 resultados e diferença de 3. Junção: 1 vídeo final e diferença de 4. Em todos: 0 execuções abertas |
+| TST-COM-47 | Reiniciar `projects`; contar resultados e execuções abertas; comparar a quota antes e depois de cada execução. O tempo até retomar conta do arranque do serviço até a execução gravar a primeira novidade | 5 reinícios: 1 no arranque, 2 a meio dos efeitos, 2 a meio da junção | Arranque: Falhada, 0 resultados, diferença de 0 e novo pedido aceite. Efeitos: 3 resultados e diferença de 3. Junção: 1 vídeo final e diferença de 4. Em todos: 0 execuções abertas |
 | TST-COM-48 | Tempo total com 1 e com 2 workers | 3 de cada | Mediana com 2 ≤ 70% da mediana com 1 |
 | TST-COM-49 | Revisão manual dos ecrãs e do ficheiro de textos | 1 | 0 textos novos em inglês |
 | TST-COM-50 | Enviar SIGSTOP ao processo do worker e medir o tempo até o Docker mudar o estado do contentor (com `init: true`) | 5 | Todos em ≤ 60 s |
@@ -370,7 +370,7 @@ Repetiram-se também, com a mesma linha de tempo: trocar o áudio em quatro mome
 | --- | --- | --- |
 | TST-CONVERT-22: D07 para MP4 alta, 20 vezes depois de uma de aquecimento | mediana 7,8 s, máximo 7,9 s | 19 em 2 min ou menos |
 | TST-CONVERT-23: D03 para WebM alta, 20 vezes depois de uma de aquecimento | mediana 30,1 s, máximo 30,3 s | 19 em 6 min ou menos |
-| TST-COM-48: 4 vídeos de 20 s a 1280×720, com brilho, 3 vezes | 1 worker: 15,7, 15,9 e 15,9 s; 2 workers: 8,9, 9,2 e 9,2 s | 70% ou menos: 58% |
+| TST-COM-48, primeiro com vídeos pequenos: 4 de 20 s a 1280×720, com brilho, 3 vezes | 1 worker: 15,7, 15,9 e 15,9 s; 2 workers: 8,9, 9,2 e 9,2 s | 70% ou menos: 58% |
 | TST-COM-46: tarefa simulada de 40 min, com o worker e o RabbitMQ da aplicação e uma fila de teste | 1 entrega | 1 entrega |
 
 | Caso em 4K a 60 fps | Tempo total | Processos | Pico com cache | Reinícios |
@@ -382,7 +382,7 @@ Repetiram-se também, com a mesma linha de tempo: trocar o áudio em quatro mome
 | Juntar 3 × 10 s e converter para MP4 alta | 24,4 s | 1714 MiB | 1866 MiB | 0 |
 | Juntar 3 × 10 s e converter para WebM alta | 82,0 s | 1920 MiB | 2165 MiB | 0 |
 
-O TST-COM-48 usou vídeos mais pequenos do que o D03 do plano. Os tamanhos estimados dos vídeos de teste, que são sintéticos, ficaram longe dos reais: com brilho em D01, MP4 média deu 4,0 MB estimados e 3,2 reais, e WebM média 2,9 e 4,6. Os fatores são ainda os propostos e só se acertam com os vídeos de telemóvel (TST-CONVERT-26).
+O TST-COM-48 foi depois repetido com os vídeos do plano (D03 ×4), no fim desta secção de medições. Os tamanhos estimados dos vídeos de teste, que são sintéticos, ficaram longe dos reais: com brilho em D01, MP4 média deu 4,0 MB estimados e 3,2 reais, e WebM média 2,9 e 4,6. Os fatores são ainda os propostos e só se acertam com os vídeos de telemóvel (TST-CONVERT-26).
 
 Na aplicação, e abrindo sempre os ficheiros: as 18 conversões do TST-CONVERT-25 fizeram o que a estimativa dizia; um lote com um vídeo igual, um copiado e um recodificado gastou 2 operações; cancelar a meio parou tudo em 0,4 s; com o worker morto uma vez a conversão terminou, e com duas deu PROCESSING_INTERRUPTED e devolveu tudo.
 
@@ -415,6 +415,22 @@ TST-COM-47: 3 vídeos de 20 s com brilho, em Free, e 0 execuções abertas no fi
 
 Para apanhar o arranque e o guardar, que são rápidos, pausou-se o `users` ou o armazenamento até ao reinício. Entre o envio de duas mensagens para a fila, ou entre o último efeito e o envio da junção, passam milissegundos: acertar aí num reinício real obrigava a pôr uma espera no código só para o teste. Esses momentos ficam provados só com serviços simulados (`runs.test.js` e `merge-runs.test.js`).
 
+**Últimas medições (2026-12-29).** A mesma máquina (12 CPU no Docker), uma medição de cada vez e contas novas. Exceto onde se diz, com 1 worker.
+
+| Medição | Resultado | Alvo MVP | Produção |
+| --- | --- | --- | --- |
+| TST-COM-48: D03 ×4 (60 s, 1920×1080 a 30 fps) com brilho, em Premium | 1 worker: 106,8, 106,9 e 109,7 s; 2 workers: 55,4, 57,7 e 58,1 s. Medianas: 54% | 70% ou menos | 60% ou menos |
+| TST-COM-50: SIGSTOP ao worker em espera, 5 vezes | "unhealthy" em 32,1, 34,4, 39,2, 40,1 e 47,0 s | 60 s ou menos | 30 s ou menos, com reinício automático |
+| TST-COM-27: D03 com brilho, em Free, worker morto 2 vezes, 3 repetições | aviso no browser 0,2, 0,7 e 0,7 s depois da segunda falha | sem tempo | 10 s ou menos |
+| TST-COM-47: reiniciar `projects`, 2 vezes nos efeitos e 2 na junção | retomada em 4,2 e 4,4 s nos efeitos, e em 5,9 e 5,9 s na junção | sem tempo | 30 s ou menos |
+| TST-MERGE-25: juntar 100 vídeos de 2 s, 1920×1080 a 30 fps, em Premium, 3 vezes | pico dos processos de 538, 537 e 514 MiB; com cache, 695, 700 e 701 MiB; 38 a 42 s | 30 vídeos com 2 GB ou menos | 100 vídeos com 2 GB ou menos |
+
+- **TST-COM-48:** os 4 vídeos dividiram-se 2 a 2 pelos workers. No fim voltou a ficar 1 worker.
+- **TST-COM-50:** o sinal de vida só é velho ao fim de 30 s, e o Docker só muda o estado depois de duas verificações falhadas, feitas a cada 10 s. Por isso não chega aos 30 s da produção. O Docker também não reinicia sozinho um contentor "unhealthy".
+- **TST-COM-27:** nas 3 repetições a execução ficou Falhada com PROCESSING_INTERRUPTED, com 0 resultados e a operação devolvida. O aviso é rápido porque o contentor volta a arrancar em cerca de 0,1 s.
+- **TST-COM-47:** 3 resultados e 3 operações nos efeitos; 1 vídeo final e 4 operações na junção.
+- **TST-MERGE-25:** o vídeo final ficou com 200,0 s, e o worker não reiniciou nem ficou sem memória. A memória não cresceu com o número de vídeos: com 30 vídeos, os processos chegaram a 590 MiB.
+
 | Requisito | Caso de uso | Componentes | Decisão | Teste | Resultado |
 | --- | --- | --- | --- | --- | --- |
 | REQ-F3-MERGE-001 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-01 | passou (2026-12-28) |
@@ -441,7 +457,7 @@ Para apanhar o arranque e o guardar, que são rápidos, pausou-se o `users` ou o
 | REQ-F3-MERGE-022 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-22 | passou (2026-12-28) |
 | REQ-F3-MERGE-023 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-23 | passou (2026-12-28) |
 | REQ-F3-MERGE-024 | UC-F3-01 | Módulo juntar, Worker | DA-03 | TST-MERGE-24 | passou (2026-12-28): 20 em 20; mediana de 37 s, máximo de 38,3 s |
-| REQ-F3-MERGE-025 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-25 | passou (2026-12-28): 60,0 s; pico de 839 MiB, e de 575 MiB depois da correção do 4K |
+| REQ-F3-MERGE-025 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-25 | passou (2026-12-29): 30 vídeos, 60,0 s e pico de 653 MiB com cache; 100 vídeos, 200,0 s e pico de 701 MiB |
 | REQ-F3-MERGE-026 | UC-F3-01 | Regras das ferramentas, Configuração | DA-04 | TST-MERGE-26 | passou (2026-12-28): 206 e 207 MiB com o espaço livre simulado; com 600 s, pico de 2,51 GB para 8,08 GB estimados, e de 2,46 GB depois da correção do 4K |
 | REQ-F3-MERGE-027 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-27 | passou (2026-12-28): 13 ms nos 6 pontos; repetido em 2026-12-29 com a imagem ou o som atrasados 0,04, 0,2 e 0,4 s: no máximo 13 ms na aplicação, sem fotogramas perdidos no fim |
 | REQ-F3-MERGE-028 | UC-F3-01 | Interface | DA-10 | TST-MERGE-28 | parcial (2026-12-28): automático, no Chromium, com 5 vídeos; falta a passagem manual em 2 browsers |
@@ -531,7 +547,7 @@ Para apanhar o arranque e o guardar, que são rápidos, pausou-se o `users` ou o
 | REQ-F3-COM-024 | Comum | Rotas, Gestor de execuções | DA-02 | TST-COM-24 | passou (2026-12-28): 20 em 20; no máximo 0,18 s |
 | REQ-F3-COM-025 | Comum | Worker, Avisos | DA-08 | TST-COM-25 | passou (2026-12-29): 60 s, no máximo 1,3 s; 600 s em Premium, no máximo 3,0 s entre atualizações e 4,5 s entre valores no ecrã |
 | REQ-F3-COM-026 | Comum | Worker, Gestor de execuções | DA-07 | TST-COM-26 | passou (2026-12-29): 10 cancelamentos em 0,5 s ou menos, 1 na fila, 3 a gravar legendas em 0,4 s ou menos e 4 a reconhecer a fala em 3,5 s ou menos |
-| REQ-F3-COM-027 | Comum | Worker, Gestor de execuções | DA-07 | TST-COM-27 | passou (2026-12-28) |
+| REQ-F3-COM-027 | Comum | Worker, Gestor de execuções | DA-07 | TST-COM-27 | passou (2026-12-29): 3 vezes, com aviso no browser no máximo 0,7 s depois da segunda falha |
 | REQ-F3-COM-028 | Comum | Gestor de execuções, Avisos | DA-10 | TST-COM-28 | passou (2026-12-29): os 26 códigos vistos no browser, sem dados internos. Provocados: QUOTA_EXCEEDED, INVALID_CHAIN, INSUFFICIENT_INPUTS, LIMIT_EXCEEDED, UNSUPPORTED_AUDIO, PRESET_TOO_SMALL, PRESET_LIMIT, PROCESSING_FAILED, NO_AUDIO_STREAM, INVALID_TRIM e INVALID_SPEED. Simulados (só a resposta do servidor): PERMISSION_DENIED, PROFILE_NOT_ALLOWED, INVALID_PARAMETERS, UNSUPPORTED_TARGET_FORMAT, PROJECT_BUSY, RUN_FINISHED, RUN_CANCELLED, SOURCE_UNAVAILABLE, PROCESSING_TIMEOUT, PROCESSING_INTERRUPTED, INSUFFICIENT_STORAGE, OUTPUT_CHECK_FAILED, INVALID_VIDEO, INVALID_EXTRACTION e UNSUPPORTED_EFFECT |
 | REQ-F3-COM-029 | Comum | Configuração, Regras das ferramentas | DA-10 | TST-COM-29 | passou (2026-12-28): duração e tamanho em Free, duração em Premium |
 | REQ-F3-COM-030 | Comum | Worker, Rotas | DA-01 | TST-COM-30 | passou (2026-12-28) |
@@ -551,8 +567,8 @@ Para apanhar o arranque e o guardar, que são rápidos, pausou-se o `users` ou o
 | REQ-F3-COM-044 | Comum | Regras das ferramentas | DA-10 | TST-COM-44 | passou (2026-12-29) |
 | REQ-F3-COM-045 | UC-F3-01, UC-F3-03 | Regras das ferramentas | DA-10 | TST-COM-45 | passou (2026-12-29) |
 | REQ-F3-COM-046 | Comum | Fila, Worker | DA-08 | TST-COM-46 | passou (2026-12-29): 1 entrega; prazos e CRF das legendas nos testes |
-| REQ-F3-COM-047 | Comum | Gestor de execuções | DA-02 | TST-COM-47 | passou (2026-12-29): 8 reinícios reais, 2 no arranque, 2 a meio dos efeitos, 2 a meio da junção e 2 a guardar os resultados; os instantes entre duas mensagens para a fila só com serviços simulados |
-| REQ-F3-COM-048 | Comum | Configuração, Worker | DA-01 | TST-COM-48 | passou (2026-12-29): 4 vídeos de 20 s a 1280×720: 58% do tempo |
+| REQ-F3-COM-047 | Comum | Gestor de execuções | DA-02 | TST-COM-47 | passou (2026-12-29): 8 reinícios reais, 2 no arranque, 2 a meio dos efeitos, 2 a meio da junção e 2 a guardar os resultados; os instantes entre duas mensagens para a fila só com serviços simulados; retomada no máximo 5,9 s depois do arranque do serviço |
+| REQ-F3-COM-048 | Comum | Configuração, Worker | DA-01 | TST-COM-48 | passou (2026-12-29): D03 ×4, 54% do tempo com 2 workers |
 | REQ-F3-COM-049 | Comum | Interface | DA-10 | TST-COM-49 | parcial (2026-12-29): os textos das etapas 1 a 4; falta a revisão manual do autor |
-| REQ-F3-COM-050 | Comum | Worker, Configuração | DA-07 | TST-COM-50 | passou (2026-12-28) |
+| REQ-F3-COM-050 | Comum | Worker, Configuração | DA-07 | TST-COM-50 | passou (2026-12-29): 5 vezes, entre 32,1 e 47,0 s |
 | REQ-F3-COM-051 | Comum | Worker, Rotas | DA-01 | TST-COM-51 | passou (2026-12-29): com brilho e com remover áudio |
