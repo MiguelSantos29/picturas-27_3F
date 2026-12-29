@@ -36,6 +36,7 @@ import SpeedTool from "./speed-tool";
 import SubtitlesTool from "./subtitles-tool";
 import ExtractFramesTool from "./extract-frames-tool";
 import MergeTool from "./merge-tool";
+import AudioTool from "./audio-tool";
 import { isVideo } from "@/lib/projects";
 
 export function Toolbar() {
@@ -66,13 +67,14 @@ export function Toolbar() {
     shareId,
   );
 
-  // The merge is of the whole project, so it does not need an open video
+  // The merge and the audio are of the whole project, so they do not need an open video
   if (hasVideos && view === "grid") {
     if (mode === "results") return null;
     return (
       <div className="flex h-full w-24 flex-col items-center gap-2 border-r bg-background p-2">
         <span className="text-sm text-gray-500">Tools</span>
         <MergeTool disabled={false} />
+        <AudioTool disabled={false} />
       </div>
     );
   }
@@ -95,6 +97,7 @@ export function Toolbar() {
         {hasVideos && <SubtitlesTool disabled={disabled} />}
         {hasVideos && <ExtractFramesTool disabled={disabled} />}
         {hasVideos && <MergeTool disabled={disabled} />}
+        {hasVideos && <AudioTool disabled={disabled} />}
         {!hasVideos && (
           <>
             <WatermarkTool disabled={disabled} />

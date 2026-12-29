@@ -1,9 +1,10 @@
 import { isVideo, type ProjectImage, type ProjectToolResponse } from "./projects";
+import { hasNoSound, isAudioTool } from "./audio";
 import type { MergeToolParams } from "./tool-types";
 
 export type Direction = "up" | "down";
 
-const VIDEO_ONLY = ["trim", "speed", "subtitles", "extract_frames"];
+const VIDEO_ONLY = ["trim", "speed", "subtitles", "extract_frames", "audio_remove", "audio_replace", "audio_extract"];
 
 // The videos of the merge: the saved list, or all of them in the order of the project
 export function mergeOrder(imgs: ProjectImage[], tools: Pick<ProjectToolResponse, "procedure" | "params">[]) {
@@ -35,8 +36,13 @@ export function runParts(imgs: ProjectImage[], tools: Pick<ProjectToolResponse, 
   const parts = imgs.filter((img) => {
     if (!isVideo(img)) return effects.some((tool) => !VIDEO_ONLY.includes(tool.procedure));
     if (!list.includes(img._id)) return true;
-    return effects.some(({ procedure, params }) => {
+    return effects.some((tool) => {
+      const { procedure, params } = tool;
       const target = (params as { imgId?: string }).imgId;
+      if (isAudioTool(tool)) {
+        const applies = tool.params.target === "each" || target === img._id;
+        return applies && !(procedure === "audio_remove" && hasNoSound(img));
+      }
       return !["trim", "speed"].includes(procedure) || !target || target === img._id;
     });
   });

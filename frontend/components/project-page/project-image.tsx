@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
-import { Download, Film, Trash } from "lucide-react";
+import { AudioLines, Download, Film, Trash } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,9 +26,9 @@ import {
 import { useConfirmChange, useProjectInfo } from "@/providers/project-provider";
 import { useSession } from "@/providers/session-provider";
 import { useToast } from "@/hooks/use-toast";
-import { isVideo, type ProjectImage } from "@/lib/projects";
+import { isAudio, isVideo, type ProjectImage } from "@/lib/projects";
 import { useSearchParams } from "next/navigation";
-import { getErrorMessage } from "@/lib/error-messages";
+import { AUDIO_TEXTS, getErrorMessage } from "@/lib/error-messages";
 
 interface ImageItemProps {
   image: ProjectImage;
@@ -38,10 +38,11 @@ interface ImageItemProps {
 
 export function ProjectImage({ image, animation = true, active = true }: ImageItemProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const audioRef = useRef<HTMLAudioElement>(null);
   useEffect(() => {
-    const video = videoRef.current;
-    if (!active) video?.pause();
-    return () => video?.pause();
+    const player = videoRef.current ?? audioRef.current;
+    if (!active) player?.pause();
+    return () => player?.pause();
   }, [active, image.url]);
   const searchParams = useSearchParams();
   const mode = searchParams.get("mode") ?? "edit";
@@ -66,13 +67,60 @@ export function ProjectImage({ image, animation = true, active = true }: ImageIt
   const downloadImage = useDownloadProjectImage(mode === "results");
   const { toast } = useToast();
 
+  function download() {
+    downloadImage.mutate(
+      {
+        imageUrl: image.url,
+        imageName: image.name,
+      },
+      {
+        onSuccess: () => {
+          toast({
+            title: isAudio(image)
+              ? `Som ${image.name} descarregado.`
+              : `${isVideo(image) ? "Video" : "Image"} ${image.name} downloaded.`,
+          });
+        },
+        onError: (error) => {
+          const { title, description } = getErrorMessage("project-download", error);
+          toast({
+            title,
+            description,
+            variant: "destructive",
+          });
+        },
+      },
+    );
+  }
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <ContextMenu>
         <ContextMenuTrigger>
           <Card className="group relative overflow-hidden size-full">
-            {/* Video (player in the carousel, still thumbnail in the grid) */}
-            {isVideo(image) ? (
+            {/* Sound extracted from a video (player in the carousel, name in the grid) */}
+            {isAudio(image) ? (
+              <div className="size-full relative flex flex-col items-center justify-center gap-4 p-4">
+                <AudioLines className="size-12 text-muted-foreground" />
+                <span className="max-w-full break-all text-sm">{image.name}</span>
+                {!animation && (
+                  <>
+                    <audio
+                      ref={audioRef}
+                      src={image.url}
+                      controls
+                      preload="metadata"
+                      aria-label={image.name}
+                      className="w-full max-w-xl"
+                    />
+                    <Button variant="outline" onClick={download} disabled={downloadImage.isPending}>
+                      <Download /> {AUDIO_TEXTS.download}
+                    </Button>
+                  </>
+                )}
+              </div>
+            ) : isVideo(image) ? (
+            /* Video (player in the carousel, still thumbnail in the grid) */
               <div className="size-full relative bg-black flex items-center justify-center">
                 <video
                   ref={videoRef}
@@ -143,27 +191,7 @@ export function ProjectImage({ image, animation = true, active = true }: ImageIt
             className="flex justify-between"
             onClick={(e) => {
               e.stopPropagation();
-              downloadImage.mutate(
-                {
-                  imageUrl: image.url,
-                  imageName: image.name,
-                },
-                {
-                  onSuccess: () => {
-                    toast({
-                      title: `${isVideo(image) ? "Video" : "Image"} ${image.name} downloaded.`,
-                    });
-                  },
-                  onError: (error) => {
-                    const { title, description } = getErrorMessage("project-download", error);
-                    toast({
-                      title,
-                      description,
-                      variant: "destructive",
-                    });
-                  },
-                },
-              );
+              download();
             }}
           >
             <span>Download</span>
@@ -189,7 +217,9 @@ export function ProjectImage({ image, animation = true, active = true }: ImageIt
                   projectVersion: projectInfo.version,
                 },
                 {
-                  onSuccess: () => {
+                  onSuccess: ({ removedTools }) => {
+                    // The notice of a tool that left says it all, and only one fits
+                    if (removedTools.length > 0) return;
                     toast({
                       title: `Image ${image.name} deleted successfully.`,
                     });

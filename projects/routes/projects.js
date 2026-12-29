@@ -67,7 +67,7 @@ const {
 } = require("../utils/video");
 const {
   RuleError, checkProfile, prepareTools, hasF3, mergeOf, videoAdded, videoRemoved, presetTools,
-  audioOf, audioField, dropWithoutTarget, droppedAudios, finalOperations, operationsOf, planMerge, adjustments, mergeDiskBytes, finalName, sizeExceeded,
+  audioOf, audioField, audioIds, dropWithoutTarget, droppedAudios, finalOperations, operationsOf, planMerge, adjustments, mergeDiskBytes, finalName, sizeExceeded,
 } = require("../utils/toolRules");
 const { AUDIO_LIMITS_MB, uploadAudio, readAudio } = require("../utils/audio");
 const audioFiles = require("../utils/audioFiles");
@@ -691,6 +691,10 @@ router.get("/:user/:project", checkSharePermission, async (req, res, next) => {
         name: project.name,
         tools: project.tools,
         imgs: [],
+        // For the name of the file in the screen
+        audios: project.audios
+          .filter(({ _id }) => audioIds(project.tools).includes(String(_id)))
+          .map(({ _id, name, duration }) => ({ _id, name, duration })),
         version: project.version,
       };
 

@@ -89,6 +89,13 @@ export interface MergeToolParams {
   order: string[];
 }
 
+// `one` needs the video, and only the replacement has a file
+export interface AudioToolParams {
+  target: "each" | "one" | "final";
+  imgId?: string;
+  audioId?: string;
+}
+
 export type ToolParams =
   | BinarizationToolParams
   | BorderToolParams
@@ -103,6 +110,7 @@ export type ToolParams =
   | ExpandAiParams
   | ExtractFramesParams
   | MergeToolParams
+  | AudioToolParams
   | object;
 
 export type ToolNames =
@@ -128,4 +136,7 @@ export type ToolNames =
   | "subtitles"
   | "extract_frames"
   | "merge"
+  | "audio_remove"
+  | "audio_replace"
+  | "audio_extract"
   | "project";

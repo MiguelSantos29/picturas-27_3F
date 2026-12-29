@@ -544,9 +544,9 @@ PROJECT_BUSY, RUN_FINISHED, RUN_CANCELLED e PRESET_LIMIT também usam o 409, mas
 
 | Pedido | O que muda |
 | --- | --- |
-| `POST /:user/:project/tool` e `PUT .../tool/:tool` | Aceitam as ferramentas F3, ordenam e validam. Os erros passam a ter código |
+| `POST /:user/:project/tool` e `PUT .../tool/:tool` | Aceitam as ferramentas F3, ordenam e validam. O ecrã de áudio guarda por `reorder`, com a lista toda, para trocar as ferramentas do mesmo alvo num só passo. Os erros passam a ter código |
 | `POST /:user/:project/dirty` | Guarda só a marca de alterações por guardar. Deixa de exigir `X-Project-Version` e de subir a versão: abrir um projeto noutro separador fazia falhar o Aplicar dos que já estavam abertos. A partilha continua a recusar um projeto com alterações por guardar |
-| `POST /:user/:project/audio` | Novo, também no `api_gateway`. Carrega o áudio de substituição e responde 201 (secção 2.3). Não leva `X-Project-Version` nem muda a versão, porque o projeto só muda quando a ferramenta é guardada. Não há pedido para o ler |
+| `POST /:user/:project/audio` | Novo, também no `api_gateway`. Carrega o áudio de substituição e responde 201 (secção 2.3). Não leva `X-Project-Version` nem muda a versão, porque o projeto só muda quando a ferramenta é guardada. Não há pedido para o ler: `GET /:user/:project` traz só o nome e a duração dos que estão em uso (`audios`), para o ecrã |
 | `POST /:user/:project/process/estimate` | Novo, também no `api_gateway`. Estimativa, sem debitar nem guardar nada (abaixo) |
 | `GET /:user/:project/process/run` | Novo, também no `api_gateway`. Devolve a última execução (abaixo). `GET .../process` já existe na base e continua a descarregar o ZIP |
 | `POST /:user/:project/video` | Passa a guardar também a rotação (`rotation`), o formato de cor (`pix_fmt`) e a marca do ficheiro (`major_brand`). Num vídeo carregado antes, leem-se quando forem precisos |
@@ -555,10 +555,10 @@ PROJECT_BUSY, RUN_FINISHED, RUN_CANCELLED e PRESET_LIMIT também usam o 409, mas
 | `POST /:user/:project/clear` | Limpar o projeto cancela a execução que ainda não está a finalizar e apaga também o áudio de substituição. Se ela estiver a finalizar, termina e publica os seus resultados (RC6) |
 | `POST /:user/:project/preview/:img` | Já existe. Num vídeo, passa a incluir o áudio desse vídeo e ignora juntar, o áudio do vídeo final e converter. Com extrair áudio, mostra o vídeo com o som original, depois do recorte e da velocidade. Não cria execução, não debita e pode ser pedida durante uma execução. O resultado chega no evento `preview-ready` e um erro no `preview-error`, com código, como na base |
 | `POST /:user/:project/reorder` | Tem dois usos, que se distinguem pelo corpo. Uma lista de ferramentas, como na base, é reordenar as do próprio projeto: o recorte e a velocidade mantêm-se. O assistente de IA da base usa esta forma para trocar todas as ferramentas pela sua sugestão: as ferramentas F3 que não vierem na lista saem do projeto e o seu áudio é apagado. `{ "source": "preset", "tools": [...] }` é aplicar um conjunto: ignora o recorte e a velocidade com `imgId` e devolve os seus nomes em `omitted` (RC3), com `applied`, que é falso se não sobrar nenhuma ferramenta; nesse caso o projeto fica como estava. Nos dois casos valida tudo antes de mudar |
-| `DELETE /:user/:project/img/:img` e `DELETE .../tool/:tool` | Se uma ferramenta de áudio ficar sem alvo, a resposta inclui `removedTools`, com o nome e o motivo, para o aviso. Só o vê quem fez a alteração. O `api_gateway`, que hoje responde 204 sem conteúdo, passa a responder 200 com o corpo quando há `removedTools` |
+| `DELETE /:user/:project/img/:img` e `DELETE .../tool/:tool` | Se uma ferramenta de áudio ficar sem alvo, a resposta inclui `removedTools`, uma lista com `procedure`, `reason` (`VIDEO_DELETED`, `NO_VIDEOS` ou `NO_FINAL_VIDEO`) e, no primeiro motivo, `name`, o nome do vídeo. Só o vê quem fez a alteração. O `api_gateway`, que hoje responde 204 sem conteúdo, passa a responder 200 com o corpo quando há `removedTools` |
 | `DELETE /:user/:project` | Cancela a execução e apaga o áudio de substituição e a pasta da execução. Se ela estiver a finalizar, já não se cancela, mas os resultados que está a guardar também são apagados. Os originais e os resultados que a base deixa no armazenamento continuam lá: é uma limitação da base |
 | `GET /:user/:project/process/url` | Cada MOV traz também `player_url`, a cópia para o leitor. Um M4A tem o tipo `audio`; hoje só há imagem, vídeo e texto. O mesmo tipo e o `player_url` valem nos resultados de um projeto partilhado (`GET /share/:shareId/project`) e no ecrã, que mostra um leitor de som |
-| `POST` e `PATCH /users/:user/presets` | Tiram as referências a vídeos e as ferramentas que dependem de um ficheiro do projeto (RC1 e RC2); a resposta inclui `omitted`, com os nomes. O quinto conjunto dá PRESET_LIMIT |
+| `POST` e `PATCH /users/:user/presets` | Tiram as referências a vídeos e as ferramentas que dependem de um ficheiro do projeto (RC1 e RC2); a resposta inclui `omitted`, com os nomes das que ficaram de fora por dependerem de um ficheiro, `conflicting`, com as duas de áudio que passariam a chocar, e `widened`, com as que passaram a ser de todos os vídeos. O quinto conjunto dá PRESET_LIMIT |
 | `GET /users/:user/process/:n` | Só entre serviços; é o pedido com que a base debita. Passa a levar `runId` |
 | `POST /users/:user/process/refund/:n` | Só entre serviços. Passa a levar `runId` |
 | `DELETE /users/:user` | Apagar a conta passa a apagar mesmo os projetos. Hoje o `users` chama `https://projects:10002/projects/<id>`, que não existe; passa a chamar `https://projects:9001/<id>`. Cada projeto segue as regras de apagar um projeto: cancela a execução e apaga a pasta e o áudio de substituição (REQ-F3-AUDIO-028) |
@@ -586,7 +586,7 @@ Exemplo: converter para MP4 alta. V1 é um MP4 sem efeitos. V2 é um MP4 1920×1
   { "imgId": "id_v2", "mode": "reencode", "estimatedBytes": 43187328 } ] }
 ```
 
-`limits` são os limites em vigor do perfil de quem pede (L4, L5 e L8). `audioMB` só vem depois de haver a ferramenta de áudio. `operations` e `limits` vêm sempre. Sem conversão de vídeos, `videos` não vem. É o caso de extrair áudio e dos projetos só com imagens.
+`limits` são os limites em vigor do perfil de quem pede (L4, L5 e L8). `operations` e `limits` vêm sempre. Sem conversão de vídeos, `videos` não vem. É o caso de extrair áudio e dos projetos só com imagens.
 
 Com juntar, os vídeos da lista dão lugar a uma só entrada em `videos`, com `"imgId": null`, que é o vídeo final. A resposta traz também a duração total, em segundos, o tamanho total dos originais e os ajustes de cada vídeo da lista que muda, calculados pelo `projects`. Em cada um só vêm os campos do que muda; `bars` acompanha `resolution`. Só há silêncio a acrescentar se algum vídeo da lista tiver som. Se um limite for passado, o erro LIMIT_EXCEEDED já traz o total e o máximo.
 
@@ -649,7 +649,7 @@ Efeitos de um vídeo, com áudio substituído e intermédio para a junção (pro
     "imgId": "id_v1",
     "input": "…/runs/id_run/src/id_v1/b.mov",
     "tools": [{ "procedure": "brightness", "params": { "brightness": 1.2 } }],
-    "audio": { "mode": "replace", "uri": "…/runs/id_run/src/musica.mp3" },
+    "audio": { "mode": "replace", "uri": "…/runs/id_run/src/audio/id_audio" },
     "output": { "format": "mp4", "intermediate": true, "allowCopy": true, "uri": "…/runs/id_run/out/id_v1/b.mp4" },
     "progress": { "user": "id_u1", "projectId": "id_p", "imgId": "id_v1" }
   }
@@ -693,7 +693,7 @@ Junção (proposta):
       { "imgId": "id_v2", "uri": "…/runs/id_run/out/id_v2/a.mp4" },
       { "imgId": "id_v1", "uri": "…/runs/id_run/out/id_v1/b.mp4" }
     ],
-    "audio": { "mode": "replace", "uri": "…/runs/id_run/src/musica.mp3" },
+    "audio": { "mode": "replace", "uri": "…/runs/id_run/src/audio/id_audio" },
     "output": { "format": "mp4", "quality": "medium", "allowCopy": false, "uri": "…/runs/id_run/out/final/Férias-final.mp4" },
     "progress": { "user": "id_u1", "projectId": "id_p", "imgId": null }
   }

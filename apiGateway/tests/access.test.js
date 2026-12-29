@@ -202,6 +202,19 @@ test('TST-AUDIO-26: an audio goes to the projects service as it arrives, with ac
   upstream = { status: 200, data: {} };
 });
 
+test('TST-AUDIO-30: the notice of the tools that left reaches the browser', async () => {
+  const removedTools = [{ procedure: 'audio_remove', reason: 'NO_VIDEOS' }];
+  for (const what of ['img', 'tool']) {
+    const remove = () => fetch(`${base}/projects/${A}/${PROJECT}/${what}/${B}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token(A)}` } });
+    upstream = { status: 200, data: { removedTools } };
+    const answer = await remove();
+    assert.deepEqual([answer.status, await answer.json()], [200, { removedTools }]);
+    upstream = { status: 204, data: '' };
+    assert.equal((await remove()).status, 204);
+  }
+  upstream = { status: 200, data: {} };
+});
+
 test('TST-COM-15: the last run needs access to the project', async () => {
   const path = `/projects/${A}/${PROJECT}/process/run`;
   assert.equal(await call('GET', path, token(A)), 200);

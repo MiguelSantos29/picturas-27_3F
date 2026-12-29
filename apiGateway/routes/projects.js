@@ -813,7 +813,8 @@ router.delete(
         if (resp.headers?.["x-project-version"]) {
           res.set("X-Project-Version", resp.headers["x-project-version"]);
         }
-        return res.sendStatus(204);
+        // Audio tools that left with it, for the notice
+        return resp.data?.removedTools ? res.status(200).jsonp(resp.data) : res.sendStatus(204);
       })
     .catch((err) => forwardAxiosError(res, err, "mensagem fallback"))
 
@@ -850,7 +851,8 @@ router.delete(
         if (resp.headers?.["x-project-version"]) {
           res.set("X-Project-Version", resp.headers["x-project-version"]);
         }
-        return res.sendStatus(204);
+        // Audio tools that left with it, for the notice
+        return resp.data?.removedTools ? res.status(200).jsonp(resp.data) : res.sendStatus(204);
       })
     .catch((err) => forwardAxiosError(res, err, "mensagem fallback"))
 

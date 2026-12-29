@@ -26,7 +26,9 @@ import { downloadProjectPdf } from "../projects";
 import { createBlobUrlFromFile, downloadBlob } from "../utils";
 import { validateSession, SessionData } from "../session";
 import type { ProjectTool, ProjectToolResponse } from "../projects";
-import { assistantSuggest, AssistantSuggestion } from "../projects";
+import { assistantSuggest, AssistantSuggestion, uploadAudio } from "../projects";
+import { removedToolText } from "../error-messages";
+import { toast } from "@/hooks/use-toast";
 
 function bumpProjectVersion(
   qc: ReturnType<typeof useQueryClient>,
@@ -172,8 +174,10 @@ export const useDeleteProjectImages = (
         projectVersion: args.projectVersion,
       }),
 
-    onSuccess: (newVersionHeader) => {
-      bumpProjectVersion(qc, projectKey, newVersionHeader);
+    onSuccess: ({ version, removedTools }) => {
+      bumpProjectVersion(qc, projectKey, version);
+      // Only one notice fits on the screen
+      if (removedTools.length > 0) toast({ title: removedTools.map(removedToolText).join(" ") });
       qc.invalidateQueries({ queryKey: projectKey, refetchType: "all" });
       qc.invalidateQueries({
         queryKey: ["projectImages", uid, pid, token, ownerId, shareId],
@@ -382,8 +386,10 @@ export const useDeleteProjectTool = (
         projectVersion: args.projectVersion,
       }),
 
-    onSuccess: (newVersionHeader) => {
-      bumpProjectVersion(qc, projectKey, newVersionHeader);
+    onSuccess: ({ version, removedTools }) => {
+      bumpProjectVersion(qc, projectKey, version);
+      // Only one notice fits on the screen
+      if (removedTools.length > 0) toast({ title: removedTools.map(removedToolText).join(" ") });
       qc.invalidateQueries({ queryKey: projectKey, refetchType: "all" });
       qc.invalidateQueries({
         queryKey: ["projectResults", uid, pid, token, ownerId, shareId],
@@ -424,6 +430,9 @@ export const useReorderProjectTools = (
     },
   });
 };
+
+export const useUploadAudio = (uid: string, pid: string, token: string, ownerId?: string, shareId?: string) =>
+  useMutation({ mutationFn: (file: File) => uploadAudio({ uid, pid, token, ownerId, shareId, file }) });
 
 export const useApplyPreset = (
   uid: string,

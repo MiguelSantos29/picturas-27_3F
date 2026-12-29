@@ -1,5 +1,6 @@
 // frontend/lib/error-messages.ts
 import axios from "axios";
+import type { AudioMode } from "./audio";
 
 type ErrorContext =
   | "auth-login"
@@ -52,6 +53,11 @@ const ERROR_TEXTS: Record<string, string> = {
   INVALID_CHAIN: 'Não é possível usar "{A}" com "{B}". Retira uma delas.',
   INSUFFICIENT_INPUTS: "Nenhuma ferramenta se aplica aos ficheiros deste projeto.",
   "INSUFFICIENT_INPUTS:merge": "São precisos pelo menos 2 vídeos para usar esta ferramenta.",
+  "INSUFFICIENT_INPUTS:audio_remove": "Esta ferramenta precisa de pelo menos um vídeo.",
+  "INSUFFICIENT_INPUTS:audio_replace": "Esta ferramenta precisa de pelo menos um vídeo.",
+  "INSUFFICIENT_INPUTS:audio_extract": "Esta ferramenta precisa de pelo menos um vídeo.",
+  UNSUPPORTED_AUDIO: "O ficheiro de áudio não é válido. Usa MP3 ou M4A.",
+  "LIMIT_EXCEEDED:audio_replace": "O ficheiro tem {value} MB e o limite do teu perfil é {max} MB.",
   LIMIT_EXCEEDED: "O total é {value} {unit} e o limite do teu perfil é {max} {unit}.",
   PRESET_TOO_SMALL: "Um conjunto precisa de pelo menos 2 ferramentas que se possam guardar.",
   PRESET_LIMIT: "Já tens 4 conjuntos guardados. Elimina um para guardares outro.",
@@ -64,6 +70,9 @@ const TOOL_NAMES: Record<string, string> = {
   speed: "Velocidade",
   extract_frames: "Extrair fotogramas",
   merge: "Juntar vídeos",
+  audio_remove: "Remover áudio",
+  audio_replace: "Substituir áudio",
+  audio_extract: "Extrair áudio",
 };
 
 export const toolName = (procedure: string) => TOOL_NAMES[procedure] ?? procedure;
@@ -84,6 +93,12 @@ export function errorText(code: string, details: Record<string, unknown> = {}) {
 // Code of a rejected request. The errors of the base have none.
 export function errorCode(error: unknown): string | undefined {
   return axios.isAxiosError(error) ? error.response?.data?.code : undefined;
+}
+
+// The limit of a file and the total of a merge have the same code
+export function audioErrorText(error: unknown) {
+  const { code, details } = (axios.isAxiosError(error) && error.response?.data) || {};
+  return code ? errorText(code, { ...details, tool: "audio_replace" }) : AUDIO_TEXTS.uploadFailed;
 }
 
 export function refundText(refunded: number) {
@@ -129,11 +144,53 @@ const toolList = (procedures: string[]) =>
   procedures.map(toolName).join(", ").replace(/, ([^,]*)$/, " e $1");
 const depend = (procedures: string[]) => (procedures.length === 1 ? "depende" : "dependem");
 
-// Notices about the tools that a preset leaves out (REQ-F3-COM-033, REQ-F3-COM-034)
-export function presetSavedText(omitted: string[]) {
-  if (omitted.length === 0) return "Conjunto guardado.";
-  return `Conjunto guardado sem ${toolList(omitted)}, porque ${depend(omitted)} de ficheiros deste projeto.`;
+// Notices about the tools that a preset leaves out (REQ-F3-COM-033, REQ-F3-COM-034), and
+// about the ones of one video that it applies to all of them (REQ-F3-COM-031)
+export function presetSavedText(omitted: string[], conflicting: string[] = [], widened: string[] = [], done = "Conjunto guardado.") {
+  const notices = [
+    omitted.length > 0 &&
+      `Conjunto guardado sem ${toolList(omitted)}, porque ${depend(omitted)} de ficheiros deste projeto.`,
+    conflicting.length > 0 &&
+      `Conjunto guardado sem ${toolList(conflicting)}, porque não podem aplicar-se as duas a todos os vídeos.`,
+    ...widened.map((tool) => `No conjunto, ${toolName(tool)} passa a aplicar-se a todos os vídeos.`),
+  ].filter(Boolean);
+  return notices.join(" ") || done;
 }
+
+// An audio tool whose videos are gone left the project (REQ-F3-AUDIO-030)
+export function removedToolText({ procedure, reason, name }: { procedure: string; reason: string; name?: string }) {
+  const why = {
+    VIDEO_DELETED: `o vídeo ${name} já não existe`,
+    NO_VIDEOS: "o projeto já não tem vídeos",
+    NO_FINAL_VIDEO: "o projeto já não tem vídeo final",
+  }[reason];
+  return `${toolName(procedure)} foi retirada, porque ${why}.`;
+}
+
+export const AUDIO_TEXTS = {
+  title: "Gerir áudio",
+  description: "Retira ou troca o som dos vídeos, ou guarda-o num ficheiro M4A.",
+  mode: "Modo",
+  modes: { audio_remove: "Remover", audio_replace: "Substituir", audio_extract: "Extrair M4A" } as Record<AudioMode, string>,
+  target: "Aplicar a",
+  each: "Todos os vídeos",
+  final: "Vídeo final",
+  file: (max?: number) => `Ficheiro (MP3 ou M4A${max === undefined ? "" : `, até ${formatNumber(max)} MB`})`,
+  noFile: "Nenhum ficheiro escolhido",
+  choose: "Escolher",
+  uploading: "A carregar o ficheiro…",
+  uploadFailed: "Não foi possível carregar o ficheiro. Tenta novamente.",
+  saved: "No projeto",
+  remove: "Retirar",
+  silent: (names: string[]) => `Sem som: ${names.join(", ")}`,
+  silentMark: "sem som",
+  replaces: (names: string[]) => `Ao guardar, substitui: ${names.join("; ")}.`,
+  preview: "Pré-visualizar",
+  previewTimeout: "A pré-visualização demorou demasiado. Tenta novamente.",
+  cancel: "Cancelar",
+  save: "Guardar",
+  download: "Descarregar",
+};
 
 // The users service answers some of these errors only with a text in English
 export function presetErrorText(error: unknown, fallback: string) {

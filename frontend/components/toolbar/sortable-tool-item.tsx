@@ -2,6 +2,7 @@
 
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { AUDIO_MODES } from "@/lib/audio";
 import { toolName } from "@/lib/error-messages";
 import { X, GripVertical } from "lucide-react";
 
@@ -20,7 +21,7 @@ export function SortableToolItem({ tool, onRemove }: { tool: any, onRemove: (id:
       <div className="flex items-center gap-2 min-w-0">
         <GripVertical className="w-3 h-3 cursor-grab" {...attributes} {...listeners} />
         <span className="max-w-[4.5rem] truncate text-[11px]">
-            {tool.procedure === "merge" ? toolName(tool.procedure) : tool.procedure}
+            {["merge", ...AUDIO_MODES].includes(tool.procedure) ? toolName(tool.procedure) : tool.procedure}
         </span>     
       </div>
 

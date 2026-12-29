@@ -182,6 +182,24 @@ describe('replacement audio: life of the file', { skip }, () => {
     assert.deepEqual(await tools(), []);
   });
 
+  test('the project tells the name of the audios in use, and nothing else about them', async () => {
+    await open();
+    const a = await w.audio('song.mp3');
+    await w.audio('unused.mp3');
+    await add(replace(a));
+    const { body } = await w.request('GET', '');
+    assert.deepEqual(body.audios, [{ _id: a.id, name: 'song.mp3', duration: 30 }]);
+  });
+
+  test('TST-COM-34: a preset with audio applies to all the videos', async () => {
+    await open();
+    const preset = [tool('audio_remove', { target: 'each' }), tool('merge', {})];
+    const { body } = await w.request('POST', '/reorder', { body: { source: 'preset', tools: preset } });
+    assert.deepEqual(body, { omitted: [], applied: true });
+    const params = Object.fromEntries((await tools()).map((t) => [t.procedure, t.params]));
+    assert.deepEqual(params, { audio_remove: { target: 'each' }, merge: { order: [w.id('a.mp4'), w.id('b.mp4')] } });
+  });
+
   test('TST-AUDIO-26: the audio of another project cannot be used', async () => {
     await open();
     const a = await w.audio();

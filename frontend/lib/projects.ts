@@ -31,9 +31,18 @@ export interface SingleProject {
   name: string;
   tools: ProjectToolResponse[];
   imgs: ProjectImage[];
+  // The replacement audios that the tools use
+  audios: ProjectAudio[];
   version: number;
 
 }
+
+export interface ProjectAudio {
+  _id: string;
+  name: string;
+  duration: number;
+}
+
 export interface VideoInfo {
   duration: number;
   width: number;
@@ -48,8 +57,8 @@ export interface ProjectImage {
   _id: string;
   name: string;
   url: string;
-  // A project media item can be an image or a video
-  media_type?: "image" | "video";
+  // A project media item can be an image or a video, and a result can also be a sound
+  media_type?: "image" | "video" | "audio";
   video?: VideoInfo;
 }
 
@@ -59,6 +68,8 @@ export const isVideo = (img?: Pick<ProjectImage, "name" | "media_type">) =>
   !!img &&
   (img.media_type === "video" ||
     VIDEO_EXTENSIONS.some((ext) => img.name?.toLowerCase().endsWith(ext)));
+
+export const isAudio = (img?: Pick<ProjectImage, "media_type">) => img?.media_type === "audio";
 
 export interface ProjectImageText {
   _id: string;
@@ -229,6 +240,7 @@ export const fetchProject = async (
     name: response.data.name,
     imgs: response.data.imgs,
     tools: response.data.tools,
+    audios: response.data.audios ?? [],
     version: response.data.version,
   } as SingleProject;
 };
@@ -489,6 +501,33 @@ export const addProjectImages = async ({
 
 };
 
+// An audio to replace the sound of the videos. The project only changes when the tool that
+// uses it is saved.
+export const uploadAudio = async ({ uid, pid, token, ownerId, shareId, file }: {
+  uid: string;
+  pid: string;
+  token: string;
+  ownerId?: string;
+  shareId?: string;
+  file: File;
+}): Promise<ProjectAudio> => {
+  const formData = new FormData();
+  formData.append("audio", file);
+  const { data } = await api.post<{ audioId: string; name: string; duration: number }>(
+    `/projects/${pathUidFor(uid, ownerId, shareId)}/${pid}/audio${buildQuery({ ownerId, shareId })}`,
+    formData,
+    { headers: { Authorization: `Bearer ${token}`, "Content-Type": "multipart/form-data" } },
+  );
+  return { _id: data.audioId, name: data.name, duration: data.duration };
+};
+
+// An audio tool that left the project because its videos are gone
+export interface RemovedTool {
+  procedure: string;
+  reason: "VIDEO_DELETED" | "NO_VIDEOS" | "NO_FINAL_VIDEO";
+  name?: string;
+}
+
 export const deleteProjectImages = async ({
   uid,
   pid,
@@ -510,6 +549,7 @@ export const deleteProjectImages = async ({
   const query = buildQuery({ ownerId, shareId });
 
     let lastVersion: string | undefined;
+  const removedTools: RemovedTool[] = [];
 
   for (const imageId of imageIds) {
     const response = await api.delete(
@@ -522,14 +562,15 @@ export const deleteProjectImages = async ({
       },
     );
 
-    if (response.status !== 204)
+    if (response.status !== 204 && response.status !== 200)
       throw new Error("Failed to delete image: " + imageId);
+    removedTools.push(...(response.data?.removedTools ?? []));
 
     lastVersion = response.headers?.["x-project-version"];
     if (lastVersion) projectVersion = Number(lastVersion);
   }
 
-    return lastVersion;
+    return { version: lastVersion, removedTools };
 
 };
 
@@ -752,9 +793,12 @@ export const deleteProjectTool = async ({
     },
   });
 
-  if (response.status !== 204) throw new Error("Failed to remove tool");
+  if (response.status !== 204 && response.status !== 200) throw new Error("Failed to remove tool");
 
-    return response.headers?.["x-project-version"];
+  return {
+    version: response.headers?.["x-project-version"] as string | undefined,
+    removedTools: (response.data?.removedTools ?? []) as RemovedTool[],
+  };
 
 };
 
@@ -890,7 +934,7 @@ export const fetchProjectResults = async (
           _id: img.result_id ?? `${img.og_img_id}:${img.name}`,
           name: img.name,
           url: img.url,
-          media_type: img.type === "video" ? "video" : "image",
+          media_type: img.type === "video" || img.type === "audio" ? img.type : "image",
         }) as ProjectImage,
     ),
     texts: texts,
@@ -1013,7 +1057,7 @@ export const applyPresetTools = async ({ uid, pid, tools, token, ownerId, shareI
 // What a run would cost and do (docs/F3-contratos.md, section 6.1)
 export interface RunEstimate {
   operations: number;
-  limits: { durationS: number | null; sizeMB: number | null };
+  limits: { durationS: number | null; sizeMB: number | null; audioMB: number };
   // Only with a merge
   totalDuration?: number;
   totalBytes?: number;
