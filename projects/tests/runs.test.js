@@ -5,7 +5,7 @@ const { test, describe, before, after, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { skip, connect, disconnect, createWorld, tool } = require('./helpers/world');
+const { skip, connect, disconnect, createWorld, failing, tool } = require('./helpers/world');
 
 const brightness = tool('brightness', { brightness: 1.2 });
 const contrast = tool('contrast', { contrastFactor: 1.2 });
@@ -580,18 +580,6 @@ describe('runs', { skip }, () => {
   });
 
   // The database fails `times` times in one call and then works again
-  const failing = (t, object, method, { times = 1, after = false, when = () => true } = {}) => {
-    const original = object[method];
-    let left = times;
-    t.mock.method(object, method, async (...args) => {
-      const fails = left > 0 && await when(...args);
-      if (fails) left--;
-      if (fails && !after) throw new Error('database down');
-      const result = await original(...args);
-      if (fails) throw new Error('database down');
-      return result;
-    });
-  };
   const retaken = async (runId) => {
     assert.deepEqual([(await w.lastRun()).runId, (await w.lastRun()).status], [runId, 'finalizing']);
     await w.manager.maintain();

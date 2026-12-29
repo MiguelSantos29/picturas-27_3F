@@ -52,9 +52,6 @@ const refused = [
   ['another account, no share', 'GET', `/projects/${A}/${PROJECT}`],
   ['?owner= without share', 'GET', `/projects/${B}/${PROJECT}?owner=${A}`],
   ['?owner= without share, writing', 'POST', `/projects/${B}/${PROJECT}/tool?owner=${A}`],
-  ['?owner= twice', 'GET', `/projects/${B}/${PROJECT}?owner=${B}&owner=${A}`],
-  ['?owner= with an empty share', 'GET', `/projects/${B}/${PROJECT}?owner=${A}&share=`],
-  ['share sent as an object', 'GET', `/projects/${B}/${PROJECT}?owner=${A}&share[$ne]=x`],
   ['project list with an invented share', 'GET', `/projects/${A}?share=x`],
   ['new project with an invented share', 'POST', `/projects/${A}?share=x`],
   ['share links with an invented share', 'GET', `/projects/${A}/${PROJECT}/share?share=x`],
@@ -69,6 +66,27 @@ for (const [name, method, path] of refused) {
     assert.deepEqual(forwarded, []);
   });
 }
+
+test('TST-AUDIO-26: share and owner have to be one text each, in every route', async () => {
+  for (const query of ['share[x]=1', 'share[$ne]=x', 'share[]=a', 'share=a&share=b', 'share=', 'share=a%2Fb',
+    `owner=${B}&owner=${A}`, `owner[x]=${B}`, `owner=${A}&share=`, `owner=${A}&share[$ne]=x`]) {
+    for (const [method, path] of [['GET', `/projects/${B}/${PROJECT}`], ['GET', `/projects/${B}/${PROJECT}/process/run`],
+      ['POST', `/projects/${B}/${PROJECT}/clear`], ['GET', `/projects/${B}`], ['GET', `/users/${B}/presets`], ['GET', `/subscriptions/${B}`]]) {
+      assert.equal(await call(method, `${path}?${query}`, token(B)), 400, `${method} ${path}?${query}`);
+      assert.deepEqual(forwarded, []);
+    }
+  }
+});
+
+test('the error of a new account does not write the password in the log', async (t) => {
+  const logged = [];
+  t.mock.method(console, 'error', (...parts) => logged.push(require('node:util').inspect(parts, { depth: 9 })));
+  upstream = { status: 702, data: 'Error creating a new user.' };
+  assert.equal(await call('POST', '/users', undefined, { email: 'ana@example.com', password: 'my-password' }), 702);
+  upstream = { status: 200, data: {} };
+  assert.match(logged.join('\n'), /Gateway register error/);
+  assert.doesNotMatch(logged.join('\n'), /my-password|ana@example/);
+});
 
 test('TST-AUDIO-26: no session and an expired session get 401', async () => {
   for (const session of [undefined, 'not-a-token', token(A, { expiresIn: -10 }), jwt.sign({ id: A }, 'other-key')]) {

@@ -67,7 +67,9 @@ const account = (id) => world.accounts.get(id);
 axios.get = async (url, options = {}) => {
   if (url.startsWith('store://')) {
     await world.onDownload?.(url, options.signal);
-    const source = world.source ?? Buffer.from('source');
+    // A result as it was stored, or the same content for everything else
+    const result = url.startsWith('store://out/') && world.stored.get(url.slice('store://'.length));
+    const source = result || world.source || Buffer.from('source');
     return { data: options.responseType === 'arraybuffer' ? source : Readable.from([source]) };
   }
   const [, user, action, ops] = url.match(/^https:\/\/users:10001\/(\w+)\/(\w+)\/?(\d+)?/);
@@ -123,8 +125,23 @@ async function connect() {
   const app = express();
   app.use(express.json());
   app.use('/', router);
+  app.use(require('../../middleware/errorHandler'));
   server = http.createServer(app).listen(0, '127.0.0.1');
   await once(server, 'listening');
+}
+
+// Makes a method fail, before or after doing its work
+function failing(t, object, method, { times = 1, after = false, when = () => true } = {}) {
+  const original = object[method];
+  let left = times;
+  t.mock.method(object, method, async (...args) => {
+    const fails = left > 0 && await when(...args);
+    if (fails) left--;
+    if (fails && !after) throw new Error('database down');
+    const result = await original(...args);
+    if (fails) throw new Error('database down');
+    return result;
+  });
 }
 
 async function disconnect() {
@@ -175,9 +192,9 @@ async function createWorld({ files, tools = [], users = { ana: 'free' }, left = 
     idle: () => service.manager.idle(),
 
     // Requests go through the routes, as the api_gateway sends them
-    async request(method, url, { as = Object.keys(people)[0], body, version, headers } = {}) {
-      const project = await w.project();
-      const response = await fetch(`http://127.0.0.1:${server.address().port}/${ownerId}/${projectId}${url}`, {
+    async request(method, url, { as = Object.keys(people)[0], body, version, headers, projectId: at = projectId } = {}) {
+      const project = version === undefined ? await w.project() : null;
+      const response = await fetch(`http://127.0.0.1:${server.address().port}/${ownerId}/${at}${url}`, {
         method,
         headers: {
           'content-type': 'application/json', 'x-caller-id': people[as], ...headers,
@@ -198,6 +215,11 @@ async function createWorld({ files, tools = [], users = { ana: 'free' }, left = 
         method: 'POST', body,
         headers: { 'x-caller-id': ownerId, 'x-project-version': String(version), ...options.headers },
       });
+    },
+    // An answer that is a file
+    async file(url) {
+      const response = await fetch(`http://127.0.0.1:${server.address().port}/${ownerId}/${projectId}${url}`, { headers: { 'x-caller-id': ownerId } });
+      return { status: response.status, type: response.headers.get('content-type'), content: Buffer.from(await response.arrayBuffer()) };
     },
     estimate: (tools, options) => w.request('POST', '/process/estimate', { body: { tools }, version: null, ...options }),
     process: (options) => w.request('POST', '/process', options),
@@ -264,4 +286,4 @@ async function createWorld({ files, tools = [], users = { ana: 'free' }, left = 
   return w;
 }
 
-module.exports = { skip, connect, disconnect, createWorld, tool, newId };
+module.exports = { skip, connect, disconnect, createWorld, failing, tool, newId };

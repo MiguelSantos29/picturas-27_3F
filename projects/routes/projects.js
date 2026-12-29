@@ -1,6 +1,6 @@
 
-var express = require("express");
-var router = express.Router();
+const { asyncRouter } = require("../utils/asyncRouter");
+const router = asyncRouter();
 const axios = require("axios");
 const sharp = require("sharp");
 
@@ -92,10 +92,11 @@ const httpsAgent = new https.Agent({
 const users_ms = "https://users:10001/";
 
 const enforcePresenceLimit = require("../middleware/enforcePresenceLimit");
-const { checkId, checkCaller } = require("../middleware/checkIds");
+const { checkId, checkShareId, checkCaller, checkQuery } = require("../middleware/checkIds");
 
-router.use(checkCaller);
-for (const name of ["user", "owner", "project", "img", "tool", "shareId"]) router.param(name, checkId);
+router.use(checkCaller, checkQuery);
+for (const name of ["user", "owner", "project", "img", "tool"]) router.param(name, checkId);
+router.param("shareId", checkShareId);
 
 const advanced_tools = [
   "cut_ai",
@@ -628,7 +629,7 @@ router.delete("/:user/:project/share/:shareId", requireOwner, enforcePresenceLim
 
 // Get list of all projects from a user
 router.get("/:user", (req, res, next) => {
-  Project.getAll(req.params.user)
+  return Project.getAll(req.params.user)
     .then((projects) => {
       const ans = [];
 
@@ -654,12 +655,6 @@ router.get("/:user/:project", checkSharePermission, async (req, res, next) => {
     if (canEdit) {
       const ownerId = req.params.user;
       const projectId = req.params.project;
-      console.log("[GET /:user/:project headers]", {
-        hasAuth: !!req.headers.authorization,
-        authStart: req.headers.authorization?.slice(0, 20),
-        caller: getCallerId(req),
-      });
-
       const callerId = getCallerId(req);
       if (!callerId) {
         return res.status(401).jsonp("Authentication required");
@@ -681,7 +676,7 @@ router.get("/:user/:project", checkSharePermission, async (req, res, next) => {
     return res.status(500).jsonp("Error checking presence limit");
   }
 }, (req, res, next) => {
-  Project.getOne(req.params.user, req.params.project)
+  return Project.getOne(req.params.user, req.params.project)
     .then(async (project) => {
       const response = {
         _id: project._id,
@@ -725,7 +720,7 @@ router.get("/:user/:project", checkSharePermission, async (req, res, next) => {
 
 // Get a specific project's image
 router.get("/:user/:project/img/:img", checkSharePermission, async (req, res, next) => {
-  Project.getOne(req.params.user, req.params.project)
+  return Project.getOne(req.params.user, req.params.project)
     .then(async (project) => {
       try {
         const img = project.imgs.filter((i) => i._id == req.params.img)[0];
@@ -751,7 +746,7 @@ router.get("/:user/:project/img/:img", checkSharePermission, async (req, res, ne
 
 // Get project images
 router.get("/:user/:project/imgs", checkSharePermission, async (req, res, next) => {
-  Project.getOne(req.params.user, req.params.project)
+  return Project.getOne(req.params.user, req.params.project)
     .then(async (project) => {
       try {
         const ans = [];
@@ -883,7 +878,7 @@ router.get("/:user/:project/process/run", checkSharePermission, async (req, res)
 
 // Get number of advanced tools used in a project
 router.get("/:user/:project/advanced_tools", checkSharePermission, (req, res, next) => {
-  Project.getOne(req.params.user, req.params.project)
+  return Project.getOne(req.params.user, req.params.project)
     .then((project) => {
       const { adv_ops } = advanced_tool_num(project);
       // nº de operações avançadas que ESTA execução iria gastar
@@ -901,7 +896,7 @@ router.post("/:user", (req, res, next) => {
     tools: [],
   };
 
-  Project.create(project)
+  return Project.create(project)
     .then((project) => res.status(201).jsonp(project))
     .catch((_) => res.status(502).jsonp(`Error creating new project`));
 });
@@ -911,7 +906,7 @@ router.post("/:user/:project/preview/:img", checkSharePermission, requireEditPer
   const ownerId = req.params.user;
   const runnerUserId = getCallerId(req);
 
-  Project.getOne(ownerId, req.params.project)
+  return Project.getOne(ownerId, req.params.project)
     .then(async (project) => {
       if (project.tools.length === 0) {
         return res.status(400).jsonp("No tools selected");
@@ -1072,7 +1067,7 @@ router.post("/:user/:project/preview/:img", checkSharePermission, requireEditPer
         token: project.activeToken || 0,
       };
 
-      Process.create(process)
+      return Process.create(process)
         .then(async () => {
           if (previewIsVideo) {
             await send_msg_video(msg_id, {
@@ -1117,7 +1112,7 @@ function addProjectMedia(kind) {
       return res.status(400).jsonp("Only video files (.mp4, .mov, .webm) can be uploaded here.");
     }
 
-    Project.getOne(req.params.user, req.params.project)
+    return Project.getOne(req.params.user, req.params.project)
       .then(async (project) => {
         const same_name_img = project.imgs.filter(
           (i) => path.basename(i.og_uri) == req.file.originalname
@@ -1297,7 +1292,7 @@ router.post("/:user/:project/tool", checkSharePermission, requireEditPermission,
 
   const callerId = getCallerId(req);
 
-  axios
+  return axios
     .get(users_ms + `${callerId}/type`, { httpsAgent })
     .then((resp) => {
       // Check user type before proceeding
@@ -1306,7 +1301,7 @@ router.post("/:user/:project/tool", checkSharePermission, requireEditPermission,
       }
 
       // Get project and insert new tool
-      Project.getOne(req.params.user, req.params.project)
+      return Project.getOne(req.params.user, req.params.project)
         .then(async (project) => {
           const tool = { procedure: req.body.procedure, params: req.body.params };
           const tools = prepareTools(insertPipelineTool(project.tools, tool), project.imgs, project.tools, project.audios);
@@ -1362,7 +1357,7 @@ router.post(
   enforcePresenceLimit,
   requireProjectVersion,
   (req, res) => {
-    Project.getOne(req.params.user, req.params.project)
+    return Project.getOne(req.params.user, req.params.project)
       .then(async (project) => {
         // A list has the tools of this project; a preset brings them from another one
         const isPreset = req.body?.source === "preset";
@@ -1535,7 +1530,7 @@ router.put(
   enforcePresenceLimit,
   requireProjectVersion,
   (req, res) => {
-    Project.getOne(req.params.user, req.params.project)
+    return Project.getOne(req.params.user, req.params.project)
       .then(async (project) => {
         project.name = req.body.name || project.name;
 
@@ -1569,7 +1564,7 @@ router.put(
   enforcePresenceLimit,
   requireProjectVersion,
   (req, res) => {
-    Project.getOne(req.params.user, req.params.project)
+    return Project.getOne(req.params.user, req.params.project)
       .then(async (project) => {
         try {
           const tool_pos = project.tools.findIndex((i) => i._id == req.params.tool);
@@ -1671,7 +1666,7 @@ router.delete("/:user", async (req, res, next) => {
 // Delete an image from a project
 router.delete("/:user/:project/img/:img", checkSharePermission, requireEditPermission, enforcePresenceLimit, requireProjectVersion, (req, res, next) => {
   // Get project and delete specified image
-  Project.getOne(req.params.user, req.params.project)
+  return Project.getOne(req.params.user, req.params.project)
     .then(async (project) => {
       try {
         const img = project["imgs"].filter((i) => i._id == req.params.img)[0];

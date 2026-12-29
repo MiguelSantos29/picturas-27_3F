@@ -87,6 +87,7 @@ Post answer structure in case of success
  * - checkSession: any valid session
  */
 
+router.use(auth.checkQuery);
 for (const name of ["user", "project", "img", "tool", "shareId"]) router.param(name, auth.checkId);
 
 // listar links de um projeto (só dono) – protegido

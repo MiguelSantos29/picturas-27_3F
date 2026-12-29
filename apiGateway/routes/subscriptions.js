@@ -19,6 +19,7 @@ const httpsAgent = new https.Agent({
 const subscriptionsURL = "https://subscriptions:11001/";
 const usersURL = "https://users:10001/";
 
+router.use(auth.checkQuery);
 router.param("user", auth.checkId);
 
 /*

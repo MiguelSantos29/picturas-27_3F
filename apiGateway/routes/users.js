@@ -30,6 +30,7 @@ JWT structure = JWT with a user's _id information
  * Note: auth.checkToken is a midleware used to verify JWT
  */
 
+router.use(auth.checkQuery);
 for (const name of ["user", "presetId", "shareId"]) router.param(name, auth.checkId);
 
 /**

@@ -6,7 +6,6 @@ async function requireProjectVersion(req, res, next) {
     return res.status(428).jsonp("Missing X-Project-Version header");
   }
 
-
   const project = req.sharedProject || (await Project.getOne(req.params.user, req.params.project));
   if (!project) return res.status(404).jsonp("Project not found");
 

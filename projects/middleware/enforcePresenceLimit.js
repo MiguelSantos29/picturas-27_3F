@@ -18,6 +18,7 @@ module.exports = async function enforcePresenceLimit(req, res, next) {
 
     return next();
   } catch (e) {
+    console.error("Error checking presence limit:", e);
     return res.status(501).jsonp("Error checking presence limit");
   }
 };
