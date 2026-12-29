@@ -108,7 +108,7 @@ Faltam aqui os erros que são iguais nos três casos de uso e que estão no cat�
 | *Q1* | Pode combinar-se remover ou substituir áudio com extrair fotogramas? | Decidido: não. As imagens não têm som, por isso o utilizador gastaria quota sem efeito (REQ-F3-AUDIO-022). |
 | *Q2* | No modo extrair, os efeitos de imagem contam para a quota? | Decidido: não, porque não mudam o M4A (REQ-F3-AUDIO-023). |
 | *Q3* | Qual é o tamanho máximo do ficheiro de áudio? | Decidido: 50 MB por omissão nos dois perfis, configurável. São cerca de 20 min de MP3 a 320 kbps, o que chega para os 600 s Premium. |
-| *Q4* | Com juntar configurado, o áudio aplica-se antes ou depois? | Decidido: o utilizador escolhe. "Cada vídeo" é antes de juntar e "vídeo final" é depois. |
+| *Q4* | Com juntar configurado, o áudio aplica-se antes ou depois? | Decidido: o utilizador escolhe. "Todos os vídeos" é antes de juntar e "Vídeo final" é depois. |
 | *Q5* | Um vídeo com várias faixas de som permite escolher uma? | Não nesta versão, como em PL2-G4/UC-VID-002 (Q2). Aplica-se a RN4. |
 | *Q6* | O que acontece aos vídeos retirados da lista de juntar? | Se o áudio se aplica ao vídeo final, os retirados mantêm o seu som. Se se aplica a todos os vídeos, também os abrange. |
 | *Q7* | Quando é apagado o ficheiro de áudio carregado? | Decidido: quando deixa de ser usado pelo projeto (RN16, REQ-F3-AUDIO-028). Se nunca chegou a ser usado, é apagado com o projeto. Mas nunca antes de uma execução em arranque o acabar de copiar (REQ-F3-AUDIO-029). |

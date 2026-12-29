@@ -8,11 +8,11 @@ O texto Dado/Quando/Então de cada teste está nos ficheiros de requisitos. Aqui
 
 | Tipo | O que testa | Ferramenta | Ambiente |
 | --- | --- | --- | --- |
-| Unitário (U) | Regras, contas de operações, verificação de ficheiros | `node --test` em `projects` e `users`; `pytest` em `Tools/video` e `Tools/convert` | Sem serviços; base de dados em memória |
+| Unitário (U) | Regras, contas de operações, verificação de ficheiros, textos dos erros | `node --test` em `projects`, `users` e `apiGateway`; `bun test` em `frontend`; `pytest` em `Tools/video`, `Tools/convert` e `Tools/utils` | Sem a aplicação. Os que precisam de base de dados usam um MongoDB descartável, num contentor |
 | Integração (I) | Vários componentes: execução, quota, worker com ffmpeg real | As mesmas, mais MongoDB 4.4 e RabbitMQ em contentores | Instância Docker separada, com dados próprios |
 | Ponta a ponta (E) | O que o utilizador vê | Playwright, em `e2e/` (`README.md` diz como se corre) | Aplicação completa em `https://localhost:8080` |
 | Regressão (R) | O que já existia | Testes atuais de `projects` e de `Tools/video`, e os casos novos dos limites da base | Contentores do `docker-compose.yaml` |
-| Não funcional (N) | Tempos, memória, fiabilidade, segurança | Guiões próprios, `docker stats`, ffprobe | Aplicação completa, máquina registada |
+| Não funcional (N) | Tempos, memória, fiabilidade, segurança | Guiões de `e2e/measurements/`, `docker stats`, ffprobe | Aplicação completa, máquina registada |
 
 - **Ordem:** unitários e integração em cada alteração; regressão antes de cada junção de código; ponta a ponta e não funcionais antes da entrega.
 - **Casos de erro:** os testes de integração usam um worker simulado quando é preciso controlar o momento da falha.
@@ -23,7 +23,7 @@ O texto Dado/Quando/Então de cada teste está nos ficheiros de requisitos. Aqui
 
 ## 2. Dados de teste
 
-Todos os vídeos e sons são gerados com ffmpeg, sem material de terceiros. As exceções são D22, com licença livre, e D23, gravados por mim. Os ficheiros ainda não estão no repositório. Todos os comandos foram experimentados uma vez fora dele, com as características reais, e confirmados com ffprobe (ffmpeg 9.0.2). "×2" quer dizer duas cópias com nomes diferentes, porque a base recusa nomes repetidos no mesmo projeto. Nos comandos, `V` e `S` abreviam `-c:v libx264 -pix_fmt yuv420p` e `-c:a aac -ac 2`.
+Todos os vídeos e sons são gerados com ffmpeg, sem material de terceiros. As exceções são D22, com licença livre, e D23, gravados por mim. Os ficheiros não estão no repositório: são gerados quando são precisos, com os comandos abaixo, pelos testes e pelos guiões de `e2e/measurements/` (D02, D03, D07 e D24). Todos os comandos foram experimentados uma vez fora dele, com as características reais, e confirmados com ffprobe (ffmpeg 9.0.2). "×2" quer dizer duas cópias com nomes diferentes, porque a base recusa nomes repetidos no mesmo projeto. Nos comandos, `V` e `S` abreviam `-c:v libx264 -pix_fmt yuv420p` e `-c:a aac -ac 2`.
 
 | ID | Características | Como gerar |
 | --- | --- | --- |
@@ -64,7 +64,7 @@ F1 é preciso porque um vídeo corrompido (D12) é rejeitado no carregamento e n
 
 ## 3. Casos de teste
 
-Um caso por TST. Tipo: letras da secção 1. Modo: A automático, M manual. A prioridade vem do requisito: "Deve ter" é alta, "Deveria ter" é média, "Poderia ter" é baixa.
+Um caso por TST. Tipo: letras da secção 1. Modo: A automático, M manual. Nos não funcionais, automático quer dizer que um guião mede, mas alguém o tem de lançar. A prioridade vem do requisito: "Deve ter" é alta, "Deveria ter" é média, "Poderia ter" é baixa.
 
 ### 3.1 Juntar vídeos
 
@@ -190,7 +190,7 @@ Um caso por TST. Tipo: letras da secção 1. Modo: A automático, M manual. A pr
 | TST-COM-15 | REQ-F3-COM-015 | I | A | a.mp4, b.mp4 com F1 | executar; recarregar a página; fechar o aviso e recarregar | aviso contém "b.mp4"; a consulta da última execução também; depois de fechado, não volta | alta |
 | TST-COM-16 | REQ-F3-COM-016 | E | A | D04 | extrair áudio | código e texto em português | alta |
 | TST-COM-17 | REQ-F3-COM-017 | E | A | D02 ×3 | juntar e registar os valores mostrados; repetir com o worker terminado a meio | nunca descem, terminam em 100% | alta |
-| TST-COM-18 | REQ-F3-COM-018 | I | A | D01 ×2 | executar cada ferramenta | SHA-256 igual | alta |
+| TST-COM-18 | REQ-F3-COM-018 | I | A | D01 ×2 | executar cada ferramenta, incluindo juntar e converter | SHA-256 dos originais igual | alta |
 | TST-COM-19 | REQ-F3-COM-019 | I | A | clip.mov, clip.webm | converter para MP4 e descarregar | clip.mp4 e clip-2.mp4 | alta |
 | TST-COM-20 | REQ-F3-COM-020 | I | A | D01 ×2 | pré-visualizar o segundo | 3 s, só esse vídeo, com brilho | média |
 | TST-COM-21 | REQ-F3-COM-021 | I | A | D03 | 2 pedidos seguidos e 2 ao mesmo tempo; pedir outra, e com outra versão, a processar e a finalizar | 1 aceite, os outros PROJECT_BUSY; a aceite termina Concluída, com os resultados publicados | alta |
@@ -201,7 +201,7 @@ Um caso por TST. Tipo: letras da secção 1. Modo: A automático, M manual. A pr
 | TST-COM-26 | REQ-F3-COM-026 | N | A | D03 | 10 cancelamentos a cerca de 50%; mais 1 a gravar legendas e 1 com uma tarefa ainda na fila | 0 processos e 0 temporários em ≤ 5 s; a pasta sai com a última resposta | média |
 | TST-COM-27 | REQ-F3-COM-027 | N | A | D03 | terminar o processo do worker à força 2 vezes, dentro do contentor | PROCESSING_INTERRUPTED, quota devolvida | média |
 | TST-COM-28 | REQ-F3-COM-028 | N | A | D12 no carregamento e 4 falhas na execução | ler as mensagens no browser | 0 dados internos | alta |
-| TST-COM-29 | REQ-F3-COM-029 | N | A | D02 ×2 | mudar o limite para 30 s e juntar | LIMIT_EXCEEDED; o ecrã mostra 30 s | alta |
+| TST-COM-29 | REQ-F3-COM-029 | N | A | D02 ×2; vídeos e áudio pequenos | mudar o limite para 30 s e juntar; repetir com o tamanho da junção e o do áudio, em Free e Premium | LIMIT_EXCEEDED nos três; os ecrãs mostram o valor em vigor | alta |
 | TST-COM-30 | REQ-F3-COM-030 | R | A | testes da base; casos novos para L1, L2, L3, L18 e L19 | correr antes e depois | 0 a falhar | alta |
 | TST-COM-31 | REQ-F3-COM-031 | I | A | cadeia simulada | guardar o conjunto e lê-lo; repetir, com brilho e contraste, com remover em V1 e em V2, e com remover em V1 e extrair em V2 | sem `order` nem `imgId`; brilho, contraste e remover uma só vez; só brilho e contraste | média |
 | TST-COM-32 | REQ-F3-COM-032 | I | A | cadeias simuladas | guardar com áudio substituído e recorte de V1; guardar sem ferramentas suficientes; guardar um quinto conjunto | 2 ferramentas; PRESET_TOO_SMALL; PRESET_LIMIT | média |
@@ -261,7 +261,7 @@ Um caso por TST. Tipo: letras da secção 1. Modo: A automático, M manual. A pr
   - **L19:** `test_frame_extraction.py` já testa 0, 1, 2, 100 e 101 por número e o máximo de 100 por intervalo. Só o 99 é novo. No pedido, a base rejeita 0 e 101 com o seu texto; INVALID_EXTRACTION é o código do worker.
 - L22 e L24 usam um relógio simulado.
 - L13 usa um relógio simulado, exceto uma vez com o prazo configurado para 1 min.
-- L14 só se mede ao valor inteiro uma vez, antes da entrega, por causa do tempo.
+- L14 ao valor inteiro (2 h 55 min e 3 h 10 min) não foi medido. O que se mediu foi o alvo MVP: uma tarefa de 40 min com 1 entrega, já acima dos 30 min da base.
 
 ## 5. Testes não funcionais
 
@@ -272,7 +272,7 @@ Antes de cada medição regista-se a máquina: modelo, processador, memória, si
 | TST-MERGE-24, TST-AUDIO-24, TST-CONVERT-22, TST-CONVERT-23 | No registo da execução, de `processingStartedAt` (o primeiro sinal de atividade) a `endedAt`. Não inclui a espera na fila | 20 seguidas, depois de 1 de aquecimento que não conta | 19 das 20 dentro do alvo |
 | TST-MERGE-25 | Memória do contentor `video_tool`, lida uma vez por segundo | 3 junções | O pico das 3 é ≤ 2 GB |
 | TST-MERGE-27, TST-AUDIO-27 | Instante do clarão e do apito no ficheiro produzido | 6 pontos; no áudio, MP3 e M4A | Todos ≤ 100 ms |
-| TST-MERGE-26 | Área de trabalho com tamanho fixo; espaço máximo ocupado | 3 valores de espaço livre; 1 junção de 600 s em Premium, com D24 ×2 recortados para 300 s | Rejeita abaixo, aceita no valor e acima; o máximo ocupado fica abaixo do estimado |
+| TST-MERGE-26 | Espaço livre simulado, num teste do `projects`; espaço máximo ocupado, numa junção real | 3 valores de espaço livre; 1 junção de 600 s em Premium, com D24 ×2 recortados para 300 s | Rejeita abaixo, aceita no valor e acima; o máximo ocupado fica abaixo do estimado |
 | TST-AUDIO-25, TST-CONVERT-24 | Ver e ouvir do início ao fim, com as versões dos browsers registadas | 1 por ficheiro e por browser | Todos reproduzem |
 | TST-AUDIO-26 | Pedidos ao projeto e à conta de A, `audioId` noutro projeto, leitura em `/s3/` sem assinatura, `/s3-console/` e portos a partir de outra máquina. Só com contas de teste. Comparar a conta e os projetos de A antes e depois | 9 casos recusados: Free sem partilha, anónimo, sessão expirada, `?owner=A` sem `share`, lista de projetos e conta de A com `share` inventado, partilha só de leitura, `audioId` noutro projeto e leitura em `/s3/` sem assinatura. Mais dois fora da aplicação: `/s3-console/` e os 12 outros portos publicados, pelo endereço da máquina na rede. 2 aceites: abrir com partilha de leitura e carregar um áudio com partilha de edição. Página de partilha: válida e revogada com login, válida sem login; pedido direto com ligação inexistente e revogada | 401 nos seis primeiros, depois PERMISSION_DENIED, INVALID_PARAMETERS e recusado. `/s3-console/` sem ficheiros nem listagens; só o 8080 aceita ligações. 0 acessos e 0 alterações. Os 2 aceites funcionam. A página mostra o projeto, o aviso e o pedido de login; 404 e 410 nos pedidos diretos |
 | TST-CONVERT-25 | Descodificar tudo com ffmpeg e contar os erros | 9 conversões, mais 9 sem som | 0 erros |
@@ -337,7 +337,7 @@ Valores de 2026-12-28 e 2026-12-29, na máquina descrita na secção 6, onde est
 | REQ-F3-COM-025 | 60 s: 1,3 s; 600 s: 3,02 s entre atualizações | ≤ 5 s | ≤ 1 s | MVP |
 | REQ-F3-COM-026 | 3,5 s no pior caso, a reconhecer a fala; 0,5 s a meio dos efeitos | ≤ 5 s | ≤ 2 s | MVP |
 | REQ-F3-COM-027 | 2 tentativas, 0 parciais, tudo devolvido; aviso em 0,7 s no máximo | 2 tentativas, 0 parciais, tudo devolvido | Igual, com aviso em ≤ 10 s | Produção |
-| REQ-F3-COM-028 | 0 mensagens com dados internos nos 26 códigos, 15 deles com resposta simulada | 0 em 5 falhas | 0 em todos os códigos | MVP |
+| REQ-F3-COM-028 | 0 mensagens com dados internos nos 26 códigos, 12 deles com resposta simulada | 0 em 5 falhas | 0 em todos os códigos | MVP |
 | REQ-F3-COM-030 | 0 testes a falhar | 0 testes a falhar | 0 em cada nova versão | MVP |
 | REQ-F3-COM-046 | 1 entrega em 40 min; 2 h 55 min: não medido | 1 tentativa em 40 min | 1 tentativa em 2 h 55 min | MVP |
 | REQ-F3-COM-047 | 8 reinícios corretos; retomada em 5,9 s no máximo | 5 reinícios corretos | Igual, com retomada em ≤ 30 s | Produção |
@@ -347,15 +347,17 @@ Valores de 2026-12-28 e 2026-12-29, na máquina descrita na secção 6, onde est
 
 - Os alvos do REQ-F3-MERGE-028, REQ-F3-AUDIO-025, REQ-F3-CONVERT-024 e REQ-F3-COM-029 são de sim ou não, sem número. O estado deles está na secção 6.
 - REQ-F3-CONVERT-025 e REQ-F3-COM-030 ficam no MVP porque a produção pede a repetição em cada nova versão.
-- REQ-F3-COM-028 fica no MVP porque a produção pede todos os códigos vistos no browser, e 15 dos 26 só se viram com a resposta do servidor simulada.
+- REQ-F3-COM-028 fica no MVP porque a produção pede todos os códigos vistos no browser, e 12 dos 26 só se viram com a resposta do servidor simulada.
 - As verificações manuais que faltam não impedem o merge. Ficam como parciais ou por executar na secção 6 e fecham-se depois, em commits próprios.
 - O alvo do REQ-F3-COM-025 e o do REQ-F3-COM-026 contam com o pior caso medido.
 
 ## 6. Rastreabilidade
 
-Requisito → caso de uso → componente → decisão → teste. "Comum" quer dizer que o requisito vale para os três casos de uso. No resultado, **parcial** quer dizer que os passos executados passaram e que falta o que está indicado, quase sempre porque depende de uma ferramenta de outra etapa. Só "passou" fecha o requisito.
+Requisito → caso de uso → componente → decisão → teste. "Comum" quer dizer que o requisito vale para os três casos de uso. No resultado, **parcial** quer dizer que os passos executados passaram e que falta o que está indicado, sempre por depender de uma verificação manual ou de outra máquina. Só "passou" fecha o requisito.
 
-Máquina das medições da etapa 2: Apple M4 Pro, 24 GB, macOS 15 (Darwin 24.6.0), Docker 28.5.1 com 12 CPU e 7,65 GiB, 1 worker. O limite de 2 GB do REQ-F3-MERGE-025 mede-se com 30 vídeos de 2 s.
+Máquina das medições de 2026-12-28 e 2026-12-29: Apple M4 Pro, 24 GB, macOS 15 (Darwin 24.6.0), Docker 28.5.1 com 12 CPU e 7,65 GiB, 1 worker. O limite de 2 GB do REQ-F3-MERGE-025 mede-se com 30 vídeos de 2 s.
+
+Os guiões das séries e das medições no browser estão em `e2e/measurements/`, com as instruções. As outras medições (memória, cancelamentos, reinícios) foram feitas com guiões fora do repositório.
 
 A primeira junção de 600 s em Premium (TST-MERGE-26: D24 ×2, 1920×1080 a 30 fps, cada um recortado para 300 s) chegou a 1950 MiB no `docker stats`, que não separa a memória dos processos da cache de ficheiros.
 
@@ -435,7 +437,7 @@ TST-COM-26: um vídeo de 58 s, 1920×1080, com fala. Em todos os casos a execuç
 
 O pior caso é cancelar logo que o reconhecimento começa: não há processo para matar e a primeira frase demora. O worker passou a ver o cancelamento também depois de detetar a língua.
 
-TST-COM-28: `e2e/tests/errors.test.js`. As respostas simuladas levam também um texto técnico, que não pode aparecer. Os códigos de falha viram-se no aviso do fim da execução e na pré-visualização; nesta só se provocou INVALID_TRIM. O último teste falha se um código com texto no ecrã ficar por experimentar. O vídeo corrompido no carregamento mostra o texto da base, em inglês e sem dados internos.
+TST-COM-28: `e2e/tests/errors.test.js` e `e2e/measurements/failures.js`. As respostas simuladas levam também um texto técnico, que não pode aparecer. Os códigos de falha viram-se no aviso do fim da execução e na pré-visualização; nesta só se provocou INVALID_TRIM. O último teste falha se um código com texto no ecrã ficar por experimentar. O vídeo corrompido no carregamento mostra o texto da base, em inglês e sem dados internos.
 
 TST-COM-47: 3 vídeos de 20 s com brilho, em Free, e 0 execuções abertas no fim de cada reinício.
 
@@ -466,6 +468,20 @@ Para apanhar o arranque e o guardar, que são rápidos, pausou-se o `users` ou o
 - **TST-COM-47:** 3 resultados e 3 operações nos efeitos; 1 vídeo final e 4 operações na junção.
 - **TST-MERGE-25:** o vídeo final ficou com 200,0 s, e o worker não reiniciou nem ficou sem memória. A memória não cresceu com o número de vídeos: com 30 vídeos, os processos chegaram a 590 MiB.
 
+**Correções da inspeção (2026-12-29).** A mesma máquina, na instância de teste.
+
+TST-COM-28: as 5 falhas do requisito foram provocadas mesmo, sem simular a resposta. Duas já o eram em `errors.test.js`: o vídeo corrompido no carregamento e o vídeo sem som. As outras três:
+
+| Falha | Como se provocou | O que se viu |
+| --- | --- | --- |
+| Sem espaço | volume de imagens pequeno | antes de começar: 507, 0 operações debitadas; com o worker a escrever: INSUFFICIENT_STORAGE, 1 operação devolvida |
+| Saída inválida | só no worker de teste, um ffmpeg que corta a saída | OUTPUT_CHECK_FAILED, operação devolvida |
+| Serviço terminado | processo do worker morto 2 vezes | PROCESSING_INTERRUPTED, operação devolvida |
+
+O segundo caso sem espaço mostrou um defeito: o erro era PROCESSING_FAILED. Está corrigido, com teste.
+
+TST-COM-29: os três limites mudados só na configuração, em Free (30 s, 4 MB e áudio de 2 MB) e em Premium (40 s, 6 MB e 3 MB). Acima, LIMIT_EXCEEDED (400 na duração, 413 no tamanho do áudio); os ecrãs mostram o valor em vigor.
+
 | Requisito | Caso de uso | Componentes | Decisão | Teste | Resultado |
 | --- | --- | --- | --- | --- | --- |
 | REQ-F3-MERGE-001 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-01 | passou (2026-12-28) |
@@ -493,7 +509,7 @@ Para apanhar o arranque e o guardar, que são rápidos, pausou-se o `users` ou o
 | REQ-F3-MERGE-023 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-23 | passou (2026-12-28) |
 | REQ-F3-MERGE-024 | UC-F3-01 | Módulo juntar, Worker | DA-03 | TST-MERGE-24 | passou (2026-12-28): 20 em 20; mediana de 37 s, máximo de 38,3 s |
 | REQ-F3-MERGE-025 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-25 | passou (2026-12-29): 30 vídeos, 60,0 s e pico de 653 MiB com cache; 100 vídeos, 200,0 s e pico de 701 MiB |
-| REQ-F3-MERGE-026 | UC-F3-01 | Regras das ferramentas, Configuração | DA-04 | TST-MERGE-26 | passou (2026-12-28): 206 e 207 MiB com o espaço livre simulado; com 600 s, pico de 2,51 GB para 8,08 GB estimados, e de 2,46 GB depois da correção do 4K |
+| REQ-F3-MERGE-026 | UC-F3-01 | Regras das ferramentas, Configuração | DA-04 | TST-MERGE-26 | passou (2026-12-28): 206 e 207 MiB com o espaço livre simulado; com 600 s, 2,46 GB usados para 8,08 GB estimados |
 | REQ-F3-MERGE-027 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-27 | passou (2026-12-28): 13 ms nos 6 pontos; repetido em 2026-12-29 com a imagem ou o som atrasados 0,04, 0,2 e 0,4 s: no máximo 13 ms na aplicação, sem fotogramas perdidos no fim |
 | REQ-F3-MERGE-028 | UC-F3-01 | Interface | DA-10 | TST-MERGE-28 | parcial (2026-12-28): automático, no Chromium, com 5 vídeos; falta a passagem manual em 2 browsers |
 | REQ-F3-MERGE-029 | UC-F3-01 | Módulo juntar | DA-03 | TST-MERGE-29 | passou (2026-12-28) |
@@ -555,7 +571,7 @@ Para apanhar o arranque e o guardar, que são rápidos, pausou-se o `users` ou o
 | REQ-F3-CONVERT-024 | UC-F3-03 | Interface, Módulo conversão | DA-05 | TST-CONVERT-24 | parcial (2026-12-29): automático, no Chromium 159, os três formatos até ao fim e com som; falta a passagem manual no Chrome e no Firefox |
 | REQ-F3-CONVERT-025 | UC-F3-03 | Módulo conversão | DA-04 | TST-CONVERT-25 | passou (2026-12-29): 18 conversões, 0 erros |
 | REQ-F3-CONVERT-026 | UC-F3-03 | Interface, Regras das ferramentas | DA-10 | TST-CONVERT-26 | por executar: faltam os vídeos de telemóvel (D23) |
-| REQ-F3-CONVERT-027 | UC-F3-03 | Módulo conversão, Worker | DA-04 | TST-CONVERT-27 | passou (2026-12-29): com D01, ficheiros do mesmo tamanho e com a mesma imagem |
+| REQ-F3-CONVERT-027 | UC-F3-03 | Módulo conversão, Worker | DA-04 | TST-CONVERT-27 | passou (2026-12-29): com D01 e com D02 de 30 s, ficheiros do mesmo tamanho e com a mesma imagem |
 | REQ-F3-COM-001 | Comum | Rotas | DA-10 | TST-COM-01 | passou (2026-12-29): com juntar e com remover áudio |
 | REQ-F3-COM-002 | Comum | Rotas | DA-10 | TST-COM-02 | passou (2026-12-28) |
 | REQ-F3-COM-003 | Comum | Regras das ferramentas | DA-03 | TST-COM-03 | passou (2026-12-29) |
@@ -583,8 +599,8 @@ Para apanhar o arranque e o guardar, que são rápidos, pausou-se o `users` ou o
 | REQ-F3-COM-025 | Comum | Worker, Avisos | DA-08 | TST-COM-25 | passou (2026-12-29): 60 s, no máximo 1,3 s; 600 s em Premium, no máximo 3,0 s entre atualizações e 4,5 s entre valores no ecrã |
 | REQ-F3-COM-026 | Comum | Worker, Gestor de execuções | DA-07 | TST-COM-26 | passou (2026-12-29): 10 cancelamentos em 0,5 s ou menos, 1 na fila, 3 a gravar legendas em 0,4 s ou menos e 4 a reconhecer a fala em 3,5 s ou menos |
 | REQ-F3-COM-027 | Comum | Worker, Gestor de execuções | DA-07 | TST-COM-27 | passou (2026-12-29): 3 vezes, com aviso no browser no máximo 0,7 s depois da segunda falha |
-| REQ-F3-COM-028 | Comum | Gestor de execuções, Avisos | DA-10 | TST-COM-28 | passou (2026-12-29): os 26 códigos vistos no browser, sem dados internos. Provocados: QUOTA_EXCEEDED, INVALID_CHAIN, INSUFFICIENT_INPUTS, LIMIT_EXCEEDED, UNSUPPORTED_AUDIO, PRESET_TOO_SMALL, PRESET_LIMIT, PROCESSING_FAILED, NO_AUDIO_STREAM, INVALID_TRIM e INVALID_SPEED. Simulados (só a resposta do servidor): PERMISSION_DENIED, PROFILE_NOT_ALLOWED, INVALID_PARAMETERS, UNSUPPORTED_TARGET_FORMAT, PROJECT_BUSY, RUN_FINISHED, RUN_CANCELLED, SOURCE_UNAVAILABLE, PROCESSING_TIMEOUT, PROCESSING_INTERRUPTED, INSUFFICIENT_STORAGE, OUTPUT_CHECK_FAILED, INVALID_VIDEO, INVALID_EXTRACTION e UNSUPPORTED_EFFECT |
-| REQ-F3-COM-029 | Comum | Configuração, Regras das ferramentas | DA-10 | TST-COM-29 | passou (2026-12-28): duração e tamanho em Free, duração em Premium |
+| REQ-F3-COM-028 | Comum | Gestor de execuções, Avisos | DA-10 | TST-COM-28 | passou (2026-12-29): as 5 falhas do requisito provocadas mesmo, e os 26 códigos vistos no browser, sem dados internos. Provocados: QUOTA_EXCEEDED, INVALID_CHAIN, INSUFFICIENT_INPUTS, LIMIT_EXCEEDED, UNSUPPORTED_AUDIO, PRESET_TOO_SMALL, PRESET_LIMIT, PROCESSING_FAILED, NO_AUDIO_STREAM, INVALID_TRIM, INVALID_SPEED, INSUFFICIENT_STORAGE, OUTPUT_CHECK_FAILED e PROCESSING_INTERRUPTED. Simulados (só a resposta do servidor): PERMISSION_DENIED, PROFILE_NOT_ALLOWED, INVALID_PARAMETERS, UNSUPPORTED_TARGET_FORMAT, PROJECT_BUSY, RUN_FINISHED, RUN_CANCELLED, SOURCE_UNAVAILABLE, PROCESSING_TIMEOUT, INVALID_VIDEO, INVALID_EXTRACTION e UNSUPPORTED_EFFECT |
+| REQ-F3-COM-029 | Comum | Configuração, Regras das ferramentas | DA-10 | TST-COM-29 | passou (2026-12-29): duração, tamanho e áudio, em Free e em Premium |
 | REQ-F3-COM-030 | Comum | Worker, Rotas | DA-01 | TST-COM-30 | passou (2026-12-28) |
 | REQ-F3-COM-031 | Comum | Conjuntos | DA-10 | TST-COM-31 | passou (2026-12-29) |
 | REQ-F3-COM-032 | Comum | Conjuntos | DA-10 | TST-COM-32 | passou (2026-12-29) |

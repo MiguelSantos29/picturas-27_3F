@@ -28,11 +28,11 @@ Probabilidade e impacto são estimativas minhas: A alta, M média, B baixa. A or
 
 | ID | Cenário de falha | Prob. | Impacto | Técnica (slide 8, p. 16, salvo indicação) | Decisão | Requisito |
 | --- | --- | --- | --- | --- | --- | --- |
-| R1 | Um de três vídeos falha e o utilizador perde os outros resultados ou as operações | A | A | Modelo de domínio e de estados | DA-02 | REQ-F3-COM-010, REQ-F3-COM-014 |
-| R2 | Uma ferramenta não responde e o projeto fica bloqueado para sempre | A | A | Modelo de estados; teste de fiabilidade | DA-02, DA-08 | REQ-F3-COM-036, REQ-F3-COM-042 |
-| R12 | Um vídeo de telemóvel gravado ao alto, com a rotação guardada no ficheiro, sai com a imagem baralhada | A | A | Leitura do código e protótipo; teste TST-COM-51 | DA-01 | REQ-F3-COM-051 |
-| R11 | Um utilizador sem acesso obtém o áudio ou outros dados de outra pessoa | A | A | Análise de segurança; leitura do código | DA-09 | REQ-F3-AUDIO-026 |
-| R3 | O cancelamento coincide com o fim e o utilizador fica com o resultado e com a quota | M | A | Modelo de estados | DA-02 | REQ-F3-COM-008, REQ-F3-COM-038 |
+| R1 | Um de três vídeos falha e o utilizador perde os outros resultados ou as operações | A | A | Modelo de domínio; modelo de estados (não vem no slide) | DA-02 | REQ-F3-COM-010, REQ-F3-COM-014 |
+| R2 | Uma ferramenta não responde e o projeto fica bloqueado para sempre | A | A | Modelo de estados (não vem no slide); teste de fiabilidade | DA-02, DA-08 | REQ-F3-COM-036, REQ-F3-COM-042 |
+| R12 | Um vídeo de telemóvel gravado ao alto, com a rotação guardada no ficheiro, sai com a imagem baralhada | A | A | Leitura do código (não vem no slide) e protótipo; teste TST-COM-51 | DA-01 | REQ-F3-COM-051 |
+| R11 | Um utilizador sem acesso obtém o áudio ou outros dados de outra pessoa | A | A | Análise de segurança; leitura do código (não vem no slide) | DA-09 | REQ-F3-AUDIO-026 |
+| R3 | O cancelamento coincide com o fim e o utilizador fica com o resultado e com a quota | M | A | Modelo de estados (não vem no slide) | DA-02 | REQ-F3-COM-008, REQ-F3-COM-038 |
 | R4 | Ao juntar vídeos com fps ou som diferentes, o som e a imagem ficam com mais de 100 ms de diferença | M | A | Protótipo, medido com clarão e apito | DA-03, DA-04 | REQ-F3-MERGE-027, REQ-F3-MERGE-029 |
 | R5 | Juntar 30 vídeos passa de 2 GB de memória e derruba o worker | M | A | Teste até ao ponto de rutura; protótipo | DA-03 | REQ-F3-MERGE-025 |
 | R6 | O disco enche a meio de uma junção e falham também as outras execuções | M | A | Cálculo de carga (volume de dados) | DA-04 | REQ-F3-MERGE-026 |
@@ -53,7 +53,7 @@ A arquitetura documenta-se com vistas (slide 7, p. 29).
 
 ![Componentes](diagramas/componentes.svg)
 
-Os componentes novos vivem dentro de serviços existentes, exceto `convert_tool`. O `video_tool` tem um módulo por ferramenta (DA-01). O `projects` ganha dois módulos: o gestor de execuções (DA-02) e as regras das ferramentas (DA-10). O worker recebe cada tarefa da `video_queue` e chama os módulos de que ela precisa: efeitos, juntar, áudio e conversão. Os módulos não falam com a fila nem entre si. As respostas dos workers e o sinal de atividade voltam ao gestor de execuções pela `project_queue`.
+Os componentes novos vivem dentro de serviços existentes, exceto `convert_tool`. O `video_tool` tem um módulo por ferramenta (DA-01). O `projects` ganha dois módulos principais: o gestor de execuções (DA-02) e as regras das ferramentas (DA-10). O worker recebe cada tarefa da `video_queue` e chama os módulos de que ela precisa: efeitos, juntar, áudio e conversão. Os módulos não falam com a fila nem entre si. As respostas dos workers e o sinal de atividade voltam ao gestor de execuções pela `project_queue`.
 
 No desenho, as setas que saem do `projects` valem para o serviço todo, mesmo quando partem de um só módulo. Por exemplo, as rotas também enviam as pré-visualizações para a fila e guardam os originais, e o gestor também usa o MongoDB e faz o débito no `users`. O `frontend` aparece a chamar o `nginx`, porque o seu código corre no browser; no deployment, é o `nginx` que serve as páginas.
 
@@ -223,7 +223,7 @@ O slide 9, p. 6 refere também táticas de modificabilidade, segurança, testabi
 ### DA-08 — Prazos da tarefa e da execução
 
 - **Contexto.** O RabbitMQ volta a entregar uma tarefa sem confirmação ao fim de 30 min. Na base, as ferramentas de imagem podiam não responder.
-- **Decisão.** Uma tarefa pode demorar até 3 h (L14). Uma execução sem atividade expira ao fim de 360 ou 30 min (L13), e o arranque tem um prazo de 10 min (L22). O progresso do ecrã vai do worker para o `ws_gateway` e não chega ao `projects`. Por isso o worker envia ao `projects`, pela `project_queue`, um sinal de atividade no início de cada tentativa e, com o progresso, no máximo 1 por minuto. Só esse sinal e as respostas das tarefas renovam o prazo. O prazo da execução é maior do que o da tarefa. Os erros das ferramentas de imagem são corrigidos na origem, em `Tools/utils/tool_msg.py`, comum às 15 ferramentas de imagem do repositório.
+- **Decisão.** Uma tarefa pode demorar até 3 h (L14). Uma execução sem atividade expira ao fim de 360 ou 30 min (L13), e o arranque tem um prazo de 10 min (L22). O progresso do ecrã vai do worker para o `ws_gateway` e não chega ao `projects`. Por isso o worker envia ao `projects`, pela `project_queue`, um sinal de atividade no início de cada tentativa e, com o progresso, no máximo 1 por minuto. Só esse sinal e as respostas das tarefas renovam o prazo. O prazo da execução é maior do que o da tarefa. Os erros das ferramentas de imagem são corrigidos na origem, em `Tools/utils/tool_msg.py`, comum às 15 ferramentas de imagem da base no repositório e ao `convert` (16).
 - **Alternativas.** Confirmar a mensagem no início: rejeitada, se o worker caísse perdia-se o vídeo. Só a expiração, sem corrigir os erros: rejeitada, o utilizador esperava 30 min por um erro já conhecido.
 - **Boas consequências.** Vídeos longos terminam e os erros chegam logo. O último sinal também serve para mostrar o estado a quem recarrega a página.
 - **Más consequências.** Mais uma mensagem por minuto e por vídeo. Um worker parado sem cair só é notado ao fim de muito tempo. Com muita fila, uma execução pode expirar à espera.
@@ -254,17 +254,17 @@ O slide 9, p. 6 refere também táticas de modificabilidade, segurança, testabi
 
 | Serviço | O que mudou | O que ficou igual |
 | --- | --- | --- |
-| `frontend` | Três ecrãs, confirmação com operações, progresso com a junção, fim da execução por evento, estado lido ao abrir a página, leitor de som, textos dos erros num só ficheiro | Edição atual, exportação em PDF, partilha |
+| `frontend` | Três ecrãs, confirmação com operações, progresso com a junção, fim da execução por evento, estado lido ao abrir a página, leitor de som, textos dos erros num só ficheiro; aviso de conflito em todas as ferramentas; WebP no PDF; avisos quando o PDF, o ZIP ou "Clear Tools" falham | Edição atual, criação de ligações de partilha |
 | `nginx` | `proxy_read_timeout` de 11 min em `/api-gateway/`, sempre acima do prazo do arranque (L22): quem mudar um muda o outro. A rota `/s3-console/` saiu, porque dava os ficheiros sem pedir sessão | As outras rotas, incluindo `/s3/`, que exige endereço assinado. O limite de 1100 MB por pedido chega para o áudio |
 | `docker-compose.yaml` | Todos os portos publicados ficam em `127.0.0.1`, exceto o 8080 do `nginx`. Limite de memória só no `video_tool`, por réplica (L23), que tem também `init: true`. Health checks do `video_tool` e do `convert_tool`. Serviço e variáveis novos. As chaves das sessões e de cifra vêm do `.env` | Redes, volumes e os números dos portos |
-| `api_gateway` | Três rotas novas: carregar o áudio, estimativa e última execução. Ao eliminar um ficheiro ou uma ferramenta, entrega agora o corpo da resposta (`removedTools`). Compara sempre a sessão com o utilizador do endereço e com o `owner` (401); só as rotas de um projeto concreto aceitam `share`, que o `projects` valida. `GET /share/:shareId/project` exige só sessão válida | O resto da autenticação e as outras rotas |
+| `api_gateway` | Três rotas novas: carregar o áudio, estimativa e última execução. Ao eliminar um ficheiro ou uma ferramenta, entrega agora o corpo da resposta (`removedTools`). Compara sempre a sessão com o utilizador do endereço e com o `owner` (401); só as rotas de um projeto concreto aceitam `share`, que o `projects` valida. `share` e `owner` têm de ser um só texto válido (400). `GET /share/:shareId/project` exige só sessão válida | O resto da autenticação e as outras rotas |
 | `ws_gateway` | Evento `process-finished`; etapa no progresso; o `process-error` já não sai nas execuções | Ligações e salas |
-| `projects` | Gestor de execuções, regras, carregamento do áudio, junção, nomes únicos, cópia para o leitor, resolução com a rotação, estimativa, consulta da última execução, sinal de atividade, tipo `audio` nos resultados, cópia das imagens sem ferramentas, confirmação do envio para a fila, cancelar sem versão, apagar o áudio e a pasta com o projeto | Limites no carregamento de imagens e vídeos, partilha, cadeia de imagens |
-| `users` | Débito e devolução sem repetições, com código de erro; limpeza dos conjuntos; código no limite de conjuntos; endereço certo para apagar os projetos de uma conta | Contas, perfis, limite de 5 operações |
-| `subscriptions` | Nada | Tudo |
+| `projects` | Gestor de execuções, regras, carregamento do áudio, junção, nomes únicos, cópia para o leitor, resolução com a rotação, estimativa, consulta da última execução, sinal de atividade, tipo `audio` nos resultados, cópia das imagens sem ferramentas, confirmação do envio para a fila, cancelar sem versão, apagar o áudio e a pasta com o projeto. Verifica os identificadores do endereço, responde sempre, também quando falha, e faz o ZIP em memória | Limites no carregamento de imagens e vídeos, regras da partilha, cadeia de imagens |
+| `users` | Débito e devolução sem repetições, com código de erro; limpeza dos conjuntos; código no limite de conjuntos; endereço certo para apagar os projetos de uma conta; registos sem palavras-passe nem dados da conta | Contas, perfis, limite de 5 operações |
+| `subscriptions` | Só os registos: já não mostram o cartão nem o pedido | Tudo o resto |
 | `img_storage` | Aceita o espaço `audio` | Os espaços `src`, `out`, `preview` e `preview_cache` |
 | `rabbitmq` | `consumer_timeout` de 3 h e a fila `convert_queue` | Filas e exchange atuais |
-| `video_tool` | Módulos de juntar, áudio e conversão; cancelamento; tentativas; sinal de atividade; health check; réplicas; leitura do vídeo com a rotação | O resultado dos efeitos, legendas e fotogramas em vídeos sem rotação e sem ferramentas F3 |
+| `video_tool` | Módulos de juntar, áudio e conversão; cancelamento; tentativas; sinal de atividade; health check; réplicas; leitura do vídeo com a rotação | O resultado dos efeitos, legendas e fotogramas em vídeos sem rotação, sem ferramentas F3 e com som e imagem da mesma duração. Com durações diferentes, ver abaixo |
 | Ferramentas de imagem | Corrigido o envio de erros em `Tools/utils/tool_msg.py`; todas têm de ser reconstruídas | O processamento de cada uma |
 | `watermark_tool_ms` | Nada: vem de uma imagem externa | Tudo |
 | `convert_tool` | Serviço novo, com o mesmo health check do `video_tool` | — |
@@ -272,7 +272,7 @@ O slide 9, p. 6 refere também táticas de modificabilidade, segurança, testabi
 
 As execuções que estiverem a meio quando se instalar esta versão não têm registo e são ignoradas. Convém instalar sem execuções em curso.
 
-**O que mudou no comportamento da base.** Cada ponto diz como é agora e, quando ajuda, como era na base. Estas mudanças também se notam em projetos sem ferramentas F3. São exceções ao REQ-F3-COM-030, todas pedidas por um requisito:
+**O que mudou no comportamento da base.** Cada ponto diz como é agora e, quando ajuda, como era na base. Estas mudanças também se notam em projetos sem ferramentas F3. São exceções ao REQ-F3-COM-030. As que vêm de um requisito indicam-no:
 
 - falhas, cancelamentos e expirações devolvem agora as operações e deixam ver os outros resultados (REQ-F3-COM-008 a REQ-F3-COM-015, REQ-F3-COM-036 a REQ-F3-COM-039, REQ-F3-COM-042);
 - as falhas de uma execução, que na base apareciam uma a uma, chegam num só aviso, no fim (REQ-F3-COM-039);
@@ -287,14 +287,34 @@ As execuções que estiverem a meio quando se instalar esta versão não têm re
 - aplicar um conjunto antigo com um recorte ou uma velocidade definidos para um vídeo ignora essas ferramentas, com aviso (REQ-F3-COM-034);
 - um pedido em nome de outra pessoa dá agora 401 no `api_gateway`, com `owner` sem partilha ou com um `share` numa rota que não o valida, como as de `users` e a lista de projetos (REQ-F3-AUDIO-026). A partilha legítima não mudou;
 - apagar uma conta apaga agora os seus projetos, com as execuções, as pastas e o áudio. Na base, o `users` chamava um endereço errado e os projetos ficavam (lido no código da base, não experimentado) (REQ-F3-AUDIO-028);
-- a página de partilha abre agora para quem já fez login. Na base mostrava "Invalid or revoked link", porque o `api_gateway` recusava o pedido (REQ-F3-AUDIO-026).
+- a página de partilha abre agora para quem já fez login. Na base mostrava "Invalid or revoked link", porque o `api_gateway` recusava o pedido (REQ-F3-AUDIO-026);
+- um vídeo com som de duração diferente da imagem fica com a duração da imagem. Na base, 4 s de imagem com 2 s de som e brilho davam 50 fotogramas; agora dão 100 (`F3-contratos.md`, secção 2, "Duração do som");
+- um só resultado descarregado tem a extensão do seu formato. Na base ia sem ela, e o browser escolhia (REQ-F3-COM-019);
+- um erro 5xx sem código mostra um texto em português; na base aparecia o do servidor (REQ-F3-COM-028);
+- marcar o projeto como alterado já não exige nem sobe a versão. Na base, abrir o projeto noutro separador fazia falhar o Aplicar;
+- cada Aplicar pede confirmação e mostra as operações (REQ-F3-COM-006);
+- no ecrã, "Preset" passou a "conjunto" (REQ-F3-COM-049).
+
+Correções feitas depois da inspeção. Quase todas são de defeitos da base, e nenhuma acrescenta um requisito:
+
+- um identificador mal formado, ou um `share` ou `owner` repetido, vazio ou em objeto, recebe 400. Na base fazia cair o `projects`;
+- uma falha inesperada no `projects` recebe sempre resposta: 500 com texto geral, e a causa no registo. Na base, o pedido podia ficar sem resposta e o serviço parar;
+- apagar um projeto responde 204 logo que o projeto deixa de existir. Um passo de limpeza que falhe fica no registo e não impede os outros;
+- o ZIP é feito em memória. Na base usava uma pasta comum a todos os pedidos;
+- a pré-visualização guardada pertence a um só projeto;
+- os registos dos serviços já não mostram palavras-passe, sessões nem dados de contas;
+- o PDF aceita imagens WebP. O PDF e o ZIP avisam quando falham;
+- um conflito de versão mostra "Conflito de edição" e recarrega o projeto em todas as ferramentas, e não só na barra;
+- mudar o nome de um projeto usa a versão que o ecrã tem. Antes falhava depois de se mexer nas ferramentas;
+- se o disco encher enquanto o worker escreve, o erro é INSUFFICIENT_STORAGE e não PROCESSING_FAILED.
 
 **Limitações conhecidas**
 
 Todas continuam na versão atual. "Na base" quer dizer que já vêm da aplicação original.
 
 - Na base, apagar um projeto não apaga os originais nem os resultados do armazenamento. A fase 3 só apaga o que acrescenta: o áudio, a pasta da execução, as cópias MP4 dos resultados MOV e os resultados que estiverem a ser guardados.
-- Na base, num projeto processado várias vezes, apagar um ficheiro só apaga o resultado mais antigo desse ficheiro. Os outros ficam guardados até se limpar o projeto. Lido no código, não experimentado.
+- Na base, num projeto processado várias vezes, apagar um ficheiro só apaga o resultado mais antigo desse ficheiro. Os outros ficam guardados até se limpar o projeto. Com extrair fotogramas acontece logo na primeira execução, porque um vídeo dá vários resultados: experimentado, com 1 vídeo e 3 fotogramas ficaram 2.
+- Apagar um projeto ou uma conta deixa no volume a pasta `users/<id>/projects/<id>/runs`, vazia. Não tem ficheiros.
 - Os avisos de carregamento da base não foram traduzidos: um vídeo corrompido, por exemplo, mostra "Unreadable or corrupted video file". Não têm dados internos (REQ-F3-COM-028, REQ-F3-COM-049).
 - Duas junções ao mesmo tempo podem passar as duas a verificação do disco (L15). Se o disco acabar, a execução falha com INSUFFICIENT_STORAGE e devolve as operações.
 - Com muita fila, uma execução pode expirar à espera (L13).

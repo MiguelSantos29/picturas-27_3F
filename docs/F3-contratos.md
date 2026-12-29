@@ -27,7 +27,7 @@ A base comum e as três ferramentas estão implementadas, e os contratos descrev
 | L14 | Tempo máximo de uma tarefa até ser confirmada | 3 h (10 800 000 ms) | igual | `consumer_timeout` em `rabbitMQ/rabbitmq.conf` | PROCESSING_INTERRUPTED | Alterado: por omissão são 30 min | REQ-F3-COM-046 |
 | L15 | Espaço em disco livre para juntar | fórmula abaixo | igual | `MERGE_DISK_BITS_PER_PIXEL` (1), `MERGE_DISK_MARGIN_MB` (100) | INSUFFICIENT_STORAGE | Novo | REQ-F3-MERGE-026 |
 | L16 | Workers de vídeo | 1 | igual | `VIDEO_WORKERS` | — | Novo | REQ-F3-COM-048 |
-| L23 | Memória de cada réplica do `video_tool` | 3 GB (medido na etapa 2: pico de 2,29 GB em 4K) | igual | `VIDEO_MEM_LIMIT` | PROCESSING_INTERRUPTED | Novo | REQ-F3-COM-027, REQ-F3-MERGE-025 |
+| L23 | Memória de cada réplica do `video_tool` | 3 GB (maior pico medido, a 2026-12-28: 2,86 GB com cache, em 4K com legendas e juntar) | igual | `VIDEO_MEM_LIMIT` | PROCESSING_INTERRUPTED | Novo | REQ-F3-COM-027, REQ-F3-MERGE-025 |
 | L17 | Duração da pré-visualização | 3 s | 3 s | `VIDEO_PREVIEW_SECONDS` | — | Base | REQ-F3-COM-020 |
 | L18 | Fator de velocidade | 0,25 a 5 | igual | fixo em `Tools/video/video_processor.py` | INVALID_SPEED | Base | REQ-F3-COM-016 |
 | L19 | Fotogramas extraídos por vídeo | 1 a 100 | igual | fixo em `Tools/video/frame_extraction.py` | texto da base no pedido, INVALID_EXTRACTION na execução | Base; o código de erro é novo | REQ-F3-COM-016 |
@@ -68,7 +68,7 @@ O número L9 foi retirado e não se volta a usar.
 
 **L23.** O limite vale para cada réplica. Se for atingido e o worker cair, vale a regra das 2 tentativas (L12) e o vídeo falha com PROCESSING_INTERRUPTED. Se só o ffmpeg for terminado, o worker continua e responde PROCESSING_FAILED. Os outros serviços não têm limite: o seu consumo não mudou nesta fase, e um valor mal escolhido podia parar uma ferramenta de IA que funciona.
 
-**L15.** A estimativa é prudente de propósito: 1 bit por píxel dá mais do que o espaço usado (com 600 s, 2,51 GB usados para 8,08 GB estimados). As medições estão na secção 6 de `F3-testes.md`. Espaço estimado, em bytes:
+**L15.** A estimativa é prudente de propósito: 1 bit por píxel dá mais do que o espaço usado (com 600 s, 2,46 GB usados para 8,08 GB estimados). As medições estão na secção 6 de `F3-testes.md`. Espaço estimado, em bytes:
 
 ```
 cópias      = tamanho dos originais do projeto e do áudio de substituição, que a execução copia para a sua pasta
@@ -80,7 +80,7 @@ espaço      = cópias + (intermédios + final + retirados) × 1 bit ÷ 8 + 100 
 
 Ao converter para MOV, *final* e *retirados* contam a dobrar, por causa da cópia MP4 para o leitor. Assume-se que os resultados das imagens cabem na margem de 100 MiB. O tamanho de cada imagem é guardado ao carregar (`size_bytes`); uma imagem carregada antes desta fase não o tem e conta também para a margem. *Intermédios* conta todos os vídeos da lista, por segurança, mesmo os que passam diretamente à junção.
 
-Os intermédios são quase sem perda, por isso contam por inteiro; os resultados são comprimidos e contam metade. O valor de 1 bit por píxel é uma proposta própria, confirmada por medição na etapa 2. A conta vê cada execução sozinha: duas junções ao mesmo tempo podem passar as duas. É uma limitação assumida. Se o disco acabar a meio, a execução falha com INSUFFICIENT_STORAGE e devolve as operações.
+Os intermédios são quase sem perda, por isso contam por inteiro; os resultados são comprimidos e contam metade. O valor de 1 bit por píxel é uma proposta própria, confirmada por medição a 2026-12-28. A conta vê cada execução sozinha: duas junções ao mesmo tempo podem passar as duas. É uma limitação assumida. Se o disco acabar a meio, a execução falha com INSUFFICIENT_STORAGE e devolve as operações.
 
 | Exemplo | Vídeo produzido | Cópias | Espaço, com a margem de 100 |
 | --- | --- | --- | --- |
@@ -156,7 +156,7 @@ Exemplo: um MP4 de 60 s, 45 MiB e 1920×1080, para WebM média com som. Imagem: 
 - **Verificação.** Antes de responder, o worker abre cada ficheiro que produziu e compara a duração com a esperada. A tolerância é ± 0,1 s, ou 1 fotograma quando este dura mais (vídeos abaixo de 10 fps). Se a imagem e o som de um vídeo tiverem durações diferentes, a esperada é a da imagem. Se não começarem ao mesmo tempo, há uma só linha de tempo: a imagem é preenchida desde 0 com o primeiro fotograma e o som fica no seu lugar, com silêncio antes. Um recorte que comece depois da última imagem é um intervalo inválido. No vídeo final é ± 0,1 s mais 1 fotograma por vídeo da lista, aos fps do vídeo final: com 2 vídeos a 30 fps são 0,17 s, com 30 são 1,1 s. Fora disso, ou se o ficheiro não abrir, é OUTPUT_CHECK_FAILED.
 - **Ficheiros sem nada para fazer.** Numa execução com pelo menos uma ferramenta F3, uma imagem sem ferramentas que se lhe apliquem tem como resultado uma cópia igual, feita pelo `projects`, sem gastar quota. Sem ferramentas F3 fica como na base, que não lhe dá resultado (REQ-F3-COM-030).
 - **Execução sem nada para fazer.** Se nenhuma ferramenta se aplicar a nenhum ficheiro do projeto, a execução é recusada, como a base já faz com efeitos de vídeo num projeto sem vídeos. Com ferramentas F3, o erro é INSUFFICIENT_INPUTS (REQ-F3-CONVERT-013).
-- Os exemplos JSON são **propostas**. A base responde a um pedido aceite com o código HTTP 204, sem conteúdo. O `api_gateway` transforma-o em 201 ao acrescentar, que é o que o browser recebe.
+- A base responde a um pedido aceite com o código HTTP 204, sem conteúdo. O `api_gateway` transforma-o em 201 ao acrescentar, que é o que o browser recebe.
 - Um pedido rejeitado recebe esta estrutura:
 
 ```json
@@ -508,7 +508,7 @@ Só estes erros têm código HTTP: 400 pedido inválido, 403 perfil, permissão 
 | RUN_CANCELLED | A execução foi cancelada durante o arranque. É a resposta ao pedido de execução, não ao de cancelar | Execução cancelada. As operações foram devolvidas. | sim, tudo | REQ-F3-COM-008 | 409 |
 | PRESET_TOO_SMALL | Conjunto com menos de 2 ferramentas guardáveis | Um conjunto precisa de pelo menos 2 ferramentas que se possam guardar. | não se aplica | REQ-F3-COM-032 | 400 |
 | PRESET_LIMIT | Guardar um quinto conjunto | Já tens 4 conjuntos guardados. Elimina um para guardares outro. | não se aplica | REQ-F3-COM-032 | 409 |
-| SOURCE_UNAVAILABLE | No arranque, um original não se consegue ler ou o áudio não se consegue copiar | Não foi possível ler os ficheiros do projeto. Tenta novamente. | sim, tudo | REQ-F3-COM-011 | 503 |
+| SOURCE_UNAVAILABLE | No arranque, um original não se consegue ler ou o áudio não se consegue copiar. Na estimativa e no pedido de execução, não se conseguem ler os dados de um vídeo carregado antes da fase 3. Na pré-visualização, o áudio não se consegue copiar | Não foi possível ler os ficheiros do projeto. Tenta novamente. | sim, tudo; na estimativa e na pré-visualização não se aplica | REQ-F3-COM-011 | 503 |
 | PROCESSING_TIMEOUT | O arranque passou do prazo (L22) | O processamento parou por falta de resposta. | sim, tudo | REQ-F3-COM-011 | 503 |
 | PROCESSING_INTERRUPTED | No arranque, as tarefas não se conseguem enviar para a fila, ou o `users` não responde ao débito | O processamento foi interrompido. Tenta novamente. | sim, tudo | REQ-F3-COM-011 | 503 |
 | INSUFFICIENT_STORAGE | Sem espaço para a junção, antes de começar, ou disco cheio no arranque | Não há espaço suficiente para processar. Tenta mais tarde. | sim, se já debitou | REQ-F3-MERGE-026, REQ-F3-COM-011 | 507 |
@@ -542,10 +542,14 @@ Os erros da base que não são das ferramentas F3 ficam como estão, no estado H
 | Sem sessão válida, ou projeto de outra pessoa sem partilha | 401, do `api_gateway` | Ao abrir ou recarregar a página com a sessão expirada, termina-a e cria uma sessão anónima. A meio do uso, mostra um erro com o texto do servidor, em inglês |
 | Projeto inexistente | 404 nos pedidos que o alteram e nas ligações de partilha; 501 ao abrir um projeto próprio | Numa ligação de partilha: "Link de partilha inválido". Com 404, um erro com o texto do servidor. Com 501, o texto da ação |
 | Erro 5xx sem código num pedido do projeto, por exemplo com um serviço em baixo | 500, 501 ou 503, só com texto | O texto da ação, em português. O do servidor não aparece, porque pode dizer nomes de serviços (REQ-F3-COM-028; muda a base) |
-| Conflito de versão | 409, com `message` e `serverVersion` | Ao mexer nas ferramentas pela barra: "Conflito de edição", e recarrega o projeto. Nos outros pedidos, o erro genérico da ação |
+| Conflito de versão | 409, com `message` e `serverVersion` | Ao mudar as ferramentas, pela barra, pelos três ecrãs novos, por um conjunto, pelo assistente ou na lista (reordenar, retirar, desfazer e limpar): "Conflito de edição", e recarrega o projeto. Nos outros pedidos, como carregar ficheiros ou mudar o nome, o erro genérico da ação |
+| Partilhar um projeto com alterações por guardar | 409, com `code: "UNSAVED_CHANGES"`, `message` e `serverVersion` | O ecrã avisa antes de fazer o pedido: "Alterações não guardadas". Não é um conflito de versão |
+| Identificador mal formado no endereço, ou `share` ou `owner` que não seja um só texto válido | 400 "Invalid identifier" | O ecrã nunca os envia. Na base, faziam cair o `projects` |
+| Falha inesperada no `projects`, por exemplo com a base de dados em baixo | 500 "Internal error" | O texto da ação, em português. A causa fica só no registo |
+| O ZIP dos resultados não se consegue criar | 601, só com texto | "Erro no download" |
 | Limite de presenças (2 editores, se o dono não for Premium) | 429, com `active` e `limit` | Ao abrir um projeto partilhado: "Limite de colaboradores atingido". Nos outros pedidos, o erro genérico da ação |
 
-PROJECT_BUSY, RUN_FINISHED, RUN_CANCELLED e PRESET_LIMIT também usam o 409, mas trazem `code`. O conflito de versão não traz `code` e traz `serverVersion`. O nome repetido ao guardar um conjunto continua a ser um 409 da base só com texto.
+PROJECT_BUSY, RUN_FINISHED, RUN_CANCELLED, PRESET_LIMIT e UNSAVED_CHANGES também usam o 409, mas trazem `code`. O conflito de versão é o único que traz `serverVersion` sem `code`. O nome repetido ao guardar um conjunto continua a ser um 409 da base só com texto.
 
 ## 6. Mensagens e interface
 
@@ -603,7 +607,7 @@ Exemplo: juntar V1 (20 s, 1920×1080 a 30 fps, com som) e V2 (10 s, 1080×1920 a
 
 ```json
 { "operations": 1,
-  "limits": { "durationS": 60, "sizeMB": 100 },
+  "limits": { "durationS": 60, "sizeMB": 100, "audioMB": 50 },
   "totalDuration": 30, "totalBytes": 18874368,
   "adjustments": [
     { "imgId": "id_v2", "resolution": "1920x1080", "bars": true, "fps": 30, "silence": true } ] }
@@ -645,22 +649,26 @@ Exemplo: juntar V1 (20 s, 1920×1080 a 30 fps, com som) e V2 (10 s, 1080×1920 a
 | Erro durante uma execução | — | — | O `process-error` da base já não sai. As falhas vão todas no `process-finished` (RC7) |
 | Fim da execução | `projects` → `ws_gateway` | `ws_queue` | Nova: evento `process-finished`, a única indicação do fim |
 
+Os exemplos são mensagens reais, copiadas da fila a 2026-12-29. `…` abrevia a pasta da execução, `./images/users/<dono>/projects/<projeto>/runs/<runId>`. Os ficheiros produzidos ficam em `out/<imgId>/<passo>/<nome>`, e o vídeo final em `out/final/<nome>`. O `jobId`, que é também o `messageId`, é `<runId>-<imgId>-<passo>` ou, na junção, `<runId>-final`. O passo é o número da ferramenta na cadeia de uma imagem; um vídeo tem um só, o 0.
+
 Efeitos de um vídeo, com áudio substituído e intermédio para a junção:
 
 ```json
 {
-  "messageId": "request-…",
+  "messageId": "6b33d77ef501adde2ddf080c-6b33d77df501adde2ddf0746-0",
+  "timestamp": "2026-12-29T15:53:34.154Z",
   "procedure": "video",
   "parameters": {
     "mode": "effects",
-    "runId": "id_run",
-    "jobId": "id_job1",
-    "imgId": "id_v1",
-    "input": "…/runs/id_run/src/id_v1/b.mov",
-    "tools": [{ "procedure": "brightness", "params": { "brightness": 1.2 } }],
-    "audio": { "mode": "replace", "uri": "…/runs/id_run/src/audio/id_audio" },
-    "output": { "format": "mp4", "intermediate": true, "allowCopy": true, "uri": "…/runs/id_run/out/id_v1/b.mp4" },
-    "progress": { "user": "id_u1", "projectId": "id_p", "imgId": "id_v1" }
+    "runId": "6b33d77ef501adde2ddf080c",
+    "jobId": "6b33d77ef501adde2ddf080c-6b33d77df501adde2ddf0746-0",
+    "imgId": "6b33d77df501adde2ddf0746",
+    "input": "…/src/6b33d77df501adde2ddf0746/b.mp4",
+    "tools": [{ "procedure": "brightness", "params": { "brightness": 1.3 } }],
+    "audio": { "mode": "replace", "uri": "…/src/audio/6b33d77df501adde2ddf0771" },
+    "preview": false,
+    "output": { "format": "mp4", "intermediate": true, "allowCopy": true, "uri": "…/out/6b33d77df501adde2ddf0746/0/b.mp4" },
+    "progress": { "user": "6b33d77d103a9aaaa938e54d", "projectId": "6b33d77df501adde2ddf0739", "imgId": "6b33d77df501adde2ddf0746" }
   }
 }
 ```
@@ -695,36 +703,41 @@ Junção:
 
 ```json
 {
-  "messageId": "request-…",
+  "messageId": "6b33d77ef501adde2ddf080c-final",
+  "timestamp": "2026-12-29T15:53:43.351Z",
   "procedure": "video",
   "parameters": {
     "mode": "merge",
-    "runId": "id_run",
-    "jobId": "id_job3",
+    "runId": "6b33d77ef501adde2ddf080c",
+    "jobId": "6b33d77ef501adde2ddf080c-final",
     "inputs": [
-      { "imgId": "id_v2", "uri": "…/runs/id_run/out/id_v2/a.mp4" },
-      { "imgId": "id_v1", "uri": "…/runs/id_run/out/id_v1/b.mp4" }
+      { "imgId": "6b33d77df501adde2ddf075c", "uri": "…/out/6b33d77df501adde2ddf075c/0/a.mp4" },
+      { "imgId": "6b33d77df501adde2ddf0746", "uri": "…/out/6b33d77df501adde2ddf0746/0/b.mp4" }
     ],
-    "audio": { "mode": "replace", "uri": "…/runs/id_run/src/audio/id_audio" },
-    "output": { "format": "mp4", "quality": "medium", "allowCopy": false, "uri": "…/runs/id_run/out/final/Férias-final.mp4" },
-    "progress": { "user": "id_u1", "projectId": "id_p", "imgId": null }
+    "output": { "format": "mp4", "quality": "medium", "allowCopy": false, "uri": "…/out/final/e2e-final.mp4" },
+    "progress": { "user": "6b33d77d103a9aaaa938e54d", "projectId": "6b33d77df501adde2ddf0739", "imgId": null }
   }
 }
 ```
 
+Com uma ferramenta de áudio no vídeo final, leva também `audio`, com a mesma forma.
+
 **Tarefas interrompidas.** Todas as tarefas respondem. Uma tarefa parada pelo sinal de cancelamento, ou descartada quando sai da fila, responde com `status: "cancelled"`, sem `error`. Uma tarefa cuja pasta já não existe conta como cancelada. Não é uma falha: não entra no aviso nem na quota. A pasta da execução é apagada com a última resposta.
 
 ```json
-{ "messageId": "video-…", "correlationId": "request-…", "status": "cancelled",
-  "runId": "id_run", "jobId": "id_job1" }
+{ "messageId": "video-35ac5349-b008-4ccc-8c4e-45b8f81d97e9",
+  "correlationId": "6b33d7cff501adde2ddf0e48-6b33d7cff501adde2ddf0e14-0",
+  "timestamp": "2026-12-29T15:54:58.100107+00:00", "status": "cancelled",
+  "runId": "6b33d7cff501adde2ddf0e48", "jobId": "6b33d7cff501adde2ddf0e48-6b33d7cff501adde2ddf0e14-0",
+  "metadata": { "processingTime": 2521.067, "microservice": "picturas-video-tool-ms" } }
 ```
 
 Fim da execução:
 
 ```json
-{ "type": "process-finished", "user": "id_u1", "projectId": "id_p", "runId": "id_run",
-  "status": "completed_with_failures", "refunded": 1,
-  "failed": [{ "imgId": "id_v2", "name": "festa.mov", "code": "INVALID_VIDEO" }] }
+{ "type": "process-finished", "user": "6b33d7cd103a9aaaa938e5ac", "projectId": "6b33d7d4f501adde2ddf0f1a",
+  "runId": "6b33d7d4f501adde2ddf0f7d", "status": "completed_with_failures", "refunded": 1,
+  "failed": [{ "imgId": "6b33d7d4f501adde2ddf0f27", "name": "x.mp4", "code": "NO_AUDIO_STREAM" }] }
 ```
 
 `user` é quem iniciou a execução: só essa pessoa recebe o evento (RC11). `status` é um dos quatro estados finais da secção 6.1 e `refunded` é o número de operações devolvidas. Num cancelamento, `failed` vem vazio. Os outros campos são os da consulta da última execução.
@@ -775,7 +788,7 @@ Esboços: mostram o conteúdo, não o aspeto final. As três ferramentas aparece
 
 ### 6.4 Registo da execução (`runs`)
 
-Um documento por execução, no MongoDB do `projects` (DA-02). Os nomes são propostas.
+Um documento por execução, no MongoDB do `projects` (DA-02).
 
 | Campo | O que guarda |
 | --- | --- |
@@ -786,7 +799,9 @@ Um documento por execução, no MongoDB do `projects` (DA-02). Os nomes são pro
 | `tools` | Cópia das ferramentas no momento do pedido |
 | `files` | Por ficheiro: `imgId`, `name`, `inList`, `jobId` (`null` se não precisar de tarefa), operações debitadas, se está pronto, falhou ou falta, e o código do erro |
 | `final` | O mesmo para o vídeo final, com a ordem da lista (`order`), o vídeo culpado se a junção falhar (`imgId`) e se a tarefa já chegou à fila (`sent`); `null` sem juntar. Se o serviço parar antes de a enviar, volta a enviá-la, com o mesmo `jobId` |
-| `charged`, `chargeDay`, `refunded`, `refundPending` | Operações debitadas, dia do débito, operações devolvidas, e se a devolução ainda está por confirmar |
+| `needed`, `charged`, `chargeDay` | Operações de que a execução precisa, operações debitadas e dia do débito |
+| `refunded`, `refundOps`, `refundPending` | Operações devolvidas, operações a pedir ao `users` na devolução, e se ela ainda está por confirmar |
+| `hasFolder` | Se a pasta da execução ainda existe, para ser apagada no arranque seguinte |
 | `token` | Liga a execução aos seus resultados. É o número da execução no projeto (`activeToken`), que a base já usava. Só é atribuído depois de o pedido ser aceite: um pedido recusado, por PROJECT_BUSY ou por versão, não muda nada no projeto |
 | `chargedAdvancedTools` | Quantas ferramentas de IA ficam pagas com esta execução. Só passa para o projeto se ela não for cancelada nem falhar no arranque ou ao guardar |
 | `percent`, `stage` | O último progresso conhecido |

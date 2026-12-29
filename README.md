@@ -218,7 +218,7 @@ result also gets an MP4 copy, which only the player uses.
 | ------------------ | ------------------------- | ------------------------------------------------------------ |
 | **Docker Engine**  | 24+                       | Docker Desktop on Windows/macOS                              |
 | **Docker Compose** | v2 (`docker compose`)     | The old `docker-compose` (v1) hyphenated command is not used |
-| **RAM**            | 8 GB free (16 GB advised) | ~25 containers, several with AI models loaded                |
+| **RAM**            | 8 GB free (16 GB advised) | 33 containers, several with AI models loaded                 |
 | **Disk**           | ~15 GB free               | AI base images (PyTorch, OpenCV) are large                   |
 | **Browser**        | Any modern browser        | Must accept a self-signed certificate                        |
 
@@ -415,7 +415,7 @@ All configuration lives as `environment:` entries in `docker-compose.yaml`. The 
 | `NEXT_PUBLIC_API_BASE_URL`                    | `/api-gateway/`               | frontend               | Relative API base (keep it relative!)        |
 | `GEN_EXPAND_URL`                              | `http://generative-mock:7860` | expand_ai              | Generative image API endpoint                |
 | `VIDEO_FREE_MAX_DURATION_S` / `_MAX_SIZE_MB`  | `60` / `100`                  | projects               | Video upload limits for free accounts        |
-| `VIDEO_PREMIUM_MAX_DURATION_S` / `_SIZE_MB`   | `600` / `1024`                | projects               | Video upload limits for premium accounts     |
+| `VIDEO_PREMIUM_MAX_DURATION_S` / `_MAX_SIZE_MB` | `600` / `1024`              | projects               | Video upload limits for premium accounts     |
 | `AUDIO_FREE_MAX_SIZE_MB` / `AUDIO_PREMIUM_MAX_SIZE_MB` | `50` / `50`     | `.env`, projects       | Upload limits for the replacement audio      |
 | `RUN_START_TIMEOUT_MIN`                       | `10`                          | projects               | Minutes to start a run. nginx waits 11: raise `proxy_read_timeout` with it |
 | `RUN_VIDEO_TIMEOUT_MIN` / `RUN_IMAGE_TIMEOUT_MIN` | `360` / `30`              | projects               | Minutes without activity until a run expires, with videos / only images |
@@ -492,8 +492,9 @@ picturas-27_3F/
 
 ## 🎬 Video Tools
 
-Besides `trim` and `speed`, projects with videos have three project-wide, video-only tools. They
-run inside the existing `video_tool` worker; images in the same project skip them.
+Besides `trim` and `speed`, projects with videos have five project-wide tools. They run inside the
+existing `video_tool` worker, and images in the same project skip them, except **Converter formato**:
+it also converts images, with the `convert_tool` service.
 
 ### Automatic subtitles
 
@@ -569,7 +570,8 @@ when the project has a merge, for the final video:
 - Each video has at most one audio tool. One video and the final video may have different sounds.
 - It counts one operation per video, or one for the final video. Removing the sound of a video that
   has none is free, and extracting it fails for that video only.
-- The file belongs to the project. It is deleted when no tool uses it, and with the project.
+- The file belongs to the project. Once a tool used it, it is deleted when no tool
+  uses it any more. A file that was never used is deleted with the project.
 - A tool whose video was deleted leaves the project, with a notice. A set of tools keeps **Remove**
   or **Extract**, for every video, and leaves out **Replace**.
 
@@ -620,19 +622,15 @@ docker compose ps                         # what is running, and is it healthy?
 
 ### Live code reloading
 
-`users`, `subscriptions`, `apiGateway` and `frontend` bind-mount their source directory into
-the container, so edits on the host are visible inside it. The Node services run under
-`nodemon` and reload automatically.
+`users`, `subscriptions` and `apiGateway` bind-mount their source directory into the container and
+run under `nodemon`, so edits on the host reload automatically.
 
 The **frontend image is built for production** (`bun run build` / `bun start`), so a source edit
-will **not** hot-reload. For frontend development either rebuild:
+will **not** hot-reload. Rebuild it:
 
 ```bash
 docker compose up -d --build frontend
 ```
-
-...or switch `frontend/Dockerfile` to the dev command already prepared there
-(`CMD ["bun", "dev"]`, commented out at the bottom of the file).
 
 Python tools have no bind mount — rebuild them after every change:
 
@@ -659,7 +657,8 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt   # once
 .venv/bin/python -m pytest -q tests
 ```
 
-Without ffmpeg on the host, run them in the already-built worker image instead:
+The ffmpeg of Homebrew has no `subtitles` filter: with it, the 6 caption tests fail. They pass in the
+container. To use it, or without ffmpeg on the host, run the tests in the already-built worker image instead:
 `docker compose run --rm video_tool sh -c "pip install -q pytest && python -m pytest -q tests"`.
 
 The tests of the image converter and of the shared helpers run from `Tools/`, with Pillow, NumPy, pika,
@@ -699,6 +698,9 @@ BASE_URL=https://localhost:8080 npm test
 ```
 
 To use a browser that is already installed, give its path in `CHROME`.
+
+`e2e/measurements/` has the scripts of the measurements (times, limits, a full disk, a worker
+that dies). They change the test instance: read its `README.md` first.
 
 For manual tests, `samples/video/` has a valid 10 s 720p MP4, a MOV, a 90 s video that the free
 plan must reject and a corrupted file — see its `README.md` for the expected result of each.
@@ -743,8 +745,8 @@ The browser blocks mixed content and insecure WebSockets. Make sure every reques
 **`Bind for 0.0.0.0:8080 failed: port is already allocated`**
 Another process holds the port. Find it with `lsof -i :8080` (macOS/Linux) or
 `netstat -ano | findstr :8080` (Windows) and stop it. Do not remap Nginx to another host
-port: `FRONTEND_URL` and the frontend's WebSocket URL both assume `8080`, so the page would
-load while presigned image URLs and live updates kept pointing at the old port.
+port: `FRONTEND_URL` assumes `8080`, so the page would load while the signed addresses of the
+images kept pointing at the old port.
 
 **A tool container keeps restarting**
 Check `docker compose logs <tool>_tool`. The usual causes are RabbitMQ not being healthy yet

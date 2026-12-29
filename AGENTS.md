@@ -28,7 +28,8 @@ Behind the gateway:
 - `users/`: accounts, login (JWT), profiles and the daily operations quota (MongoDB).
 - `projects/`: orchestrator. Owns projects, media, pipelines and processing (MongoDB).
 - `subscriptions/`: plans and mock payments (MongoDB).
-- `imageStorageService/`: S3 façade with the stages `src`, `out`, `preview`, `preview_cache`.
+- `imageStorageService/`: S3 façade with the stages `src`, `out`, `preview`, `preview_cache`,
+  `audio`.
 - `Tools/<tool>/`: one Python microservice per effect, consuming `<tool>_queue` on the
   `picturas` direct exchange (RabbitMQ) and reading/writing the shared `image_data` volume.
   - Image tools (PIL): `binarization`, `border`, `brightness`, `contrast`, `cut`, `resize`,
@@ -97,8 +98,9 @@ Behind the gateway:
   each video before the merge and the one of the final video after it. `Tools/video/audio.py` has one
   piece per mode and copies the picture when only the sound changes. Extracting gives an M4A.
 - The replacement file (MP3 or M4A) goes to `POST .../audio` and is checked by its content
-  (`projects/utils/audio.js`). `audioFiles.js` deletes it when no tool uses it, but never while a
-  starting run copies it. A tool whose target is gone leaves the project, and comes in `removedTools`.
+  (`projects/utils/audio.js`). Once it was used, `audioFiles.js` deletes it when no tool uses it, but
+  never while a starting run copies it; one never used goes with the project. A tool whose target is
+  gone leaves the project, and comes in `removedTools`.
 - `convert` has a `video` part (`format`, `quality`) and an `image` part (`format`); one per project, always
   last. `projects/utils/conversion.js` says beforehand if a video stays equal, is copied or compressed, which
   sets its cost; `Tools/video/conversion.py` decides it when it runs. Change both together:
@@ -133,7 +135,8 @@ cd Tools/video && python3 -m venv .venv && .venv/bin/pip install -r requirements
 ```
 
 Browser tests of the whole application: `e2e/`, see "Testing in the browser" in `README.md`. They
-leave accounts and projects behind, so never point them at an instance with real data.
+leave accounts and projects behind, so never point them at an instance with real data. The scripts of the
+measurements are in `e2e/measurements/`, with their own README.
 
 - Open `https://localhost:8080` (https, port 8080) and accept the self-signed certificate.
 - `users`, `subscriptions` and `apiGateway` bind-mount their source and reload with nodemon.
@@ -169,6 +172,11 @@ leave accounts and projects behind, so never point them at an instance with real
   with an error by `Tools/utils/tool_msg.py`.
 - The users service answers some errors with non-standard 701/702 statuses. A refused charge is a
   403 with `QUOTA_EXCEEDED`.
+- Routes of `projects` come from `utils/asyncRouter.js`, which gives a rejected promise to
+  `middleware/errorHandler.js`. With the router of Express it would end the process. Identifiers of the
+  address are checked by `middleware/checkIds.js`.
+- A tool screen of the frontend that changes the project passes its errors to `useProjectConflict` first:
+  it tells a version conflict and reads the project again.
 - Every step of `runManager.js` may be repeated: `maintain()` takes up what a passing failure left
   halfway, and `utils/passingErrors.js` says which errors make an answer stay in the queue.
 - `proxy_read_timeout` of `/api-gateway/` must stay above `RUN_START_TIMEOUT_MIN`.

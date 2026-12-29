@@ -53,7 +53,7 @@ Os diagramas estão em `docs/diagramas/`: o ficheiro `.puml` é a fonte e o `.sv
 | Alterar as ferramentas do projeto | Cancela a execução que ainda não está a finalizar | REQ-F3-COM-040 |
 | Eliminar um ficheiro ou o projeto | Cancela a execução que ainda não está a finalizar. Retira, com aviso, a ferramenta de áudio que fica sem alvo. Com o projeto apagam-se os áudios | REQ-F3-COM-041, REQ-F3-AUDIO-028, REQ-F3-AUDIO-030 |
 | Apagar a conta | Apaga também os projetos, com as mesmas regras | REQ-F3-AUDIO-028 |
-| Abrir um projeto partilhado | O gateway confirma a sessão, o dono e a partilha | REQ-F3-AUDIO-026 |
+| Abrir um projeto partilhado | O gateway confirma a sessão e o dono; o `projects` confirma a partilha | REQ-F3-AUDIO-026 |
 | Pré-visualizar um ficheiro | Inclui o áudio do vídeo; não inclui juntar nem converter | REQ-F3-COM-020 |
 | Descarregar os resultados | Nomes únicos, M4A e sem a cópia para o leitor | REQ-F3-COM-019, REQ-F3-AUDIO-020, REQ-F3-CONVERT-011 |
 | Guardar um conjunto de ferramentas | Sem referências a vídeos e sem as ferramentas que dependem de um ficheiro do projeto | REQ-F3-COM-031 a REQ-F3-COM-033 |
@@ -102,7 +102,7 @@ Os diagramas estão em `docs/diagramas/`: o ficheiro `.puml` é a fonte e o `.sv
 - As transições T14 a T17 não estão no desenho, para ele se ler bem.
 - Só pode existir uma execução nos quatro primeiros estados por projeto. Outro pedido recebe `PROJECT_BUSY`.
 - **Versão do projeto.** Compara-se antes de criar o registo, para um pedido com uma versão antiga não ocupar o lugar de um pedido válido, e outra vez logo depois de o criar e antes do débito. Se tiver mudado, o pedido recebe o 409 da base e o registo, se já existir, é apagado, como se a T1 não tivesse acontecido. Depois disso, um ficheiro novo entra só na execução seguinte e mudar ferramentas é sempre a T4. O arranque já não sobe a versão. Na base subia-a, e o browser só a recebia no fim, por isso qualquer alteração feita durante o arranque dava um conflito.
-- **Resultados anteriores.** Só são substituídos por uma execução Concluída ou Concluída com falhas, no momento em que esta publica os seus. Uma execução Falhada ou Cancelada mantém-nos.
+- **Resultados anteriores.** Só são substituídos por uma execução Concluída ou Concluída com falhas, no momento em que esta publica os seus. Uma execução Falhada ou Cancelada mantém-nos. A regra é só sobre execuções: mudar ou apagar ferramentas e apagar ficheiros também retira resultados, como na base.
 - **Devolução.** É uma só por execução e faz-se ao chegar ao estado final. O que a T14 manda devolver é devolvido com a T13 ou, se guardar falhar, com a T18.
 - O pedido de execução só recebe 201 na T2. Na T3 recebe o erro da falha e na T4 recebe 409 com RUN_CANCELLED (`F3-contratos.md`, L22).
 - Em *A finalizar* e nos estados finais, um cancelamento recebe `RUN_FINISHED` (REQ-F3-COM-038).
