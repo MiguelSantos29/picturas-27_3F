@@ -35,6 +35,8 @@ Behind the gateway:
     `rotate`, `saturation`; `watermark` runs from a pre-built public image.
   - AI tools: `bg_remove_ai`, `cut_ai`, `expand_ai` (uses `generative-mock/`), `obj_ai`,
     `people_ai`, `text_ai`, `upgrade_ai`.
+  - `convert` (PNG, JPEG, WebP) is the only one that looks for the cancellation signal and has a health
+    check; its image takes `heartbeat.py` and `cancellation.py` from `Tools/video/`.
   - `Tools/utils/`: shared RabbitMQ, image I/O and message helpers.
   - `Tools/video/` (`video_tool`): the single video worker, see below.
 - `rabbitMQ/definitions.json`: queues, exchange and bindings.
@@ -84,13 +86,12 @@ Behind the gateway:
   is a frame manifest; preview is a contact sheet across the edited timeline. The
   orchestrator saves each frame as a separate image Result with the source `img_id`
   and unique result ID/name. Register all batch Process records before dispatch.
-- `merge` is video-only, project-wide, unique and last; it cannot be used with `extract_frames`.
+- `merge` is video-only, project-wide and unique, after the effects; it cannot be used with `extract_frames`.
   Its rules (accepted values, limits, order, cost, permission, forbidden pairs, space) live only in
   `projects/utils/toolRules.js`; the frontend shows what `POST .../process/estimate` answers. The
   list (`params.order`) follows the videos added to and deleted from the project. A run with it has
   two phases: the effects of each video, then state `merging` with one task (`final` in the run)
-  that `Tools/video/merge.py` does. Its result has `img_id: null`. The rules have room for the
-  convert tool, which does not exist yet.
+  that `Tools/video/merge.py` does. Its result has `img_id: null`.
 - `audio_remove`, `audio_replace` and `audio_extract` have a `target`: `each` video, `one` (`imgId`)
   or `final`, the merged one. A video has at most one of them. They come after the effects, the ones of
   each video before the merge and the one of the final video after it. `Tools/video/audio.py` has one
@@ -98,6 +99,13 @@ Behind the gateway:
 - The replacement file (MP3 or M4A) goes to `POST .../audio` and is checked by its content
   (`projects/utils/audio.js`). `audioFiles.js` deletes it when no tool uses it, but never while a
   starting run copies it. A tool whose target is gone leaves the project, and comes in `removedTools`.
+- `convert` has a `video` part (`format`, `quality`) and an `image` part (`format`); one per project, always
+  last. `projects/utils/conversion.js` says beforehand if a video stays equal, is copied or compressed, which
+  sets its cost; `Tools/video/conversion.py` decides it when it runs. Change both together:
+  `Tools/video/tests/conversion_modes.json` has the cases that the tests of the two share. Each format is one
+  entry of `Tools/video/formats.py`. `output.convert` in the message says that the user chose the format.
+- A MOV result has a second file, `player_key`: only for the player, never in a download. Whoever deletes a
+  result uses `projects/utils/resultFiles.js`.
 - Presets (`users/routes/presets.js`) keep no reference to videos: `merge` loses its list, and `trim`
   and `speed` of one video stay out. `POST .../reorder` with `{source: "preset", tools}` applies one.
 - In projects with videos the frontend hides image-only tools (AI, watermark) and PDF export.

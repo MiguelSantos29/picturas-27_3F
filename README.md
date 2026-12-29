@@ -35,6 +35,7 @@ PictuRAS is a web-based image and video editing platform that combines tradition
 - **Geometric Operations**: resize, rotate, crop
 - **Filters and Effects**: binarization, borders, watermark
 - **Bulk Processing**: apply a pipeline of tools to multiple images
+- **Convert format**: turn every image into PNG, JPEG or WebP
 
 ### Video Editing
 
@@ -48,10 +49,11 @@ PictuRAS is a web-based image and video editing platform that combines tradition
 - **Merge videos**: join the videos of a project into one, in the order you choose
 - **Manage audio**: remove, replace (MP3 or M4A) or extract the sound, in one video, in all of them or
   in the merged one
+- **Convert format**: MP4, MOV or WebM in three qualities, copying what does not need to be encoded again
 - **Shared effects**: brightness, contrast, saturation, binarization, border, resize, rotate and
   crop also apply to every frame of a video
 - **Fast preview**: previews render only the first 3 s (`VIDEO_PREVIEW_SECONDS`)
-- **Export**: always MP4 (H.264 + AAC), keeping the original audio unless you change it; extracted
+- **Export**: MP4 (H.264 + AAC) unless you convert it, keeping the original audio unless you change it; extracted
   sound is M4A
 - AI tools, watermark and PDF export are image-only and hidden in projects that contain videos
 
@@ -114,7 +116,7 @@ are **not** published to the host unless noted otherwise — they talk to each o
    └────────┘ └────────┘ │     └────────┘   │
                          │                  │
                     ┌────▼──────────────────┴────┐
-                    │      RabbitMQ  :5672       │◄─── 16 image tools + video_tool
+                    │      RabbitMQ  :5672       │◄─── 17 image tools + video_tool
                     │    exchange "picturas"     │     (one queue per tool)
                     └────────────────────────────┘
 ```
@@ -148,7 +150,7 @@ image from the shared `image_data` volume, and publishes the result back to the 
 exchange:
 
 `binarization` · `border` · `brightness` · `contrast` · `cut` · `resize` · `rotate` ·
-`saturation` · `watermark` · `bg_remove_ai` · `cut_ai` · `expand_ai` · `obj_ai` · `people_ai` ·
+`saturation` · `convert` · `watermark` · `bg_remove_ai` · `cut_ai` · `expand_ai` · `obj_ai` · `people_ai` ·
 `text_ai` · `upgrade_ai`
 
 > The `watermark` tool runs from a pre-built public image
@@ -166,7 +168,9 @@ same worker (`Tools/video/subtitles.py`, `Tools/video/frame_extraction.py`). To 
 `projects` first sends one message per video with effects, which gives an almost lossless file, and
 then one message with all of them (`Tools/video/merge.py`), so that only the last encoding loses
 quality. The audio tools (`Tools/video/audio.py`) come after the effects of each video, or after the
-merge.
+merge. Converting (`Tools/video/conversion.py`, with one entry per format in `Tools/video/formats.py`)
+is the last step: a video is only compressed once, and not at all when a copy is enough. Each MOV
+result also gets an MP4 copy, which only the player uses.
 
 ### Infrastructure
 
@@ -443,7 +447,7 @@ picturas-27/
 │   ├── utils/                #   shared helpers (RabbitMQ, image I/O, messages)
 │   ├── models/               #   pre-downloaded ML weights (e.g. yolov5su.pt)
 │   ├── bg_remove_ai/  cut_ai/  expand_ai/  obj_ai/  people_ai/  text_ai/  upgrade_ai/
-│   ├── binarization/  border/  brightness/  contrast/  cut/  resize/  rotate/  saturation/
+│   ├── binarization/  border/  brightness/  contrast/  convert/  cut/  resize/  rotate/  saturation/
 │   └── video/                #   video_tool: ffmpeg worker for whole video pipelines
 ├── e2e/                      # Browser tests of the whole application (Playwright)
 ├── samples/video/            # Sample videos for manual tests (valid, MOV, too long, corrupted)
@@ -541,6 +545,27 @@ when the project has a merge, for the final video:
 - A tool whose video was deleted leaves the project, with a notice. A set of tools keeps **Remove**
   or **Extract**, for every video, and leaves out **Replace**.
 
+### Convert format
+
+Choose **Converter formato** in the toolbar, with a file open or in the grid of the project. Videos and
+images have separate choices, and a project may use only one of them:
+
+- **Videos** to MP4 or MOV (H.264 + AAC) or WebM (VP9 + Opus), in high, medium or low quality. **Web**
+  is MP4 in medium quality and **Mobile** is MP4 in low quality. The screen says what happens to each
+  video and how large it should be.
+- In high quality, the picture and the sound that already have the right codec are copied, each one
+  for itself. A video that already has the format stays the same file.
+- **Images** to PNG, JPEG or WebP. In a JPEG, what was transparent becomes white.
+- It counts one operation per resulting video, except when the result is the original file. Images
+  are free, and the only ones that an anonymous user can convert.
+- Converting is the last step, after the merge. It cannot be used with **Extract frames** nor with
+  extracting the sound, and the preview does not show it.
+- The player shows an MP4 copy of each MOV, because some browsers cannot play it. Downloads always have
+  the MOV.
+
+The estimated sizes come from `PICTURE_FACTORS` in `projects/utils/conversion.js`.
+`Tools/video/tests/calibrate_estimate.py` measures them with videos of your own.
+
 ### Playback
 
 Videos never autoplay or loop: they play only when started, and pause when you leave their
@@ -602,6 +627,9 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt   # once
 
 Without ffmpeg on the host, run them in the already-built worker image instead:
 `docker compose run --rm video_tool sh -c "pip install -q pytest && python -m pytest -q tests"`.
+
+The tests of the image converter and of the shared helpers run from `Tools/`, with Pillow, NumPy, pika,
+pytz and pytest installed: `python -m pytest -q convert utils`.
 
 The media tests use real FFmpeg; speech recognition is simulated, so no model is downloaded.
 The orchestration tests for the video pipeline and frame extraction run inside `projects`:

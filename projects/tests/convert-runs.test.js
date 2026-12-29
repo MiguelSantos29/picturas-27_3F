@@ -158,6 +158,49 @@ describe('convert: runs', { skip }, () => {
     assert.deepEqual(await state(), ['failed', 2, 5]);
   });
 
+  test('TST-MERGE-20, E19: song in the final video and WebM; the merge fails and all comes back', async () => {
+    await open({ files: ['a.mp4', 'b.mp4'], tools: [bright, toVideo('webm')], name: 'a/b' });
+    await merge('a.mp4', 'b.mp4');
+    const song = await w.audio();
+    assert.equal((await w.request('POST', '/tool', { body: tool('audio_replace', { target: 'final', audioId: song.id }) })).status, 204);
+    assert.deepEqual((await w.project()).tools.map((t) => t.procedure), ['brightness', 'merge', 'audio_replace', 'convert'], 'TST-COM-03');
+    await started();
+    assert.equal(w.left(), 0);
+    await w.reply('a.mp4');
+    await w.reply('b.mp4');
+    assert.equal(outputOf('final').name, 'a_b-final.webm', 'TST-MERGE-30');
+    assert.equal(w.task('final').parameters.audio.mode, 'replace');
+    await w.fail('final', 'PROCESSING_FAILED');
+    assert.deepEqual(await state(), ['failed', 5, 5]);
+    assert.deepEqual(await w.results(), []);
+  });
+
+  test('TST-COM-14: whichever video fails, the other two are published in the place of the previous ones', async () => {
+    const files = ['a.mp4', 'b.mp4', 'c.mp4'];
+    await open({ files, tools: [toVideo('webm')], left: 9 });
+    for (const [i, bad] of files.entries()) {
+      await started();
+      for (const name of files) await (name === bad ? w.fail(name, 'INVALID_TRIM') : w.reply(name));
+      assert.deepEqual(await state(), ['completed_with_failures', 1, 9 - 2 * (i + 1)]);
+      assert.deepEqual(await w.results(), files.filter((name) => name !== bad).map((name) => name.replace('mp4', 'webm')));
+    }
+  });
+
+  test('TST-CONVERT-13: a format for the videos leaves the image as it was; brightness changes both', async () => {
+    await open({ files: ['a.mp4', 'i.png'], tools: [toVideo('mov')] });
+    await started();
+    assert.equal(w.sent.length, 1);
+    await replyMov('a.mp4');
+    assert.deepEqual(await state(), ['completed', 0, 4]);
+    assert.deepEqual(await w.results(), ['a.mov', 'i.png']);
+    assert.equal((await w.request('POST', '/tool', { body: bright })).status, 204);
+    await started();
+    await replyMov('a.mp4');
+    await w.reply('i.png');
+    assert.deepEqual(await state(), ['completed', 0, 2]);
+    assert.deepEqual(await w.results(), ['a.mov', 'i.png']);
+  });
+
   test('TST-COM-08/12/36: cancelling and expiring', async () => {
     for (const [end, last] of [[() => w.cancel(), 'cancelled'], [() => w.age(361), 'failed']]) {
       await open({ files: ['a.mp4', 'i.png'], tools: [toBoth('webm', 'jpeg')] });

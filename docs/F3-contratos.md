@@ -2,7 +2,7 @@
 
 Limites, entradas, saídas, combinações, quota, erros e mensagens das três ferramentas da fase 3. Este ficheiro é o único sítio com os valores: os outros apontam para aqui. Os termos estão no glossário de [F3-modelos.md](F3-modelos.md).
 
-A base comum, juntar vídeos e gerir áudio já estão implementados; converter está por implementar. *Novo* quer dizer que não existia na base da aplicação. Os valores medidos estão em [F3-testes.md](F3-testes.md), secção 6.
+A base comum e as três ferramentas estão implementadas. *Novo* quer dizer que não existia na base da aplicação. Os valores medidos estão em [F3-testes.md](F3-testes.md), secção 6.
 
 ## 1. Limites
 
@@ -385,6 +385,7 @@ Há uma só ferramenta converter por projeto, com uma parte para os vídeos e ou
 | Caso-limite | Resultado esperado |
 | --- | --- |
 | PNG com transparência para JPEG | Fundo branco |
+| Fotografia com a orientação só indicada no ficheiro (EXIF) | A imagem é rodada e a indicação sai |
 | Imagem já no formato escolhido | O conteúdo fica igual. Só a extensão pode mudar: `.jpeg` passa a `.jpg` |
 | Projeto misto, só com a parte `image` | Os vídeos sem outras ferramentas saem como em 2.2, sem gastar quota |
 | Imagem corrompida | Falha só essa imagem: PROCESSING_FAILED |
@@ -560,7 +561,7 @@ PROJECT_BUSY, RUN_FINISHED, RUN_CANCELLED e PRESET_LIMIT também usam o 409, mas
 | `POST /:user/:project/preview/:img` | Já existe. Num vídeo, passa a incluir o áudio desse vídeo e ignora juntar, o áudio do vídeo final e converter. Com extrair áudio, mostra o vídeo com o som original, depois do recorte e da velocidade. Não cria execução, não debita e pode ser pedida durante uma execução. O resultado chega no evento `preview-ready` e um erro no `preview-error`, com código, como na base |
 | `POST /:user/:project/reorder` | Tem dois usos, que se distinguem pelo corpo. Uma lista de ferramentas, como na base, é reordenar as do próprio projeto: o recorte e a velocidade mantêm-se. O assistente de IA da base usa esta forma para trocar todas as ferramentas pela sua sugestão: as ferramentas F3 que não vierem na lista saem do projeto e o seu áudio é apagado. `{ "source": "preset", "tools": [...] }` é aplicar um conjunto: ignora o recorte e a velocidade com `imgId` e devolve os seus nomes em `omitted` (RC3), com `applied`, que é falso se não sobrar nenhuma ferramenta; nesse caso o projeto fica como estava. Nos dois casos valida tudo antes de mudar |
 | `DELETE /:user/:project/img/:img` e `DELETE .../tool/:tool` | Se uma ferramenta de áudio ficar sem alvo, a resposta inclui `removedTools`, uma lista com `procedure`, `reason` (`VIDEO_DELETED`, `NO_VIDEOS` ou `NO_FINAL_VIDEO`) e, no primeiro motivo, `name`, o nome do vídeo. Só o vê quem fez a alteração. O `api_gateway`, que hoje responde 204 sem conteúdo, passa a responder 200 com o corpo quando há `removedTools` |
-| `DELETE /:user/:project` | Cancela a execução e apaga o áudio de substituição e a pasta da execução. Se ela estiver a finalizar, já não se cancela, mas os resultados que está a guardar também são apagados. Os originais e os resultados que a base deixa no armazenamento continuam lá: é uma limitação da base |
+| `DELETE /:user/:project` | Cancela a execução e apaga o áudio de substituição e a pasta da execução. Se ela estiver a finalizar, já não se cancela, mas os resultados que está a guardar também são apagados. As cópias MP4 dos resultados MOV saem. Os originais e os resultados que a base deixa no armazenamento continuam lá: é uma limitação da base |
 | `GET /:user/:project/process/url` | Cada MOV traz também `player_url`, a cópia para o leitor. Um M4A tem o tipo `audio`; hoje só há imagem, vídeo e texto. O mesmo tipo e o `player_url` valem nos resultados de um projeto partilhado (`GET /share/:shareId/project`) e no ecrã, que mostra um leitor de som |
 | `POST` e `PATCH /users/:user/presets` | Tiram as referências a vídeos e as ferramentas que dependem de um ficheiro do projeto (RC1 e RC2); a resposta inclui `omitted`, com os nomes das que ficaram de fora por dependerem de um ficheiro, `conflicting`, com as duas de áudio que passariam a chocar, e `widened`, com as que passaram a ser de todos os vídeos. O quinto conjunto dá PRESET_LIMIT |
 | `GET /users/:user/process/:n` | Só entre serviços; é o pedido com que a base debita. Passa a levar `runId` |
@@ -630,7 +631,7 @@ Exemplo: juntar V1 (20 s, 1920×1080 a 30 fps, com som) e V2 (10 s, 1080×1920 a
 | --- | --- | --- | --- |
 | Efeitos de um vídeo | `projects` → `video_tool` | `video_queue` | `runId`, `jobId`, `progress`; `tools` só com os efeitos deste vídeo; `audio`; `output` com o formato, a qualidade, se pode copiar e se é intermédio |
 | Junção | `projects` → `video_tool` | `video_queue` | `runId`, `jobId`, `progress`, `mode: "merge"`, `inputs` (vídeo e ficheiro, por ordem), `audio`, `output` |
-| Conversão de uma imagem | `projects` → `convert_tool` | `convert_queue` (nova) | O formato habitual das ferramentas de imagem, com `format` |
+| Conversão de uma imagem | `projects` → `convert_tool` | `convert_queue` (nova) | O formato habitual das ferramentas de imagem, com `format`. Procura o sinal de cancelamento antes de começar e, se o encontrar, responde `cancelled` |
 | Pré-visualização de um vídeo | `projects` → `video_tool` | `video_queue` | `mode: "effects"`, `preview: true`, `progress` e `audio`. Leva `previewId` em vez de `runId`. Não envia sinal de atividade |
 | Resposta do worker | `video_tool` → `projects` | `project_queue` | `runId`, `jobId`; `output.playerURI` no MOV; códigos novos; num erro, `error.imgId` com o vídeo culpado, também na junção, ou `null` se não houver um. `status` passa a ter também `cancelled`: a tarefa foi interrompida ou descartada na fila |
 | Sinal de atividade | `video_tool` → `projects` | `project_queue` | Novo: `type: "activity"`, `runId`, `jobId`, `attempt`, `stage`, `percent`. Sai no início de cada tentativa e, com o progresso, no máximo 1 por minuto |
@@ -740,7 +741,7 @@ Esboços: mostram o conteúdo, não o aspeto final. As três ferramentas aparece
 
 ![Ecrã gerir áudio](diagramas/ecra-audio.svg)
 
-**Converter formato.** As predefinições só preenchem os campos. A tabela diz o que acontece a cada vídeo. O aviso aparece em cada vídeo que já está no formato escolhido e cuja conversão conta 1 operação (REQ-F3-CONVERT-005). O esboço mostra a predefinição Web já escolhida; sem predefinição, a qualidade começa em alta.
+**Converter formato.** As predefinições só preenchem os campos. A tabela diz o que acontece a cada vídeo. O aviso aparece em cada vídeo que já está no formato escolhido e cuja conversão conta 1 operação (REQ-F3-CONVERT-005). O esboço mostra a predefinição Web já escolhida; sem predefinição, a qualidade começa em alta. O formato dos vídeos também pode ficar em "Não converter", para converter só as imagens; com as duas partes assim, não há nada para guardar.
 
 ![Ecrã converter](diagramas/ecra-converter.svg)
 
