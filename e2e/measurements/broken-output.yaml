@@ -1,0 +1,4 @@
+# TST-COM-28: a worker whose ffmpeg leaves results with half a second
+services:
+  video_tool:
+    volumes: ["./e2e/measurements/broken-ffmpeg.sh:/usr/local/bin/ffmpeg:ro"]

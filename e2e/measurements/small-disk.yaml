@@ -1,0 +1,9 @@
+# TST-COM-28: the runs have 60 MB, in memory. The volume of the application is not used.
+services:
+  projects:
+    volumes: ["small_data:/app/images"]
+  video_tool:
+    volumes: ["small_data:/app/images"]
+volumes:
+  small_data:
+    driver_opts: { type: tmpfs, device: tmpfs, o: "size=60m" }

@@ -19,6 +19,9 @@ const SAMPLES = path.join(__dirname, "../samples/video");
 const BRIGHTNESS = { procedure: "brightness", params: { brightness: 1.3 } };
 const OPEN = ["starting", "processing", "merging", "finalizing"];
 
+// What a message of the screen must never have (TST-COM-28)
+const INTERNAL = /ffmpeg|ffprobe|\/app\/|\/tmp\/|images\/users|rabbitmq|mongo|seaweed|video_tool|ECONN|Traceback|\w+\.(js|py)\b|[A-Z]{4,}_[A-Z]{4,}/;
+
 const api = axios.create({ baseURL: `${BASE}/api-gateway/`, validateStatus: () => true });
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const sample = (name) => path.join(SAMPLES, name);
@@ -63,11 +66,11 @@ async function lengths(url) {
   return Object.fromEntries(JSON.parse(out).streams.map((s) => [s.codec_type, Number(s.duration)]));
 }
 
-// A new free account, with 5 operations a day, or an anonymous one
-async function newAccount({ anonymous } = {}) {
+// A new free account, with 5 operations a day, or one of another profile
+async function newAccount({ anonymous, type = "free" } = {}) {
   const id = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
   const { user, jwt } = check(await api.post("users/", anonymous ? { type: "anonymous" } : {
-    name: "e2e test", email: `e2e-${id}@example.test`, password: "Test1234!", type: "free",
+    name: "e2e test", email: `e2e-${id}@example.test`, password: "Test1234!", type,
   }), "register");
   const token = jwt?.token ?? jwt;
   return { id: user._id, user, token, headers: { Authorization: `Bearer ${token}` } };
@@ -145,5 +148,5 @@ const showsResults = (page) => page.waitForURL(/mode=results/, { timeout: 60000 
 
 module.exports = {
   api, sleep, sample, makeVideo, makeImage, download, lengths, newAccount, remaining, newProject, newBrowser,
-  apply, processing, percent, showsResults, BRIGHTNESS,
+  apply, processing, percent, showsResults, BRIGHTNESS, INTERNAL,
 };

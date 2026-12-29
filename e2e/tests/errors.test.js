@@ -9,7 +9,7 @@ const h = require("../helpers");
 
 const EDIT = "?mode=edit&view=carousel";
 const LEAK = "spawn ffmpeg /app/images/users/1/runs/2/out.mp4: connect ECONNREFUSED rabbitmq:5672";
-const INTERNAL = /ffmpeg|ffprobe|\/app\/|\/tmp\/|images\/users|rabbitmq|mongo|seaweed|video_tool|ECONN|Traceback|\w+\.(js|py)\b|[A-Z]{4,}_[A-Z]{4,}/;
+const { INTERNAL } = h;
 const shown = { real: new Set(), simulated: new Set() };
 
 const video = (name, options) => h.makeVideo(name, { seconds: 2, ...options });

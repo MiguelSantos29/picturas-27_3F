@@ -1,0 +1,10 @@
+# TST-COM-29: other limits, without changing the code
+services:
+  projects:
+    environment:
+      VIDEO_FREE_MAX_DURATION_S: 30
+      VIDEO_FREE_MAX_SIZE_MB: 4
+      VIDEO_PREMIUM_MAX_DURATION_S: 40
+      VIDEO_PREMIUM_MAX_SIZE_MB: 6
+      AUDIO_FREE_MAX_SIZE_MB: 2
+      AUDIO_PREMIUM_MAX_SIZE_MB: 3
