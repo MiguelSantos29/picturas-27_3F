@@ -337,7 +337,7 @@ Valores de 2026-12-28 e 2026-12-29, na máquina descrita na secção 6, onde est
 | REQ-F3-COM-025 | 60 s: 1,3 s; 600 s: 3,02 s entre atualizações | ≤ 5 s | ≤ 1 s | MVP |
 | REQ-F3-COM-026 | 3,5 s no pior caso, a reconhecer a fala; 0,5 s a meio dos efeitos | ≤ 5 s | ≤ 2 s | MVP |
 | REQ-F3-COM-027 | 2 tentativas, 0 parciais, tudo devolvido; aviso em 0,7 s no máximo | 2 tentativas, 0 parciais, tudo devolvido | Igual, com aviso em ≤ 10 s | Produção |
-| REQ-F3-COM-028 | 0 mensagens com dados internos nos 26 códigos, 15 deles simulados | 0 em 5 falhas | 0 em todos os códigos | Produção |
+| REQ-F3-COM-028 | 0 mensagens com dados internos nos 26 códigos, 15 deles com resposta simulada | 0 em 5 falhas | 0 em todos os códigos | MVP |
 | REQ-F3-COM-030 | 0 testes a falhar | 0 testes a falhar | 0 em cada nova versão | MVP |
 | REQ-F3-COM-046 | 1 entrega em 40 min; 2 h 55 min: não medido | 1 tentativa em 40 min | 1 tentativa em 2 h 55 min | MVP |
 | REQ-F3-COM-047 | 8 reinícios corretos; retomada em 5,9 s no máximo | 5 reinícios corretos | Igual, com retomada em ≤ 30 s | Produção |
@@ -347,6 +347,8 @@ Valores de 2026-12-28 e 2026-12-29, na máquina descrita na secção 6, onde est
 
 - Os alvos do REQ-F3-MERGE-028, REQ-F3-AUDIO-025, REQ-F3-CONVERT-024 e REQ-F3-COM-029 são de sim ou não, sem número. O estado deles está na secção 6.
 - REQ-F3-CONVERT-025 e REQ-F3-COM-030 ficam no MVP porque a produção pede a repetição em cada nova versão.
+- REQ-F3-COM-028 fica no MVP porque a produção pede todos os códigos vistos no browser, e 15 dos 26 só se viram com a resposta do servidor simulada.
+- As verificações manuais que faltam não impedem o merge. Ficam como parciais ou por executar na secção 6 e fecham-se depois, em commits próprios.
 - O alvo do REQ-F3-COM-025 e o do REQ-F3-COM-026 contam com o pior caso medido.
 
 ## 6. Rastreabilidade

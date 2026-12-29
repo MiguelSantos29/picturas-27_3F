@@ -177,3 +177,12 @@ Não pares a meio. No fim, dá-me o resumo, a tabela do ponto C e todas as dúvi
 O texto dos erros 5xx sem código já estava nos contratos (secção 5.3) como mudança à base. Nenhuma medição falhou o MVP e o código de produção não mudou.
 
 O tempo até ao aviso do COM-027 foi medido duas vezes: na primeira, o relógio podia começar tarde. O valor que conta é o da segunda, com a hora da morte dada pelo Docker.
+
+### Respostas às dúvidas
+
+````
+1. COM-047: aceito o critério. Escreve-o no requisito: a retomada conta-se do arranque do serviço até a execução gravar a primeira novidade.
+2. COM-028: fica em "MVP". O valor de produção pede todos os códigos vistos no browser, e 15 foram com resposta simulada. Deixa essa nota na tabela.
+3. O merge não espera pelas verificações manuais. Ficam como parciais ou por executar e fecham-se depois, em commits próprios.
+Faz um commit só de documentação no f3/4-converter, sem push nem merge.
+````
