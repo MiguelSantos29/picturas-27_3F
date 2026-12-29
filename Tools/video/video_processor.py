@@ -365,7 +365,11 @@ def _process_video(input_path: str, output_path: str, tools: list,
             if encoder is None:
                 encoder = _start_encoder(input_path, tmp_out, out.size, info,
                                          start, duration, speed, enc_err, encoding)
-            encoder.stdin.write(out.tobytes())
+            try:
+                encoder.stdin.write(out.tobytes())
+            except BrokenPipeError:  # it stopped first, and its message says why (a full disk)
+                encoder.wait()
+                raise ProcessingError(read_errors(enc_err) or "Failed to encode the video") from None
             frames += 1
             report()
 
@@ -374,7 +378,10 @@ def _process_video(input_path: str, output_path: str, tools: list,
             raise ProcessingError(read_errors(dec_err) or "Failed to decode the video")
         if encoder is None:
             raise InvalidVideo("The video has no readable frames in the requested window")
-        encoder.stdin.close()
+        try:
+            encoder.stdin.close()
+        except BrokenPipeError:
+            pass
         if encoder.wait() != 0:
             raise ProcessingError(read_errors(enc_err) or "Failed to encode the video")
 

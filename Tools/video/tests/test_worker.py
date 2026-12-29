@@ -191,3 +191,18 @@ def test_heartbeat(tmp_path):
     assert heartbeat.is_alive(path)
     assert heartbeat.is_alive(path, now=time.time() + 29)
     assert not heartbeat.is_alive(path, now=time.time() + 31)
+
+
+def test_an_encoder_that_stops_says_why(sample_video, tmp_path, monkeypatch):
+    """TST-COM-28: a full disk was reported as an unknown failure (broken pipe)."""
+    import video_processor
+
+    def full_disk(*args):
+        errors = args[-2]
+        return subprocess.Popen(["sh", "-c", "echo 'av_interleaved_write_frame(): No space left on device' >&2; exit 1"],
+                                stdin=subprocess.PIPE, stderr=errors)
+
+    monkeypatch.setattr(video_processor, "_start_encoder", full_disk)
+    with pytest.raises(video_processor.ProcessingError) as failure:
+        video_processor.process_video(sample_video, str(tmp_path / "out.mp4"), [{"procedure": "brightness", "params": {"brightness": 1.3}}])
+    assert video.error_code(failure.value) == "insufficient_storage"
