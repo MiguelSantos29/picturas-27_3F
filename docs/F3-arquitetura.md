@@ -290,6 +290,8 @@ As execuções que estiverem a meio quando se instalar esta versão não têm re
 **Limitações conhecidas**
 
 - Na base, apagar um projeto não apaga os originais nem os resultados do armazenamento. A fase 3 só apaga o que acrescenta: o áudio, a pasta da execução, as cópias MP4 dos resultados MOV e os resultados que estiverem a ser guardados.
+- Na base, num projeto processado várias vezes, apagar um ficheiro só apaga o resultado mais antigo desse ficheiro. Os outros ficam guardados até se limpar o projeto. Lido no código, não experimentado.
+- Os avisos de carregamento da base não foram traduzidos: um vídeo corrompido, por exemplo, mostra "Unreadable or corrupted video file". Não têm dados internos (REQ-F3-COM-028, REQ-F3-COM-049).
 - Duas junções ao mesmo tempo podem passar as duas a verificação do disco (L15). Se o disco acabar, a execução falha com INSUFFICIENT_STORAGE e devolve as operações.
 - Com muita fila, uma execução pode expirar à espera (L13).
 - Sem ferramentas F3, a gravação das legendas mantém o prazo de 30 min da base, embora a tarefa possa demorar até 3 h (REQ-F3-COM-046).

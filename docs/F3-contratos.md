@@ -391,6 +391,7 @@ Há uma só ferramenta converter por projeto, com uma parte para os vídeos e ou
 | Imagem já no formato escolhido | O conteúdo fica igual. Só a extensão pode mudar: `.jpeg` passa a `.jpg` |
 | Projeto misto, só com a parte `image` | Os vídeos sem outras ferramentas saem como em 2.2, sem gastar quota |
 | Imagem corrompida | Falha só essa imagem: PROCESSING_FAILED |
+| Imagem com mais de 16383 píxeis de lado, para WebP | O formato não a aceita. Falha só essa imagem: PROCESSING_FAILED |
 | Ferramenta de IA que devolve texto antes de converter | O texto fica nos resultados e a imagem é convertida |
 
 ```json
