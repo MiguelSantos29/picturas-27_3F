@@ -122,6 +122,7 @@ async function newBrowser(t, account) {
     if (!localStorage.getItem("session")) localStorage.setItem("session", session);
   }, JSON.stringify({ user: account.user, token: account.token }));
   return {
+    context,
     async open(project, query = "") {
       const page = await context.newPage();
       await page.goto(`${BASE}/dashboard/${project.id}${query}`);

@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   resolveShareLink,
   fetchSharedProject,
+  isAudio,
   isVideo,
   type SharedProject,
 } from "@/lib/projects";
@@ -187,6 +188,8 @@ export default function SharePage({ params }: Props) {
             <div key={img._id} className="border rounded shadow-sm overflow-hidden">
               {isVideo(img) ? (
                 <video src={img.player_url ?? img.url} controls preload="metadata" aria-label={img.name} className="w-full h-auto" />
+              ) : isAudio(img) ? (
+                <audio src={img.url} controls preload="metadata" aria-label={img.name} className="w-full p-2" />
               ) : (
                 <img src={img.url} alt={img.name} className="w-full h-auto object-cover" />
               )}
