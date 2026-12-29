@@ -1,6 +1,8 @@
 // frontend/lib/error-messages.ts
 import axios from "axios";
 import type { AudioMode } from "./audio";
+import { FORMAT_NAMES } from "./convert";
+import type { Quality } from "./tool-types";
 
 type ErrorContext =
   | "auth-login"
@@ -56,6 +58,7 @@ const ERROR_TEXTS: Record<string, string> = {
   "INSUFFICIENT_INPUTS:audio_remove": "Esta ferramenta precisa de pelo menos um vídeo.",
   "INSUFFICIENT_INPUTS:audio_replace": "Esta ferramenta precisa de pelo menos um vídeo.",
   "INSUFFICIENT_INPUTS:audio_extract": "Esta ferramenta precisa de pelo menos um vídeo.",
+  UNSUPPORTED_TARGET_FORMAT: "Este formato não está disponível. Escolhe {formats}.",
   UNSUPPORTED_AUDIO: "O ficheiro de áudio não é válido. Usa MP3 ou M4A.",
   "LIMIT_EXCEEDED:audio_replace": "O ficheiro tem {value} MB e o limite do teu perfil é {max} MB.",
   LIMIT_EXCEEDED: "O total é {value} {unit} e o limite do teu perfil é {max} {unit}.",
@@ -73,6 +76,7 @@ const TOOL_NAMES: Record<string, string> = {
   audio_remove: "Remover áudio",
   audio_replace: "Substituir áudio",
   audio_extract: "Extrair áudio",
+  convert: "Converter formato",
 };
 
 export const toolName = (procedure: string) => TOOL_NAMES[procedure] ?? procedure;
@@ -83,7 +87,10 @@ export const formatNumber = (value: number) =>
 export function errorText(code: string, details: Record<string, unknown> = {}) {
   const text = ERROR_TEXTS[`${code}:${details.tool}`] ?? ERROR_TEXTS[code] ?? ERROR_TEXTS.PROCESSING_FAILED;
   const [A, B] = Array.isArray(details.tools) ? details.tools.map(toolName) : [];
-  const values: Record<string, unknown> = { ...details, A, B };
+  const formats = Array.isArray(details.formats)
+    ? details.formats.map((format) => FORMAT_NAMES[format as keyof typeof FORMAT_NAMES] ?? format).join(", ").replace(/, ([^,]*)$/, " ou $1")
+    : undefined;
+  const values: Record<string, unknown> = { ...details, A, B, formats };
   return text.replace(/\{(\w+)\}/g, (_, name) => {
     const value = values[name] ?? "?";
     return typeof value === "number" ? formatNumber(value) : String(value);
@@ -190,6 +197,27 @@ export const AUDIO_TEXTS = {
   cancel: "Cancelar",
   save: "Guardar",
   download: "Descarregar",
+};
+
+export const CONVERT_TEXTS = {
+  title: "Converter formato",
+  description: "Escolhe o formato dos resultados. Os originais ficam iguais.",
+  preset: "Predefinição",
+  videos: "Vídeos",
+  images: "Imagens",
+  format: "Formato",
+  none: "Não converter",
+  quality: "Qualidade",
+  qualities: { high: "Alta", medium: "Média", low: "Baixa" } as Record<Quality, string>,
+  video: "Vídeo",
+  final: "Vídeo final",
+  current: "Formato atual",
+  mode: "O que acontece",
+  modes: { unchanged: "sem alteração", copy: "cópia sem perda", reencode: "recodificação" },
+  size: "Tamanho estimado",
+  sameFormat: (name: string) => `${name}: Este vídeo já está neste formato. A conversão conta 1 operação.`,
+  cancel: "Cancelar",
+  save: "Guardar",
 };
 
 // The users service answers some of these errors only with a text in English

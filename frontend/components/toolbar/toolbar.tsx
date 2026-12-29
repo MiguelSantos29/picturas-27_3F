@@ -37,6 +37,7 @@ import SubtitlesTool from "./subtitles-tool";
 import ExtractFramesTool from "./extract-frames-tool";
 import MergeTool from "./merge-tool";
 import AudioTool from "./audio-tool";
+import ConvertTool from "./convert-tool";
 import { isVideo } from "@/lib/projects";
 
 export function Toolbar() {
@@ -67,7 +68,7 @@ export function Toolbar() {
     shareId,
   );
 
-  // The merge and the audio are of the whole project, so they do not need an open video
+  // These are of the whole project, so they do not need an open video
   if (hasVideos && view === "grid") {
     if (mode === "results") return null;
     return (
@@ -75,6 +76,7 @@ export function Toolbar() {
         <span className="text-sm text-gray-500">Tools</span>
         <MergeTool disabled={false} />
         <AudioTool disabled={false} />
+        <ConvertTool disabled={false} />
       </div>
     );
   }
@@ -98,6 +100,7 @@ export function Toolbar() {
         {hasVideos && <ExtractFramesTool disabled={disabled} />}
         {hasVideos && <MergeTool disabled={disabled} />}
         {hasVideos && <AudioTool disabled={disabled} />}
+        <ConvertTool disabled={mode === "results"} />
         {!hasVideos && (
           <>
             <WatermarkTool disabled={disabled} />

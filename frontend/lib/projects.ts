@@ -51,12 +51,16 @@ export interface VideoInfo {
   video_codec: string;
   audio_codec: string | null;
   size_bytes: number;
+  format_name?: string;
+  major_brand?: string;
 }
 
 export interface ProjectImage {
   _id: string;
   name: string;
   url: string;
+  // MP4 copy of a MOV result. Only the player uses it: what is downloaded is `url`.
+  player_url?: string;
   // A project media item can be an image or a video, and a result can also be a sound
   media_type?: "image" | "video" | "audio";
   video?: VideoInfo;
@@ -895,6 +899,7 @@ export const fetchProjectResults = async (
       og_img_id: string;
       name: string;
       url: string;
+      player_url?: string;
       type?: string;
     }[];
     texts: {
@@ -934,6 +939,7 @@ export const fetchProjectResults = async (
           _id: img.result_id ?? `${img.og_img_id}:${img.name}`,
           name: img.name,
           url: img.url,
+          player_url: img.player_url,
           media_type: img.type === "video" || img.type === "audio" ? img.type : "image",
         }) as ProjectImage,
     ),
@@ -1058,6 +1064,8 @@ export const applyPresetTools = async ({ uid, pid, tools, token, ownerId, shareI
 export interface RunEstimate {
   operations: number;
   limits: { durationS: number | null; sizeMB: number | null; audioMB: number };
+  // Only when the videos are converted: the final one, with a null `imgId`, and the others
+  videos?: { imgId: string | null; mode: "unchanged" | "copy" | "reencode"; estimatedBytes: number }[];
   // Only with a merge
   totalDuration?: number;
   totalBytes?: number;

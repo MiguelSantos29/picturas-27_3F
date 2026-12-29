@@ -124,7 +124,7 @@ export function ProjectImage({ image, animation = true, active = true }: ImageIt
               <div className="size-full relative bg-black flex items-center justify-center">
                 <video
                   ref={videoRef}
-                  src={image.url}
+                  src={image.player_url ?? image.url}
                   controls={!animation}
                   muted={animation}
                   playsInline

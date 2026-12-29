@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   resolveShareLink,
   fetchSharedProject,
+  isVideo,
   type SharedProject,
 } from "@/lib/projects";
 import { useSession } from "@/providers/session-provider";
@@ -184,7 +185,11 @@ export default function SharePage({ params }: Props) {
         <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 md:grid-cols-3">
           {project.imgs.map((img) => (
             <div key={img._id} className="border rounded shadow-sm overflow-hidden">
-              <img src={img.url} alt={img.name} className="w-full h-auto object-cover" />
+              {isVideo(img) ? (
+                <video src={img.player_url ?? img.url} controls preload="metadata" aria-label={img.name} className="w-full h-auto" />
+              ) : (
+                <img src={img.url} alt={img.name} className="w-full h-auto object-cover" />
+              )}
               <div className="px-2 py-1 text-xs text-muted-foreground truncate">
                 {img.name}
               </div>

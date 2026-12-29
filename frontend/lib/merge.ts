@@ -1,6 +1,6 @@
 import { isVideo, type ProjectImage, type ProjectToolResponse } from "./projects";
 import { hasNoSound, isAudioTool } from "./audio";
-import type { MergeToolParams } from "./tool-types";
+import type { ConvertToolParams, MergeToolParams } from "./tool-types";
 
 export type Direction = "up" | "down";
 
@@ -32,9 +32,11 @@ export const toggle = (order: string[], id: string) =>
 export function runParts(imgs: ProjectImage[], tools: Pick<ProjectToolResponse, "procedure" | "params">[]) {
   const merging = tools.some((tool) => tool.procedure === "merge");
   const list = merging ? mergeOrder(imgs, tools) : [];
-  const effects = tools.filter((tool) => tool.procedure !== "merge");
+  // Converting is a task of its own only for the images
+  const effects = tools.filter((tool) => !["merge", "convert"].includes(tool.procedure));
+  const converts = tools.some((tool) => tool.procedure === "convert" && (tool.params as ConvertToolParams).image);
   const parts = imgs.filter((img) => {
-    if (!isVideo(img)) return effects.some((tool) => !VIDEO_ONLY.includes(tool.procedure));
+    if (!isVideo(img)) return converts || effects.some((tool) => !VIDEO_ONLY.includes(tool.procedure));
     if (!list.includes(img._id)) return true;
     return effects.some((tool) => {
       const { procedure, params } = tool;

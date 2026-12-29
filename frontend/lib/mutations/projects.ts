@@ -193,7 +193,8 @@ export const useDownloadProjectImage = (edited?: boolean) => {
     onSuccess: async (image) => {
       const blobUrl = await createBlobUrlFromFile(image.file);
       downloadBlob(
-        edited ? image.name.split(".")[0] + "_edited" : image.name,
+        // with its extension: a browser does not guess the one of a MOV
+        edited ? image.name.split(".")[0] + "_edited" + (image.name.match(/\.\w+$/)?.[0] ?? "") : image.name,
         blobUrl,
       );
     },

@@ -48,19 +48,25 @@ function makeImage(name) {
   return target;
 }
 
+// A result as a file, as ffmpeg does not accept the certificate
+async function download(url) {
+  const { data } = await axios.get(url, { responseType: "arraybuffer" });
+  const file = path.join(folder(), "result");
+  fs.writeFileSync(file, data);
+  return file;
+}
+
 // Length in seconds of each stream of a result
 async function lengths(url) {
-  const { data } = await axios.get(url, { responseType: "arraybuffer" });
-  const file = path.join(folder(), "result.mp4");
-  fs.writeFileSync(file, data);
+  const file = await download(url);
   const out = execFileSync("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type,duration", "-of", "json", file]);
   return Object.fromEntries(JSON.parse(out).streams.map((s) => [s.codec_type, Number(s.duration)]));
 }
 
-// A new free account, with 5 operations a day
-async function newAccount() {
+// A new free account, with 5 operations a day, or an anonymous one
+async function newAccount({ anonymous } = {}) {
   const id = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
-  const { user, jwt } = check(await api.post("users/", {
+  const { user, jwt } = check(await api.post("users/", anonymous ? { type: "anonymous" } : {
     name: "e2e test", email: `e2e-${id}@example.test`, password: "Test1234!", type: "free",
   }), "register");
   const token = jwt?.token ?? jwt;
@@ -137,6 +143,6 @@ const percent = (page) => page.locator("span", { hasText: /^\d+%$/ }).first();
 const showsResults = (page) => page.waitForURL(/mode=results/, { timeout: 60000 });
 
 module.exports = {
-  api, sleep, sample, makeVideo, makeImage, lengths, newAccount, remaining, newProject, newBrowser,
+  api, sleep, sample, makeVideo, makeImage, download, lengths, newAccount, remaining, newProject, newBrowser,
   apply, processing, percent, showsResults, BRIGHTNESS,
 };

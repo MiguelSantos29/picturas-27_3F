@@ -96,6 +96,16 @@ export interface AudioToolParams {
   audioId?: string;
 }
 
+export type VideoFormat = "mp4" | "mov" | "webm";
+export type ImageFormat = "png" | "jpeg" | "webp";
+export type Quality = "high" | "medium" | "low";
+
+// At least one of them. The one of a kind of file that the project does not have is ignored.
+export interface ConvertToolParams {
+  video?: { format: VideoFormat; quality: Quality };
+  image?: { format: ImageFormat };
+}
+
 export type ToolParams =
   | BinarizationToolParams
   | BorderToolParams
@@ -111,6 +121,7 @@ export type ToolParams =
   | ExtractFramesParams
   | MergeToolParams
   | AudioToolParams
+  | ConvertToolParams
   | object;
 
 export type ToolNames =
@@ -139,4 +150,5 @@ export type ToolNames =
   | "audio_remove"
   | "audio_replace"
   | "audio_extract"
+  | "convert"
   | "project";
