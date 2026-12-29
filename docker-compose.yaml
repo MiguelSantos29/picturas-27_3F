@@ -190,8 +190,8 @@ services:
     restart: on-failure
     environment:
       - FREE_DAILY_OP=5
-      - JWT_SECRET_KEY=lisan_al_gaib
-      - FIELD_ENCRYPTION_KEY=uma-frase-secreta-bem-grande-ou-64-hex
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:-lisan_al_gaib}
+      - FIELD_ENCRYPTION_KEY=${FIELD_ENCRYPTION_KEY:-uma-frase-secreta-bem-grande-ou-64-hex}
     networks:
       - elk
     volumes:
@@ -220,7 +220,7 @@ services:
       - "127.0.0.1:11001:11001"
     restart: on-failure
     environment:
-      - SECRET_KEY=card_secret_key
+      - SECRET_KEY=${CARD_SECRET_KEY:-card_secret_key}
     networks:
       - elk
     volumes:
@@ -234,7 +234,7 @@ services:
       - users
     restart: on-failure
     environment:
-      - JWT_SECRET_KEY=lisan_al_gaib
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:-lisan_al_gaib}
     networks:
       - elk
     volumes:
@@ -556,7 +556,7 @@ services:
       - RABBITMQ_PORT=5672
       - RABBITMQ_USER=user
       - RABBITMQ_PASS=password
-      - JWT_SECRET_KEY=lisan_al_gaib
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:-lisan_al_gaib}
 
   mongo-backup:
     image: mongo:4.4

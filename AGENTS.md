@@ -156,10 +156,13 @@ leave accounts and projects behind, so never point them at an instance with real
 
 ## Known pitfalls
 
-- `JWT_SECRET_KEY` must be the same in `users`, `api_gateway` and `ws_gateway`.
+- `JWT_SECRET_KEY`, `FIELD_ENCRYPTION_KEY` and `CARD_SECRET_KEY` (`SECRET_KEY` in `subscriptions`) come
+  from `.env`, with development defaults. The first is one value for `users`, `api_gateway` and
+  `ws_gateway`: recreate the three after a change. Changing the other two makes stored data unreadable.
 - Keep `NEXT_PUBLIC_API_BASE_URL` relative (`/api-gateway/`) and do not remap port 8080.
 - Internal service-to-service TLS certificates are expired and not validated
-  (`rejectUnauthorized: false`); several secrets are committed. Known issues, not patterns.
+  (`rejectUnauthorized: false`); the RabbitMQ password and the private keys of the certificates are
+  committed. Known issues, not patterns.
 - RabbitMQ consumers must survive broker restarts.
 - The image tools auto-acknowledge messages: if one dies midway, the run only ends when it
   expires (`RUN_IMAGE_TIMEOUT_MIN`). A request it cannot read, e.g. without a parameter, is answered

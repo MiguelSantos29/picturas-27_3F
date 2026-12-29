@@ -352,32 +352,37 @@ docker compose restart nginx
 page served over plain HTTP, and several browser APIs used by the editor require a secure
 context. Always use `https://localhost:8080` — **not** `http://`, and **not** `localhost:3000`.
 
-**Overriding with a `.env` file.** The object-storage variables are read from the environment,
-with the defaults above applied when unset, so the stack runs with no setup. To use your own
-credentials, copy `.env.example` to `.env` and edit it — `.env` is git-ignored, and a single
-entry there updates both the storage server and the client that talks to it:
+**Overriding with a `.env` file.** The keys (`JWT_SECRET_KEY`, `FIELD_ENCRYPTION_KEY`,
+`CARD_SECRET_KEY`) and the object-storage variables are read from the environment, with defaults
+applied when unset, so the stack runs with no setup. To use your own values, copy `.env.example`
+to `.env` and edit it — `.env` is git-ignored, and a single entry there updates every service
+that uses it:
 
 ```bash
 cp .env.example .env     # then edit, and: docker compose up -d
 ```
 
-> 🔎 **Committed secrets are a known issue.** Private keys, JWT secrets and database passwords
-> are hard-coded in this repository for convenience. That is acceptable for a local
-> setup but _unacceptable in production_ — moving them to a `.env` file (git-ignored) or a secrets
-> manager is a good first improvement.
+> ⚠️ **Change the keys in production.** The defaults are public. Changing `JWT_SECRET_KEY` only
+> ends every session, but changing `FIELD_ENCRYPTION_KEY` or `CARD_SECRET_KEY` makes the data
+> already stored (accounts and cards) unreadable: choose them before the first start.
+
+> 🔎 **Some committed secrets remain.** The RabbitMQ password and the private keys of the
+> certificates are still in this repository, as in the original application. That is acceptable for
+> a local setup but _unacceptable in production_.
 
 ---
 
 ## 🔧 Configuration
 
-All configuration currently lives as `environment:` entries in `docker-compose.yaml`.
+All configuration lives as `environment:` entries in `docker-compose.yaml`. The variables in
+`.env.example` can be changed in a `.env` file.
 
 | Variable                                      | Default                       | Service(s)             | Purpose                                      |
 | --------------------------------------------- | ----------------------------- | ---------------------- | -------------------------------------------- |
-| `JWT_SECRET_KEY`                              | `lisan_al_gaib`               | users, gateway, ws     | JWT signing key — **must match everywhere**  |
-| `FIELD_ENCRYPTION_KEY`                        | `uma-frase-secreta-...`       | users                  | Key for field-level encryption in MongoDB    |
+| `JWT_SECRET_KEY`                              | `lisan_al_gaib`               | `.env`, users, gateway, ws | JWT signing key, one value for the three services |
+| `FIELD_ENCRYPTION_KEY`                        | `uma-frase-secreta-...`       | `.env`, users          | Key for field-level encryption in MongoDB    |
 | `FREE_DAILY_OP`                               | `5`                           | users                  | Daily operation limit for free accounts      |
-| `SECRET_KEY`                                  | `card_secret_key`             | subscriptions          | Payment-data encryption key                  |
+| `CARD_SECRET_KEY`                             | `card_secret_key`             | `.env`, subscriptions  | Payment-data encryption key (`SECRET_KEY` inside the service) |
 | `S3_ENDPOINT`                                 | `seaweedfs:9000`              | img_storage            | Object storage endpoint                      |
 | `S3_ACCESS_KEY` / `S3_SECRET_KEY`             | `admin` / `admin123`          | seaweedfs, img_storage | Object storage credentials                   |
 | `S3_BUCKET`                                   | `picturas`                    | img_storage            | Shared bucket for all files (`users/<id>/…`) |
@@ -402,8 +407,8 @@ All configuration currently lives as `environment:` entries in `docker-compose.y
 | `WHISPER_CACHE_DIR`                           | `/models/whisper`             | video_tool             | Model cache (the `whisper_models` volume)    |
 | `WHISPER_CPU_THREADS`                         | `2`                           | video_tool             | CPU threads for speech recognition           |
 
-⚠️ If you change `JWT_SECRET_KEY`, change it in **all three** services (`users`, `api_gateway`,
-`ws_gateway`) or authentication silently breaks.
+⚠️ After changing `JWT_SECRET_KEY`, recreate **all three** services (`users`, `api_gateway`,
+`ws_gateway`) with `docker compose up -d`, or authentication silently breaks.
 
 ### Persistent data
 
@@ -740,7 +745,8 @@ It depends on `generative-mock` being healthy. Check <http://localhost:7860> and
 `docker compose logs generative-mock`.
 
 **Login works, then every request returns 401**
-`JWT_SECRET_KEY` differs between `users`, `api_gateway` and `ws_gateway`.
+`JWT_SECRET_KEY` differs between `users`, `api_gateway` and `ws_gateway`: one of them was not
+recreated after a change in `.env`. Run `docker compose up -d` and `docker compose restart nginx`.
 
 **Everything is broken after pulling new code**
 Rebuild from a clean slate:
