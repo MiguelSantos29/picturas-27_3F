@@ -402,6 +402,19 @@ O pior caso é cancelar logo que o reconhecimento começa: não há processo par
 
 TST-COM-28: `e2e/tests/errors.test.js`. As respostas simuladas levam também um texto técnico, que não pode aparecer. Os códigos de falha viram-se no aviso do fim da execução e na pré-visualização; nesta só se provocou INVALID_TRIM. O último teste falha se um código com texto no ecrã ficar por experimentar. O vídeo corrompido no carregamento mostra o texto da base, em inglês e sem dados internos.
 
+TST-COM-47: 3 vídeos de 20 s com brilho, em Free, e 0 execuções abertas no fim de cada reinício.
+
+| Momento do reinício | Resultado | Operações gastas |
+| --- | --- | --- |
+| Arranque, à espera do débito | PROCESSING_INTERRUPTED, 0 resultados; o novo pedido termina | 0 |
+| Arranque, já debitado, a copiar os originais | O mesmo | 0 (3 devolvidas) |
+| Efeitos, 2 vezes | 3 resultados | 3 |
+| Junção, 2 vezes | 1 vídeo final | 4 |
+| A guardar os resultados | 3 resultados | 3 |
+| A guardar o vídeo final | 1 vídeo final | 4 |
+
+Para apanhar o arranque e o guardar, que são rápidos, pausou-se o `users` ou o armazenamento até ao reinício. Entre o envio de duas mensagens para a fila, ou entre o último efeito e o envio da junção, passam milissegundos: acertar aí num reinício real obrigava a pôr uma espera no código só para o teste. Esses momentos ficam provados só com serviços simulados (`runs.test.js` e `merge-runs.test.js`).
+
 | Requisito | Caso de uso | Componentes | Decisão | Teste | Resultado |
 | --- | --- | --- | --- | --- | --- |
 | REQ-F3-MERGE-001 | UC-F3-01 | Regras das ferramentas | DA-10 | TST-MERGE-01 | passou (2026-12-28) |
@@ -538,7 +551,7 @@ TST-COM-28: `e2e/tests/errors.test.js`. As respostas simuladas levam também um 
 | REQ-F3-COM-044 | Comum | Regras das ferramentas | DA-10 | TST-COM-44 | passou (2026-12-29) |
 | REQ-F3-COM-045 | UC-F3-01, UC-F3-03 | Regras das ferramentas | DA-10 | TST-COM-45 | passou (2026-12-29) |
 | REQ-F3-COM-046 | Comum | Fila, Worker | DA-08 | TST-COM-46 | passou (2026-12-29): 1 entrega; prazos e CRF das legendas nos testes |
-| REQ-F3-COM-047 | Comum | Gestor de execuções | DA-02 | TST-COM-47 | parcial (2026-12-29): 3 reinícios reais a meio da junção e 3 a meio dos efeitos, 2 deles com áudio no vídeo final; falta 1 real no arranque, feito só com serviços simulados |
+| REQ-F3-COM-047 | Comum | Gestor de execuções | DA-02 | TST-COM-47 | passou (2026-12-29): 8 reinícios reais, 2 no arranque, 2 a meio dos efeitos, 2 a meio da junção e 2 a guardar os resultados; os instantes entre duas mensagens para a fila só com serviços simulados |
 | REQ-F3-COM-048 | Comum | Configuração, Worker | DA-01 | TST-COM-48 | passou (2026-12-29): 4 vídeos de 20 s a 1280×720: 58% do tempo |
 | REQ-F3-COM-049 | Comum | Interface | DA-10 | TST-COM-49 | parcial (2026-12-29): os textos das etapas 1 a 4; falta a revisão manual do autor |
 | REQ-F3-COM-050 | Comum | Worker, Configuração | DA-07 | TST-COM-50 | passou (2026-12-28) |

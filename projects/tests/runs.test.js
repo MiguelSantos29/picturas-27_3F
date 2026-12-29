@@ -4,6 +4,7 @@ process.env.RUN_START_TIMEOUT_MIN = String(1 / 60);
 const { test, describe, before, after, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
+const path = require('path');
 const { skip, connect, disconnect, createWorld, tool } = require('./helpers/world');
 
 const brightness = tool('brightness', { brightness: 1.2 });
@@ -713,6 +714,26 @@ describe('runs', { skip }, () => {
     };
     await started();
     assert.equal((await w.lastRun()).status, 'processing');
+  });
+
+  test('TST-COM-47: a restart between two messages of a start: the task already sent changes nothing', async () => {
+    await open({ files: ['a.mp4', 'b.mp4'], tools: [brightness] });
+    await started();
+    const before = await w.run();
+    await w.runs.set(before._id, { status: 'starting' }); // as it was before the last message
+    await w.manager.recover();
+    const run = await w.lastRun();
+    assert.deepEqual([run.status, run.failed[0].code, run.refunded, w.left()], ['failed', 'PROCESSING_INTERRUPTED', 2, 5]);
+    assert.ok(fs.existsSync(path.join(w.folder(before), 'cancel')), 'the worker is told to stop');
+    await w.reply('a.mp4');
+    assert.deepEqual([(await w.lastRun()).status, await w.results()], ['failed', []]);
+
+    // A new request is accepted, and the next restart takes the folder away
+    await started();
+    for (const name of ['a.mp4', 'b.mp4']) await w.reply(name);
+    assert.deepEqual([await w.results(), w.left()], [['a.mp4', 'b.mp4'], 3]);
+    await w.manager.recover();
+    assert.ok(!fs.existsSync(w.folder(before)));
   });
 
   test('TST-COM-47: after a restart, a start fails and the others go on', async () => {
