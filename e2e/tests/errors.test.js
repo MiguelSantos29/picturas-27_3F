@@ -58,7 +58,7 @@ test("TST-COM-28: requests that the server refuses", async (t) => {
       await page.reload();
       await page.getByRole("button", { name: "Conjuntos" }).click();
       const dialog = page.getByRole("dialog", { name: "Conjuntos de ferramentas" });
-      await dialog.getByRole("tab", { name: "Meus Filtros" }).click();
+      await dialog.getByRole("tab", { name: "Meus conjuntos" }).click();
       await dialog.getByRole("button", { name: "Aplicar" }).first().click();
       await sees(page, `INSUFFICIENT_INPUTS:${tool}`, tool === "merge"
         ? "São precisos pelo menos 2 vídeos para usar esta ferramenta." : "Esta ferramenta precisa de pelo menos um vídeo.");

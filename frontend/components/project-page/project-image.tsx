@@ -221,7 +221,7 @@ export function ProjectImage({ image, animation = true, active = true }: ImageIt
                     // The notice of a tool that left says it all, and only one fits
                     if (removedTools.length > 0) return;
                     toast({
-                      title: `Image ${image.name} deleted successfully.`,
+                      title: `${image.name} foi eliminado.`,
                     });
                   },
                   onError: (error) => {

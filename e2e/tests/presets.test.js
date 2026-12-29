@@ -34,7 +34,7 @@ test("TST-COM-33 to TST-COM-35: save a preset, apply it to another project, and 
   await page.getByText("Já tens um conjunto com esse nome.").first().waitFor();
 
   page = await browser.open(target);
-  dialog = await openPresets(page, "Meus Filtros");
+  dialog = await openPresets(page, "Meus conjuntos");
   await dialog.getByRole("button", { name: "Aplicar" }).click();
   await page.getByText("Conjunto aplicado.").first().waitFor();
   const { imgs, tools } = await target.get();
@@ -42,7 +42,7 @@ test("TST-COM-33 to TST-COM-35: save a preset, apply it to another project, and 
   assert.deepEqual(tools[1].params.order, imgs.map((video) => video._id));
 
   page = await browser.open(single);
-  dialog = await openPresets(page, "Meus Filtros");
+  dialog = await openPresets(page, "Meus conjuntos");
   await dialog.getByRole("button", { name: "Aplicar" }).click();
   await page.getByText("São precisos pelo menos 2 vídeos").first().waitFor();
   assert.deepEqual(await procedures(single), ["brightness"]);

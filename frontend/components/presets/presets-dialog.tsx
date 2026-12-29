@@ -96,7 +96,7 @@ export function PresetsDialog() {
       if (maxReached) {
         toast({
           title: "Limite atingido",
-          description: "Já tens 4 conjuntos guardados. Elimina um para poderes criar outro.",
+          description: errorText("PRESET_LIMIT"),
           variant: "destructive",
         });
         return;
@@ -233,7 +233,7 @@ export function PresetsDialog() {
         <Tabs defaultValue="defaults" className="mt-4">
           <TabsList>
             <TabsTrigger value="defaults">Predefinidos</TabsTrigger>
-            <TabsTrigger value="mine">Meus Filtros</TabsTrigger>
+            <TabsTrigger value="mine">Meus conjuntos</TabsTrigger>
           </TabsList>
 
           <TabsContent value="defaults" className="space-y-2 mt-3">

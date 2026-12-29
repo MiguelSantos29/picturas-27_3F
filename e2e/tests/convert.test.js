@@ -262,7 +262,7 @@ test("TST-COM-31: a preset keeps the conversion", async (t) => {
   await page.getByText("Conjunto guardado.").first().waitFor();
   page = await browser.open(target);
   await page.getByRole("button", { name: "Conjuntos" }).click();
-  await page.getByRole("tab", { name: "Meus Filtros" }).click();
+  await page.getByRole("tab", { name: "Meus conjuntos" }).click();
   await page.getByRole("button", { name: "Aplicar" }).click();
   await page.getByText("Conjunto aplicado.").first().waitFor();
   assert.deepEqual(await saved(target), params);
